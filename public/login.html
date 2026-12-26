@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Iniciar sesión | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/login.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="loginBody">
+    <main class="loginPagina">
+      <section class="loginMarca" aria-label="Popeye Expendio">
+        <div class="loginMarcaContenido">
+          <div class="loginLogoMarco">
+            <img
+              class="loginLogoImagen loginLogoPopeye"
+              src="/uploads/negocios/popeye/logo-horizontal.png"
+              alt="Expendio Popeye"
+              width="1042"
+              height="409"
+            />
+            <img
+              class="loginLogoImagen loginLogoNoah"
+              src="/uploads/negocios/mi-nieto-noah/logo-horizontal.png"
+              alt="Mi nieto Noah"
+              width="1000"
+              height="563"
+            />
+          </div>
+          <p class="loginMarcaSubtitulo">Punto de venta</p>
+          <p class="loginMarcaNota">
+            Tu sesión se mantiene abierta en este equipo hasta que cierres la cuenta de forma
+            manual. Para trabajar con otro usuario primero cierra la sesión actual.
+          </p>
+        </div>
+      </section>
+
+      <section class="loginPanelFondo">
+        <div class="loginTarjeta">
+          <div id="loginFormularioBox">
+            <h2 id="loginTitulo">Iniciar sesión</h2>
+            <p class="loginAyuda" id="loginAyuda">
+              Escribe tu usuario y contraseña para entrar al sistema.
+            </p>
+
+            <form id="formLogin" class="loginForm" novalidate>
+              <label class="loginCampo" for="loginUsuario">
+                <span>Usuario</span>
+                <input
+                  type="text"
+                  id="loginUsuario"
+                  name="usuario"
+                  maxlength="50"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="Ej. admin"
+                  required
+                />
+              </label>
+
+              <label class="loginCampo" for="loginClave">
+                <span>Contraseña</span>
+                <input
+                  type="password"
+                  id="loginClave"
+                  name="clave"
+                  maxlength="100"
+                  autocomplete="current-password"
+                  placeholder="Tu contraseña"
+                  required
+                />
+              </label>
+
+              <div class="loginMensaje" id="loginMensaje" role="alert" aria-live="polite"></div>
+
+              <button type="submit" class="loginBotonPrincipal" id="loginEntrar">
+                Entrar
+              </button>
+            </form>
+          </div>
+
+          <div id="loginSesionActiva" hidden>
+            <h2>Sesión iniciada</h2>
+            <p class="loginAyuda">
+              Ya hay una sesión abierta como
+              <strong id="loginSesionNombre"></strong>
+              <span class="loginRolBadge" id="loginSesionRol"></span>
+            </p>
+            <p class="loginAvisoSesion">
+              Para entrar con otra cuenta primero debes cerrar la sesión actual.
+            </p>
+            <div class="loginAcciones">
+              <button type="button" class="loginBotonPrincipal" id="loginContinuar">
+                Continuar en el sistema
+              </button>
+              <button type="button" class="loginBotonSecundario" id="loginCerrarSesion">
+                Cerrar sesión
+              </button>
+            </div>
+            <div class="loginMensaje" id="loginMensajeSesion" role="alert" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/login.js"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Empleados y accesos | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/usuarios.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="usuariosPagina">
+    <div class="upperInterface">
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="usuariosMain">
+        <div class="usuariosPanel">
+          <header class="usuariosHeader">
+            <div>
+              <h1>Empleados y accesos</h1>
+              <p class="usuariosSubtitulo">
+                Administra las cuentas de los empleados, sus contraseñas, rol y módulos a los que
+                pueden entrar.
+              </p>
+            </div>
+            <button type="button" class="usuariosBotonPrimario" id="abrirNuevoEmpleado">
+              + Nuevo empleado
+            </button>
+          </header>
+
+          <div class="usuariosAviso">
+            <strong>Solo el administrador</strong> puede crear, editar, desactivar empleados y
+            cambiar contraseñas. Cada empleado debe tener su propia contraseña (mínimo 8 caracteres,
+            con letras y números). La sesión dura como máximo 12 horas o hasta cerrar sesión; <span id="avisoBloqueoLogin" hidden>tras 5
+            intentos fallidos de inicio de sesión se bloquea el acceso por 15 minutos.</span> Si desactivas
+            una cuenta o cambias su contraseña, se cerrará su sesión automáticamente.
+          </div>
+
+          <div class="usuariosMensaje" id="usuariosMensaje" role="status" aria-live="polite"></div>
+          <div class="usuariosResumen" id="usuariosResumen"></div>
+          <div class="usuariosLista" id="usuariosLista" aria-live="polite">
+            <p class="usuariosVacio">Cargando empleados...</p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Ventana flotante para crear / editar empleado -->
+    <div class="usuariosModalFondo" id="modalEmpleado" hidden>
+      <div
+        class="usuariosModalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalEmpleado"
+        tabindex="-1"
+      >
+        <div class="usuariosModalHeader">
+          <h2 id="tituloModalEmpleado">Nuevo empleado</h2>
+          <button
+            type="button"
+            class="usuariosModalCerrar"
+            id="cerrarModalEmpleado"
+            aria-label="Cerrar ventana de empleado"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+
+        <form id="formEmpleado" class="usuariosForm" novalidate>
+          <div class="usuariosModalScroll">
+            <div class="empleadoImagenEditor">
+              <div class="empleadoImagenPreview" id="empleadoImagenPreview">
+                <img id="empleadoImagenImg" alt="Foto del empleado" hidden />
+                <span class="empleadoImagenIniciales" id="empleadoImagenIniciales">?</span>
+              </div>
+              <div class="empleadoImagenControles">
+                <div class="empleadoImagenTitulo">Foto del empleado</div>
+                <p class="usuariosAyuda empleadoImagenAyuda">
+                  PNG, JPG, WEBP o GIF. Máximo 2 MB. Se mostrará en la barra lateral y en la lista
+                  de empleados.
+                </p>
+                <input
+                  type="file"
+                  id="empleadoImagenArchivo"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  hidden
+                />
+                <div class="empleadoImagenBotones">
+                  <button
+                    type="button"
+                    class="usuariosBotonSecundario"
+                    id="empleadoImagenSubir"
+                  >
+                    Subir imagen
+                  </button>
+                  <button
+                    type="button"
+                    class="usuariosBotonSecundario empleadoBotonPeligro"
+                    id="empleadoImagenQuitar"
+                    hidden
+                  >
+                    Quitar imagen
+                  </button>
+                </div>
+                <div class="empleadoImagenEstado" id="empleadoImagenEstado" role="status"></div>
+              </div>
+            </div>
+
+            <div class="usuariosFormFila">
+              <label for="empleadoNombre">
+                Nombre completo *
+                <input
+                  type="text"
+                  id="empleadoNombre"
+                  name="nombre"
+                  maxlength="255"
+                  placeholder="Ej. Ana López"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+              <label for="empleadoUsuario">
+                Nombre de usuario *
+                <input
+                  type="text"
+                  id="empleadoUsuario"
+                  name="usuario"
+                  maxlength="50"
+                  placeholder="Ej. ana.lopez"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  required
+                />
+              </label>
+            </div>
+
+            <div class="usuariosFormFila">
+              <label for="empleadoClave">
+                <span id="etiquetaClave">Contraseña *</span>
+                <input
+                  type="password"
+                  id="empleadoClave"
+                  name="clave"
+                  maxlength="100"
+                  placeholder="Mínimo 8 caracteres (letras y números)"
+                  autocomplete="new-password"
+                />
+              </label>
+              <label for="empleadoRol">
+                Rol *
+                <select id="empleadoRol" name="rol"></select>
+              </label>
+            </div>
+            <p class="usuariosAyuda" id="ayudaClaveTexto">
+              La contraseña debe tener entre 8 y 100 caracteres, incluir al menos una letra y un
+              número, y no ser igual a la de otro empleado. El empleado la usará para iniciar
+              sesión.
+            </p>
+
+            <label class="usuariosSwitch" for="empleadoActivo">
+              <input type="checkbox" id="empleadoActivo" name="activo" checked />
+              <span class="usuariosSwitchPista" aria-hidden="true">
+                <span class="usuariosSwitchPerilla"></span>
+              </span>
+              <span class="usuariosSwitchTexto">
+                Empleado activo: <strong id="textoEmpleadoActivo">Sí</strong>
+              </span>
+            </label>
+            <p class="usuariosAyuda" id="ayudaActivo">
+              Un empleado desactivado no puede iniciar sesión y su sesión abierta se cierra.
+            </p>
+
+            <fieldset class="usuariosAccesos" id="empleadoAccesosBox">
+              <legend>Accesos a módulos *</legend>
+              <p class="usuariosAyuda" id="ayudaAccesos">
+                Marca los módulos a los que podrá entrar este empleado.
+              </p>
+              <div class="usuariosAccesosGrid" id="empleadoAccesos"></div>
+            </fieldset>
+
+            <div class="usuariosAvisoAdmin" id="avisoAdmin" hidden>
+              El rol <strong>Administrador</strong> tiene acceso a todos los módulos, incluida la
+              gestión de empleados y accesos.
+            </div>
+
+            <div class="usuariosMensaje" id="formEmpleadoMensaje" role="alert" aria-live="polite"></div>
+          </div>
+
+          <div class="usuariosModalAcciones">
+            <button type="button" class="usuariosBotonSecundario" id="cancelarEmpleado">
+              Cancelar
+            </button>
+            <button type="submit" class="usuariosBotonPrimario" id="guardarEmpleado">
+              Guardar empleado
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/usuarios.js?v=20261222-bloqueo"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

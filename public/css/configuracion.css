@@ -1,0 +1,769 @@
+/* ============================================================
+   Página de configuración (datos del negocio, impresoras, ticket 58 mm)
+   ============================================================ */
+
+.configuracionPagina {
+  min-height: 100vh;
+  background-color: var(--downColor);
+}
+
+.configuracionPagina [hidden] {
+  display: none !important;
+}
+
+.configuracionPagina .upperInterface {
+  height: 100vh;
+}
+
+.configuracionMain {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.configuracionPanel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 26px 18px 26px;
+  background-color: var(--secundary);
+}
+
+.configuracionHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.configuracionHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1;
+  color: var(--colorOscuro);
+}
+
+.configuracionSubtitulo {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.7;
+}
+
+/* Pestañas General / Impresoras */
+.configuracionTabs {
+  display: flex;
+  align-self: flex-start;
+  margin: 12px 0 14px 0;
+  overflow: hidden;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.configTab {
+  min-width: 132px;
+  padding: 9px 18px;
+  border: none;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.configTab + .configTab {
+  border-left: 1px solid var(--lineas);
+}
+
+.configTab:hover:not(.activo) {
+  background-color: var(--secundary);
+}
+
+.configTab.activo {
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.configTab:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: -3px;
+}
+
+/* Contenido en dos columnas: ajustes a la izquierda, vista previa a la derecha */
+.configuracionContenido {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.configuracionColumna {
+  flex: 0 0 min(430px, 44%);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.configTarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.configTarjetaImpresoras {
+  gap: 10px;
+}
+
+.configSeccion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.configSeccionTitulo {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.configSeparador {
+  border-top: 1px solid rgba(var(--lineasRgb), 0.35);
+}
+
+/* Logo */
+.logoFila {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.logoPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 148px;
+  height: 96px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px dashed var(--lineas);
+  border-radius: 10px;
+  background-color: var(--campoFondo);
+}
+
+.logoPreview img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.logoVacio {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+.logoAcciones {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.configAyuda {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+
+/* Botones */
+.btnConfigPrimario,
+.btnConfigSecundario {
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: filter 0.12s ease, background-color 0.12s ease;
+}
+
+.btnConfigPrimario {
+  border: 2px solid var(--colorOscuro);
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.btnConfigPrimario:hover:not(:disabled) {
+  filter: brightness(1.3);
+}
+
+.btnConfigSecundario {
+  border: 1px solid var(--lineas);
+  background-color: transparent;
+  color: var(--colorOscuro);
+}
+
+.btnConfigSecundario:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.btnConfigPrimario:disabled,
+.btnConfigSecundario:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Formulario */
+#formGeneral {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.configCampos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.configCampo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.configCampo > span {
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.configCampoAncho {
+  grid-column: 1 / -1;
+}
+
+.configCampos3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.configCampo input,
+.configSelect {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--campoFondo);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.95rem;
+  letter-spacing: 0.5px;
+  word-spacing: 0;
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.configCampo input:focus,
+.configSelect:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.configCampo input::placeholder {
+  color: rgba(var(--colorOscuroRgb), 0.38);
+}
+
+.configSelect {
+  appearance: auto;
+  cursor: pointer;
+}
+
+.configSelect:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.configAcciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.configMensaje {
+  display: none;
+  padding: 7px 10px;
+  border: 1px solid var(--peligro);
+  border-radius: 8px;
+  background-color: var(--peligroFondo);
+  color: var(--peligroFuerte);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.configMensaje.visible {
+  display: block;
+}
+
+.configMensaje.exito {
+  border-color: var(--exito);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+/* Vista previa del ticket de 58 mm */
+.vistaPreviaPanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.vistaPreviaTitulo {
+  font-size: 1.1rem;
+  color: var(--colorOscuro);
+}
+
+.vistaPreviaTitulo span {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--secundary);
+  font-size: 0.78rem;
+  vertical-align: middle;
+}
+
+.vistaPreviaMarco {
+  width: calc(58mm + 2px);
+  max-width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--secundary);
+  border-radius: 3px;
+  background-color: var(--blanco);
+  box-shadow: 0 10px 24px rgba(var(--sombraRgb), 0.24);
+}
+
+.vistaPreviaMarco iframe {
+  display: block;
+  width: 58mm;
+  max-width: 100%;
+  min-height: 360px;
+  border: none;
+  background-color: var(--blanco);
+}
+
+.vistaPreviaNota {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--colorOscuro);
+  opacity: 0.72;
+  text-align: center;
+}
+
+.btnImprimirPrueba {
+  margin-top: 2px;
+}
+
+.vistaPreviaPanel .configMensaje {
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+}
+
+@media (max-width: 820px) {
+  .configuracionContenido {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .configuracionColumna {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .vistaPreviaPanel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
+/* Formulario de Mercado Pago */
+#formMercadoPago {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.configAccionesMercadoPago {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .configuracionTabs {
+    flex-wrap: wrap;
+  }
+}
+
+.mpTerminalesLista {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 2px dashed var(--lineas);
+  border-radius: 10px;
+  background-color: var(--campoFondo);
+}
+
+.mpTerminalesLista[hidden] {
+  display: none !important;
+}
+
+.mpTerminalesTitulo {
+  font-size: 0.85rem;
+  line-height: 1.3;
+  color: var(--colorOscuro);
+}
+
+.mpTerminalChip {
+  padding: 7px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  word-break: break-all;
+}
+
+.mpTerminalChip:hover {
+  background-color: var(--secundary);
+}
+
+/* Selector de tema de colores (solo administrador general) */
+.temaSelector {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.temaCampo {
+  flex: 1 1 240px;
+}
+
+.temaMuestras {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--campoFondo);
+}
+
+.temaMuestra {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--colorOscuroRgb), 0.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+/* Vista previa del tema seleccionado. Las variables del tema se aplican
+   en línea sobre #temaVistaPrevia desde configuracion.js, de modo que la
+   vista previa cambia sin modificar el tema activo del negocio. */
+.temaVistaPrevia {
+  display: flex;
+  width: 100%;
+  max-width: 640px;
+  min-height: 188px;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--lineas);
+  border-radius: 14px;
+  background-color: var(--downColor);
+  color: var(--colorOscuro);
+  box-shadow: 0 10px 24px rgba(var(--sombraRgb), 0.14);
+}
+
+.temaVistaPrevia[hidden] {
+  display: none;
+}
+
+.temaVistaSidebar {
+  display: flex;
+  flex: 0 0 48px;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+  background-color: var(--colorOscuro);
+}
+
+.temaVistaLogo {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  border-radius: 7px;
+  background-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--lineas);
+}
+
+.temaVistaNav {
+  width: 26px;
+  height: 9px;
+  border-radius: 5px;
+  background-color: rgba(var(--primaryRgb), 0.32);
+}
+
+.temaVistaNav.activo {
+  height: 26px;
+  border-radius: 7px;
+  background-color: var(--activoOscuro);
+  box-shadow: inset 0 0 0 1px rgba(var(--primaryRgb), 0.28);
+}
+
+.temaVistaMain {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px 14px 13px;
+  background-color: var(--downColor);
+}
+
+.temaVistaTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.temaVistaMarca {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.temaVistaMini {
+  color: var(--textoSuave);
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.temaVistaTitulo {
+  overflow: hidden;
+  color: var(--colorOscuro);
+  font-size: 0.98rem;
+  font-weight: normal;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.temaVistaBadge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--exitoBorde);
+  border-radius: 999px;
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+  font-size: 0.68rem;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.temaVistaBody {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+
+.temaVistaCard {
+  display: flex;
+  flex: 1 1 50%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.temaVistaProducto {
+  overflow: hidden;
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.temaVistaPrecio {
+  color: var(--lineas);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.temaVistaVenta {
+  display: flex;
+  flex: 1 1 46%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px 10px 10px 2px;
+  background-color: var(--secundary);
+}
+
+.temaVistaVentaFila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--colorOscuro);
+  font-size: 0.74rem;
+}
+
+.temaVistaVentaFila strong {
+  font-size: 0.98rem;
+  font-weight: normal;
+}
+
+.temaVistaBotonCobrar {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 0.8rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.temaVistaEstados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.temaVistaChip {
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.temaVistaChip.exito {
+  border-color: var(--exitoBorde);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+.temaVistaChip.aviso {
+  border-color: var(--avisoBorde);
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
+}
+
+.temaVistaChip.peligro {
+  border-color: var(--peligroBorde);
+  background-color: var(--peligroFondo);
+  color: var(--peligroFuerte);
+}
+
+@media (max-width: 520px) {
+  .temaCampo {
+    flex-basis: 100%;
+  }
+
+  .temaMuestras {
+    align-self: flex-start;
+  }
+
+  .temaVistaPrevia {
+    max-width: 100%;
+  }
+
+  .temaVistaSidebar {
+    flex-basis: 40px;
+  }
+
+  .temaVistaBody {
+    flex-direction: column;
+  }
+
+  .temaVistaVenta {
+    border-radius: 10px;
+  }
+}
+
+
+/* Configuraci?n de impresi?n de etiquetas adhesivas */
+.configSeccionEtiquetas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.configCamposEtiquetas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.configAccionesEtiquetas {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .configCamposEtiquetas {
+    grid-template-columns: 1fr;
+  }
+}

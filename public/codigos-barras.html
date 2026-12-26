@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Códigos de barras | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/productos.css?v=20261224-imagenes" />
+    <link rel="stylesheet" href="css/codigos-barras.css?v=20261224-codigos" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="productosPagina codigosBarrasPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el cajero -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="productosMain codigosMain">
+        <section class="productosListaPanel codigosPanel">
+          <div class="productosHeader">
+            <div>
+              <h1>Códigos de barras</h1>
+              <p class="productosSubtitulo">Códigos internos, códigos alternos y etiquetas</p>
+            </div>
+            <div class="productosHeaderAcciones">
+              <div class="productosContador" id="contadorCodigos">0 presentaciones</div>
+              <button
+                type="button"
+                class="botonAgregarProducto botonGenerarFaltantes"
+                id="generarFaltantes"
+                title="Generar códigos internos para presentaciones activas sin código y con precio"
+              >
+                Generar faltantes
+              </button>
+              <a class="botonAgregarProducto botonVolverProductos" href="productos.html">
+                Volver a Productos
+              </a>
+            </div>
+          </div>
+
+          <div class="mensajePagina" id="mensajePagina" role="status" aria-live="polite"></div>
+
+          <div class="productosControles codigosControles">
+            <div class="buscador">
+              <button class="formatoBuscar" type="button" tabindex="-1" aria-hidden="true">
+                <img src="aseets/search.svg" alt="" class="buscadorFormatoSvg" />
+              </button>
+              <input
+                type="text"
+                class="inputBuscar"
+                id="buscarCodigos"
+                placeholder="Buscar por producto, presentación, categoría o código..."
+                autocomplete="off"
+              />
+            </div>
+            <div class="ordenControles codigosFiltros">
+              <label class="codigosFiltro" for="filtroCodigos">
+                <span>Mostrar:</span>
+                <select id="filtroCodigos" class="codigosSelect">
+                  <option value="todos">Todos</option>
+                  <option value="sin_principal">Sin código principal</option>
+                  <option value="con_interno">Con código interno</option>
+                  <option value="con_alternos">Con códigos alternos</option>
+                  <option value="sin_alternos">Sin códigos alternos</option>
+                  <option value="inactivos">Inactivos</option>
+                </select>
+              </label>
+              <label class="checkMostrarInactivos" title="Mostrar también productos o presentaciones dados de baja">
+                <input type="checkbox" id="mostrarInactivosCodigos" />
+                <span>Incluir dados de baja</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="codigosResumen" id="resumenCodigos"></div>
+          <div class="productosLista codigosLista" id="listaCodigos"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: editar códigos principal y alternos
+         ============================================================ -->
+    <div class="modalFondo" id="modalEditarCodigos" hidden>
+      <div
+        class="modalVentana modalCodigosVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloEditarCodigos"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloEditarCodigos">Editar códigos de barras</h2>
+              <p id="subtituloEditarCodigos"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalEditarCodigos"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formEditarCodigos" class="formProducto" novalidate>
+            <div class="formMensaje formMensajeFormulario" id="mensajeEditarCodigos" role="alert"></div>
+
+            <section class="formSeccion">
+              <h3>Código principal (venta normal)</h3>
+              <p class="ayuda">
+                Es el código que usa Caja al escanear esta presentación. Puede quedar vacío si aún
+                no lo asignas.
+              </p>
+              <div class="campoEdicionCodigo">
+                <label for="codigoPrincipalEdicion">Código de barras principal</label>
+                <div class="campoConBoton">
+                  <input
+                    type="text"
+                    id="codigoPrincipalEdicion"
+                    maxlength="64"
+                    placeholder="Sin código principal"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="button"
+                    class="botonSecundario botonChico"
+                    id="generarCodigoPrincipal"
+                  >
+                    Generar código
+                  </button>
+                </div>
+                <span class="codigosOrigen" id="origenCodigoPrincipal"></span>
+              </div>
+            </section>
+
+            <section class="formSeccion">
+              <div class="seccionTituloFila">
+                <h3>Códigos alternos (mayoreo, promociones o kits)</h3>
+                <button type="button" class="botonSecundario botonChico" id="agregarCodigoAlterno">
+                  + Agregar código alterno
+                </button>
+              </div>
+              <p class="ayuda">
+                Puedes agregar otro código de barras a esta misma presentación y clasificarlo por
+                uso. Al escanear un código de tipo <strong>Mayoreo</strong> en Caja, se aplica el
+                precio de mayoreo si está configurado. Los demás tipos quedan listos para
+                promociones o kits.
+              </p>
+              <div class="codigosAlternosLista" id="codigosAlternosLista"></div>
+              <p class="ayuda codigosAlternosVacio" id="codigosAlternosVacio" hidden>
+                Esta presentación todavía no tiene códigos alternos.
+              </p>
+            </section>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarEditarCodigos">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="guardarCodigos">
+                Guardar códigos
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: imprimir etiquetas
+         ============================================================ -->
+    <div class="modalFondo" id="modalImprimirEtiquetas" hidden>
+      <div
+        class="modalVentana modalEtiquetaVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloImprimirEtiquetas"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloImprimirEtiquetas">Imprimir etiquetas</h2>
+              <p id="subtituloImprimirEtiquetas"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalImprimirEtiquetas"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formImprimirEtiquetas" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <label for="codigoEtiquetaSelect">
+                Código de barras a imprimir
+                <select id="codigoEtiquetaSelect"></select>
+              </label>
+              <label for="copiasEtiqueta">
+                Copias
+                <input
+                  type="number"
+                  id="copiasEtiqueta"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="1"
+                  inputmode="numeric"
+                />
+              </label>
+              <p class="ayuda" id="ayudaEtiqueta"></p>
+            </section>
+
+            <section class="formSeccion">
+              <h3>Vista previa</h3>
+              <div class="vistaPreviaEtiqueta" id="vistaPreviaEtiqueta"></div>
+              <p class="ayuda">
+                La impresión usa la impresora, tamaño y modo configurados en
+                Configuración → Impresoras → Etiquetas adhesivas.
+              </p>
+            </section>
+
+            <div class="formMensaje" id="mensajeImprimirEtiquetas" role="status" aria-live="polite"></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarImprimirEtiquetas">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="confirmarImprimirEtiquetas">
+                Imprimir etiquetas
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
+    <script src="js/codigos-barras.js?v=20261224-codigos"></script>
+    <script src="/js/pwa.js"></script>
+  </body>
+</html>

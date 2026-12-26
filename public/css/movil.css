@@ -1,0 +1,3572 @@
+/* ============================================================
+   Versión adaptable para celular y tableta
+   Se carga después de los estilos de cada página.
+   - Escritorio (> 1199 px): sin cambios.
+   - Tableta (641 a 1199 px): riel lateral estrecho con etiquetas.
+   - Celular (<= 640 px): barra inferior fija + menú "Más".
+   ============================================================ */
+
+/* Ocultar el body desde el primer pintado en páginas protegidas hasta que
+   sesion.js aplique tema, iconos y navegación (evita destello de otro tema). */
+html.sesionPendiente body {
+  visibility: hidden !important;
+}
+
+body.appConNavegacion {
+  --navInferiorSeguro: calc(58px + env(safe-area-inset-bottom, 0px));
+  --statusBarMovil: 62px;
+  --statusBarTablet: 84px;
+  --railTablet: 68px;
+}
+
+/* Elementos que sólo se muestran en celular / tableta */
+.navEtiqueta,
+.navMasBoton {
+  display: none;
+}
+
+.botonCarritoMovil,
+.cerrarCarritoMovil,
+.ventasRangos {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  body.appConNavegacion .ventasRangos {
+    display: flex;
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    gap: 6px;
+  }
+
+  body.appConNavegacion .ventasRangoBtn {
+    flex: 1 1 0;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid var(--lineas);
+    border-radius: 9px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.9rem;
+    letter-spacing: 0.3px;
+    word-spacing: 0;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  body.appConNavegacion .ventasRangoBtn.activo {
+    border-color: var(--colorOscuro);
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+  }
+}
+
+.navMasFondo[hidden] {
+  display: none !important;
+}
+
+.menuMovilAbierto {
+  overflow: hidden !important;
+}
+
+/* Aviso flotante que sólo aparece si se pierde la conexión con el servidor */
+.estadoConexionApp {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 130;
+  width: min(520px, calc(100vw - 20px));
+  padding: 9px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--peligro);
+  border-radius: 10px;
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(var(--sombraRgb), 30%);
+  pointer-events: none;
+}
+
+.estadoConexionApp[hidden] {
+  display: none !important;
+}
+
+/* Aviso para administradores si el respaldo automático falla */
+.estadoRespaldoApp {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 129;
+  width: min(560px, calc(100vw - 20px));
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--aviso);
+  border-radius: 10px;
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(var(--sombraRgb), 30%);
+  cursor: pointer;
+}
+
+.estadoRespaldoApp[hidden] {
+  display: none !important;
+}
+
+.estadoRespaldoApp:focus-visible {
+  outline: 2px solid var(--avisoTexto);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Login en celular
+   ============================================================ */
+@media (max-width: 640px) {
+  body.loginBody .loginPagina {
+    align-content: start;
+    gap: 14px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 14px
+      calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.loginBody .loginLogoMarco {
+    width: min(230px, 64vw);
+  }
+
+  body.loginBody .loginTarjeta {
+    width: 100%;
+    padding: 20px 16px 18px;
+    border-radius: 16px;
+  }
+
+  body.loginBody .loginCampo input {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  body.loginBody .loginBotonPrincipal,
+  body.loginBody .loginBotonSecundario {
+    min-height: 46px;
+  }
+}
+
+/* ============================================================
+   TABLETA (641 a 1199 px): riel lateral con iconos y etiquetas
+   ============================================================ */
+@media (min-width: 641px) and (max-width: 1199px) {
+  body.appConNavegacion .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 80;
+    width: var(--railTablet);
+    min-width: var(--railTablet);
+    padding: 4px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  body.appConNavegacion .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.appConNavegacion .sidebar .colorButton {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 50px;
+    padding: 6px 0 5px;
+  }
+
+  body.appConNavegacion .sidebar .navEtiqueta {
+    display: block;
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    color: var(--primary);
+    font-size: 0.6rem;
+    line-height: 1.05;
+    letter-spacing: 0.2px;
+    word-spacing: 0;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.92;
+  }
+
+  body.appConNavegacion .sidebar .svg {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  body.appConNavegacion .sidebar .sidebarIdentidad {
+    gap: 2px;
+    padding: 4px 2px 6px;
+    margin-bottom: 2px;
+  }
+
+  body.appConNavegacion .sidebar .sidebarAvatar {
+    width: 36px;
+    height: 36px;
+    max-width: 36px;
+    flex: 0 0 36px;
+  }
+
+  body.appConNavegacion .sidebar .sidebarAvatarIniciales {
+    font-size: 0.7rem;
+  }
+
+  body.appConNavegacion .upperInterface {
+    width: 100%;
+    padding-left: var(--railTablet);
+  }
+
+  /* Páginas de administración / consulta: un poco menos de relleno en tableta vertical */
+  body.appConNavegacion .ventasMain,
+  body.appConNavegacion .productosListaPanel,
+  body.appConNavegacion .comprasPanel,
+  body.appConNavegacion .configuracionPanel,
+  body.appConNavegacion .reportesPanel,
+  body.appConNavegacion .usuariosPanel {
+    padding: 16px 16px 0;
+  }
+
+  body.appConNavegacion .usuariosPanel {
+    padding-bottom: 16px;
+  }
+
+  body.appConNavegacion .ventasMain {
+    padding-bottom: 26px;
+  }
+
+  /* Los modales deben quedar por encima del riel fijo en tableta */
+  body.appConNavegacion .modalFondo,
+  body.appConNavegacion .modalCobroFondo {
+    z-index: 100;
+  }
+
+  body.appConNavegacion .modalFondo.modalConfirmacionFondo,
+  body.appConNavegacion .modalConfirmarCorteFondo,
+  body.appConNavegacion .modalCobroFondo.modalCorteFondo {
+    z-index: 110;
+  }
+
+  body.appConNavegacion .usuariosModalFondo {
+    z-index: 115;
+  }
+}
+
+/* ============================================================
+   CELULAR (<= 640 px): barra inferior fija y menú "Más"
+   ============================================================ */
+@media (max-width: 640px) {
+  body.appConNavegacion .upperInterface {
+    height: calc(100vh - var(--navInferiorSeguro));
+    height: calc(100dvh - var(--navInferiorSeguro));
+  }
+
+  body.appConNavegacion .sidebar {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 80;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    height: var(--navInferiorSeguro);
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    overflow: visible;
+    background-color: var(--colorOscuro);
+    box-shadow: 0 -2px 12px rgba(var(--sombraRgb), 0.3);
+  }
+
+  body.appConNavegacion .sidebar > div,
+  body.appConNavegacion .sidebar > .downSvgSidebar,
+  body.appConNavegacion .sidebar > div > div {
+    display: contents;
+  }
+
+  body.appConNavegacion .sidebar .sidebarIdentidad {
+    display: none !important;
+  }
+
+  body.appConNavegacion .sidebar a.colorButton,
+  body.appConNavegacion .sidebar button.colorButton {
+    display: none;
+  }
+
+  body.appConNavegacion .sidebar a.colorButton.navPrimario {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    height: 58px;
+    padding: 4px 2px;
+  }
+
+  body.appConNavegacion .sidebar .navMasBoton {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    height: 58px;
+    padding: 4px 2px;
+    border: none;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    cursor: pointer;
+  }
+
+  body.appConNavegacion .sidebar .navMasBoton.activo,
+  body.appConNavegacion .sidebar .navMasBoton:active {
+    background-color: var(--activoOscuro);
+  }
+
+  body.appConNavegacion .sidebar .navMasBoton:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  body.appConNavegacion .sidebar .colorButton .navEtiqueta,
+  body.appConNavegacion .sidebar .navMasBoton .navEtiqueta {
+    display: block;
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    color: var(--primary);
+    font-size: 0.62rem;
+    line-height: 1.05;
+    letter-spacing: 0.2px;
+    word-spacing: 0;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.appConNavegacion .sidebar .svg {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  .navIconoMas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    color: var(--primary);
+    font-size: 1.55rem;
+    line-height: 1;
+    letter-spacing: 0;
+    word-spacing: 0;
+  }
+
+  /* Menú "Más": hoja inferior */
+  .navMasFondo {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background-color: rgba(var(--sombraRgb), 0.58);
+  }
+
+  .navMasHoja {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-height: 84vh;
+    max-height: 84dvh;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    box-shadow: 0 -12px 32px rgba(var(--sombraRgb), 0.35);
+  }
+
+  .navMasCabecera {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(var(--lineasRgb), 50%);
+  }
+
+  .navMasAvatar {
+    display: flex;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 2px solid var(--lineas);
+    border-radius: 50%;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    font-size: 1rem;
+    letter-spacing: 0.4px;
+  }
+
+  .navMasAvatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .navMasIdentidad {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .navMasNombre {
+    overflow: hidden;
+    font-size: 1.05rem;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .navMasRol {
+    overflow: hidden;
+    font-size: 0.76rem;
+    line-height: 1.2;
+    opacity: 0.72;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .navMasConexion {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 5px;
+    margin-top: 2px;
+    color: var(--exitoFuerte);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    letter-spacing: 0.3px;
+    word-spacing: 0;
+  }
+
+  .navMasEstadoPunto {
+    display: inline-block;
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--exito);
+  }
+
+  .navMasConexion.sinConexion {
+    color: var(--peligroFuerte);
+  }
+
+  .navMasConexion.sinConexion .navMasEstadoPunto {
+    background-color: var(--peligro);
+  }
+
+  .navMasCerrar {
+    display: flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--lineas);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--colorOscuro);
+    font-size: 1.45rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .navMasLista {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .navMasEnlace,
+  .navMasSalir {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 12px;
+    border: 1px solid var(--lineas);
+    border-radius: 11px;
+    background-color: var(--downColor);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.98rem;
+    letter-spacing: 0.4px;
+    word-spacing: 1px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .navMasEnlace.activo {
+    border-color: var(--colorOscuro);
+    background-color: var(--secundary);
+    box-shadow: inset 4px 0 0 var(--colorOscuro);
+  }
+
+  .navMasIcono {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    padding: 2px;
+    border-radius: 6px;
+    background-color: var(--colorOscuro);
+    object-fit: contain;
+  }
+
+  .navMasTexto {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .navMasFlecha {
+    flex: 0 0 auto;
+    font-size: 1.25rem;
+    line-height: 1;
+    opacity: 0.6;
+  }
+
+  .navMasSalir {
+    justify-content: center;
+    margin-top: 2px;
+    border-color: var(--peligro);
+    background-color: var(--peligroFondoSuave);
+    color: var(--peligroTexto);
+    text-align: center;
+  }
+
+  .navMasSalir .navMasIcono {
+    background-color: var(--peligroFuerte);
+  }
+
+  /* Contenido de las páginas en celular */
+  body.appConNavegacion .ventasMain {
+    padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 4px));
+  }
+
+  body.appConNavegacion .productosListaPanel {
+    padding: 14px 12px 0;
+  }
+
+  body.appConNavegacion .comprasPanel {
+    padding: 14px 12px 0;
+  }
+
+  body.appConNavegacion .configuracionPanel {
+    padding: 14px 12px 18px;
+  }
+
+  body.appConNavegacion .reportesPanel {
+    padding: 14px 12px 0;
+  }
+
+  body.appConNavegacion .usuariosPanel {
+    padding: 14px 12px;
+  }
+
+  /* Encabezados y botones táctiles */
+  body.appConNavegacion .ventasHeader,
+  body.appConNavegacion .productosHeader,
+  body.appConNavegacion .comprasHeader,
+  body.appConNavegacion .usuariosHeader,
+  body.appConNavegacion .configuracionHeader {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  body.appConNavegacion .ventasHeader h1,
+  body.appConNavegacion .productosHeader h1,
+  body.appConNavegacion .comprasHeader h1,
+  body.appConNavegacion .usuariosHeader h1,
+  body.appConNavegacion .configuracionHeader h1,
+  body.appConNavegacion .reportesHeader h1 {
+    font-size: 1.75rem;
+  }
+
+  body.appConNavegacion .ventasHeader .ventasBotonSecundario,
+  body.appConNavegacion .usuariosHeader .usuariosBotonPrimario {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Formularios: evitar zoom automático en iOS */
+  body.appConNavegacion input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  body.appConNavegacion select,
+  body.appConNavegacion textarea {
+    font-size: 16px;
+  }
+
+  /* ==========================================================
+     Ventas en celular
+     ========================================================== */
+  body.appConNavegacion .ventasResumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  body.appConNavegacion .ventasResumenItem {
+    padding: 8px 10px;
+  }
+
+  body.appConNavegacion .ventasResumenValor {
+    font-size: 1.08rem;
+  }
+
+  body.appConNavegacion .ventasFiltros {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px;
+  }
+
+  body.appConNavegacion .ventasFiltro {
+    min-width: 0;
+  }
+
+  body.appConNavegacion .ventasFiltroBuscar,
+  body.appConNavegacion .ventasFiltroAcciones {
+    grid-column: 1 / -1;
+  }
+
+  body.appConNavegacion .ventasFiltro input,
+  body.appConNavegacion .ventasFiltro select {
+    height: 42px;
+  }
+
+  body.appConNavegacion .ventasFiltroAcciones button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  body.appConNavegacion .ventaCard {
+    gap: 8px;
+    padding: 12px 12px 12px 11px;
+  }
+
+  body.appConNavegacion .ventaCardFolio {
+    font-size: 1.2rem;
+  }
+
+  body.appConNavegacion .ventasPaginacion {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  body.appConNavegacion .ventasPaginacion .ventasBotonSecundario {
+    flex: 1 1 0;
+    min-height: 42px;
+  }
+
+  body.appConNavegacion .ventasPaginaInfo {
+    flex: 1 1 100%;
+    order: -1;
+    text-align: center;
+  }
+
+  /* ==========================================================
+     Productos en celular
+     ========================================================== */
+  body.appConNavegacion .productosHeader > div:first-child {
+    width: 100%;
+  }
+
+  body.appConNavegacion .productosHeaderAcciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  body.appConNavegacion .productosContador {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  body.appConNavegacion .botonAgregarProducto {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 6px;
+    font-size: 0.9rem;
+    letter-spacing: 0.3px;
+    line-height: 1.1;
+  }
+
+  body.appConNavegacion .botonImportarProductos {
+    grid-column: 1 / -1;
+  }
+
+  body.appConNavegacion .productosControles {
+    gap: 8px;
+    margin: 10px 0 8px;
+  }
+
+  body.appConNavegacion .ordenControles {
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  body.appConNavegacion .ordenControles::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.appConNavegacion .ordenEtiqueta,
+  body.appConNavegacion .ordenBoton,
+  body.appConNavegacion .checkMostrarInactivos {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  body.appConNavegacion .ordenBoton {
+    padding: 8px 10px;
+  }
+
+  body.appConNavegacion .checkMostrarInactivos {
+    margin-left: 0;
+  }
+
+  body.appConNavegacion .productosLista {
+    gap: 10px;
+    padding: 4px 0 16px;
+  }
+
+  body.appConNavegacion .productoItem {
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-areas:
+      "img info"
+      "datos datos";
+    gap: 8px 10px;
+    padding: 10px;
+  }
+
+  body.appConNavegacion .productoImagen {
+    grid-area: img;
+    width: 56px;
+    height: 56px;
+  }
+
+  body.appConNavegacion .productoInfo {
+    grid-area: info;
+    justify-content: flex-start;
+    gap: 2px;
+  }
+
+  body.appConNavegacion .productoDatos {
+    grid-area: datos;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    min-width: 0;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(var(--lineasRgb), 30%);
+  }
+
+  body.appConNavegacion .datoProducto {
+    align-items: flex-start;
+  }
+
+  body.appConNavegacion .botonEditarProducto {
+    width: auto;
+    min-width: 104px;
+    min-height: 42px;
+    margin-top: 0;
+    padding: 8px 14px;
+  }
+
+  /* ==========================================================
+     Compras en celular
+     ========================================================== */
+  body.appConNavegacion .comprasHeaderAcciones {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+
+  body.appConNavegacion .resumenChips {
+    gap: 6px;
+  }
+
+  body.appConNavegacion .resumenChip {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+    text-align: center;
+    white-space: normal;
+  }
+
+  body.appConNavegacion .botonAgregarMovimiento {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 10px;
+    font-size: 0.94rem;
+    letter-spacing: 0.3px;
+  }
+
+  body.appConNavegacion .tablaMovimientosContenedor {
+    margin: 10px 0 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.appConNavegacion .tablaMovimientos {
+    min-width: 760px;
+  }
+
+  /* ==========================================================
+     Reportes en celular
+     ========================================================== */
+  body.appConNavegacion .reportesContenido {
+    margin-top: 10px;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+
+  body.appConNavegacion .reportesColumnas {
+    gap: 12px;
+    padding-bottom: 16px;
+  }
+
+  body.appConNavegacion .graficaCard {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  body.appConNavegacion .graficaControles {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  body.appConNavegacion .botonMes {
+    width: 38px;
+    height: 38px;
+  }
+
+  body.appConNavegacion .selectorMes {
+    flex: 1 1 140px;
+    max-width: none;
+    height: 38px;
+  }
+
+  body.appConNavegacion .selectorProducto {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  body.appConNavegacion .graficaResumen {
+    gap: 6px;
+  }
+
+  body.appConNavegacion .resumenValor {
+    font-size: 1.02rem;
+  }
+
+  /* ==========================================================
+     Configuración en celular
+     ========================================================== */
+  body.appConNavegacion .configuracionTabs {
+    align-self: stretch;
+    width: 100%;
+    margin: 10px 0;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.appConNavegacion .configuracionTabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.appConNavegacion .configTab {
+    flex: 1 0 auto;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  body.appConNavegacion .configuracionContenido {
+    gap: 14px;
+    padding-bottom: 14px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.appConNavegacion .configuracionColumna {
+    flex: 0 0 auto;
+    padding-right: 0;
+    overflow: visible;
+  }
+
+  body.appConNavegacion .configTarjeta {
+    gap: 10px;
+    padding: 14px 12px;
+  }
+
+  body.appConNavegacion .configCampos,
+  body.appConNavegacion .configCampos3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.appConNavegacion .configCampo input,
+  body.appConNavegacion .configSelect {
+    min-height: 44px;
+  }
+
+  body.appConNavegacion .logoPreview {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 120px;
+  }
+
+  body.appConNavegacion .logoAcciones {
+    flex: 1 1 100%;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  body.appConNavegacion .logoAcciones button,
+  body.appConNavegacion .configAcciones .btnConfigPrimario,
+  body.appConNavegacion .configAcciones .btnConfigSecundario {
+    min-height: 44px;
+  }
+
+  body.appConNavegacion .logoAcciones button {
+    width: 100%;
+  }
+
+  body.appConNavegacion .configAcciones {
+    justify-content: stretch;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  body.appConNavegacion .configAcciones .btnConfigPrimario,
+  body.appConNavegacion .configAcciones .btnConfigSecundario {
+    flex: 1 1 auto;
+  }
+
+  body.appConNavegacion .vistaPreviaPanel {
+    flex: 0 0 auto;
+    padding: 12px 8px 16px;
+    overflow: visible;
+  }
+
+  /* ==========================================================
+     Empleados y Dispositivos en celular
+     ========================================================== */
+  body.appConNavegacion .usuariosLista {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding-bottom: 16px;
+  }
+
+  body.appConNavegacion .empleadoAcciones {
+    flex-wrap: wrap;
+  }
+
+  body.appConNavegacion .empleadoAcciones .usuariosBotonSecundario,
+  body.appConNavegacion .empleadoAcciones .usuariosBotonPrimario {
+    flex: 1 1 120px;
+    min-height: 44px;
+  }
+
+  body.appConNavegacion .dispositivosResumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  body.appConNavegacion .dispositivoResumenCard {
+    padding: 9px 10px;
+  }
+
+  body.appConNavegacion .dispositivoCard {
+    padding: 12px;
+  }
+
+  body.appConNavegacion .dispositivoAcciones {
+    gap: 8px;
+  }
+
+  body.appConNavegacion .dispositivoNombreInput {
+    flex: 1 1 100%;
+    max-width: none;
+    min-height: 42px;
+  }
+
+  body.appConNavegacion .dispositivoBoton {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
+
+  /* ==========================================================
+     Modales a pantalla completa en celular
+     ========================================================== */
+  body.appConNavegacion .modalCobroFondo,
+  body.appConNavegacion .modalFondo,
+  body.appConNavegacion .usuariosModalFondo {
+    z-index: 100;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+  }
+
+  body.appConNavegacion .modalCobroVentana,
+  body.appConNavegacion .modalVentana,
+  body.appConNavegacion .usuariosModalVentana {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  body.appConNavegacion .modalCobroHeader {
+    flex: 0 0 auto;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 10px;
+  }
+
+  body.appConNavegacion .modalCobroHeader h2 {
+    font-size: 1.45rem;
+  }
+
+  body.appConNavegacion .modalCobroCerrar,
+  body.appConNavegacion .botonCerrarModal,
+  body.appConNavegacion .usuariosModalCerrar {
+    width: 42px;
+    height: 42px;
+  }
+
+  body.appConNavegacion .cobroPaso,
+  body.appConNavegacion .devolucionPaso {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 12px;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.appConNavegacion .cobroTotalFila {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  body.appConNavegacion .cobroRecibidoBox {
+    flex: 0 0 auto;
+  }
+
+  body.appConNavegacion .cobroTotalValor {
+    font-size: 2.25rem;
+  }
+
+  body.appConNavegacion .cobroMetodoSelector {
+    grid-template-columns: 1fr 1fr 1.45fr;
+  }
+
+  body.appConNavegacion .cobroMetodoBoton {
+    min-height: 46px;
+    padding: 9px 4px;
+    font-size: 0.86rem;
+    line-height: 1.15;
+  }
+
+  body.appConNavegacion .cobroOpciones {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
+  }
+
+  body.appConNavegacion .cobroOpcion {
+    min-height: 52px;
+  }
+
+  body.appConNavegacion .cobroAcciones,
+  body.appConNavegacion .devolucionAcciones {
+    position: sticky;
+    bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+    padding: 10px 0 calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px dashed rgba(var(--lineasRgb), 35%);
+    background-color: var(--primary);
+  }
+
+  body.appConNavegacion .cobroAcciones .btnSecundarioCobro,
+  body.appConNavegacion .cobroAcciones .btnCobrarConfirmar,
+  body.appConNavegacion .cobroAcciones .btnReimprimirTicket,
+  body.appConNavegacion .devolucionAcciones .btnSecundarioCobro,
+  body.appConNavegacion .devolucionAcciones .btnCobrarConfirmar {
+    flex: 1 1 auto;
+    min-height: 46px;
+    padding: 12px 12px;
+  }
+
+  body.appConNavegacion .cobroAcciones .btnCobrarConfirmar,
+  body.appConNavegacion .devolucionAcciones .btnCobrarConfirmar {
+    flex: 2 1 auto;
+  }
+
+  body.appConNavegacion .cobroExito .cobroAcciones {
+    position: static;
+    background-color: transparent;
+    border-top: none;
+    padding-bottom: 0;
+  }
+
+  /* Formularios dentro de modales (productos, compras, empleados) */
+  body.appConNavegacion .productoFormScroll,
+  body.appConNavegacion .movimientoScroll,
+  body.appConNavegacion .usuariosModalScroll {
+    flex: 1 1 auto;
+    width: 100%;
+    max-height: none;
+    min-height: 0;
+    padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.appConNavegacion .formBotones {
+    position: sticky;
+    bottom: calc(-16px - env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+    gap: 8px;
+    margin-top: 2px;
+    padding: 10px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px dashed rgba(var(--lineasRgb), 35%);
+    background-color: var(--primary);
+  }
+
+  body.appConNavegacion .formBotones > button {
+    flex: 1 1 auto;
+    min-height: 46px;
+  }
+
+  body.appConNavegacion .usuariosModalHeader {
+    flex: 0 0 auto;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 10px;
+  }
+
+  body.appConNavegacion .usuariosModalAcciones {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.appConNavegacion .usuariosModalAcciones .usuariosBotonSecundario,
+  body.appConNavegacion .usuariosModalAcciones .usuariosBotonPrimario {
+    flex: 1 1 auto;
+    min-height: 46px;
+  }
+
+  /* Confirmaciones: se quedan como diálogo centrado */
+  body.appConNavegacion .modalFondo.modalConfirmacionFondo,
+  body.appConNavegacion .modalConfirmarCorteFondo {
+    z-index: 110;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  body.appConNavegacion .modalConfirmacion,
+  body.appConNavegacion .modalConfirmarCorte {
+    width: 100%;
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    padding: 16px;
+  }
+
+  body.appConNavegacion .modalConfirmacionFondo {
+    padding: 14px;
+  }
+
+}
+
+/* ============================================================
+   CAJERO EN CELULAR Y TABLETA VERTICAL (<= 899 px)
+   Carrito como panel deslizable y barra de resumen fija
+   ============================================================ */
+@media (max-width: 899px) {
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    position: relative;
+  }
+
+  body.cajeroPagina.appConNavegacion .panelLeft {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition {
+    height: auto;
+    margin: 12px 12px 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition h1 {
+    margin: 0 0 6px;
+    font-size: 1.55rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscador {
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatoBuscar,
+  body.cajeroPagina.appConNavegacion .formatoBarCode {
+    width: 44px;
+    height: 44px;
+  }
+
+  body.cajeroPagina.appConNavegacion .inputBuscar {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFormatoSvg {
+    width: 28px;
+    height: 28px;
+  }
+
+  body.cajeroPagina.appConNavegacion .avisoEscaneo {
+    top: 96px;
+    max-width: calc(100% - 24px);
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGridContainer {
+    flex: 1 1 auto;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0 12px 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 46%), 1fr));
+    grid-auto-rows: max-content;
+    gap: 8px;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard {
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCard {
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(96px, 14vw, 132px);
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--imagenFondo);
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCardProperties {
+    object-fit: contain;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCardContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCard,
+  body.cajeroPagina.appConNavegacion .textCard2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 78;
+    height: var(--statusBarMovil);
+    overflow: hidden;
+    border-top: 1px solid var(--lineas);
+    background-color: var(--downColor);
+    box-shadow: 0 -2px 10px rgba(var(--sombraRgb), 14%);
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    align-items: center;
+    height: 100%;
+    padding: 8px 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarData {
+    display: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarTotal {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos,
+  body.cajeroPagina.appConNavegacion .total {
+    align-items: center;
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 0.86rem;
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos {
+    border-width: 1px;
+    border-radius: 8px 0 0 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .total {
+    border-width: 1px;
+    border-radius: 0 8px 8px 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatLeft {
+    justify-content: flex-start;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatRight {
+    justify-content: flex-start;
+    width: auto;
+    padding-left: 5px;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCarritoMovil,
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    display: none;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    min-width: 132px;
+    height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    overflow: visible;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    font-size: 0.98rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCarritoMovil {
+    display: inline-flex;
+  }
+
+  body.cajeroPagina.appConNavegacion.carritoMovilAbierto .botonCarritoMovil {
+    display: none;
+  }
+
+  body.cajeroPagina.appConNavegacion.carritoMovilAbierto .buttonCobrar {
+    display: flex;
+  }
+
+  body.cajeroPagina.appConNavegacion .cobrarText,
+  body.cajeroPagina.appConNavegacion .cobrarNumber {
+    width: auto;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRight {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: var(--statusBarMovil);
+    left: auto;
+    z-index: 76;
+    display: flex;
+    flex-direction: column;
+    width: min(480px, 100%);
+    min-width: 0;
+    overflow: hidden;
+    visibility: hidden;
+    border: none;
+    background-color: var(--primary);
+    box-shadow: -10px 0 30px rgba(var(--sombraRgb), 30%);
+    transform: translateX(100%);
+    transition:
+      transform 0.22s ease,
+      visibility 0.22s ease;
+  }
+
+  body.cajeroPagina.appConNavegacion.carritoMovilAbierto .panelRight {
+    visibility: visible;
+    transform: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .cerrarCarritoMovil {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    min-height: 42px;
+    margin: 10px 10px 4px;
+    padding: 8px 12px;
+    border: 1px solid var(--lineas);
+    border-radius: 10px;
+    background-color: var(--secundary);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRightContainer {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0 10px 8px;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .barraPestaña {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 36px;
+    max-height: none;
+    padding: 0 0 0 2px;
+  }
+
+  body.cajeroPagina.appConNavegacion .pestañasVenta {
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonVenta {
+    width: auto;
+    min-width: 80px;
+    max-width: 128px;
+    padding: 0 4px 0 9px;
+    font-size: 1rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonAgregarHoja {
+    height: 32px;
+    margin-left: 5px;
+    padding: 0 9px;
+    font-size: 0.9rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .venta {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin-top: -1px;
+    padding: 18px 10px 14px;
+    gap: 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .venta:empty::after {
+    content: "Tu carrito está vacío. Agrega productos desde el catálogo.";
+    display: block;
+    margin: 28px 12px;
+    padding: 18px 12px;
+    border: 1px dashed var(--lineas);
+    border-radius: 12px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-size: 1rem;
+    line-height: 1.35;
+    text-align: center;
+    opacity: 0.8;
+  }
+
+  body.cajeroPagina.appConNavegacion .bannerCaducidad {
+    top: 8px;
+    right: 8px;
+    z-index: 79;
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - var(--statusBarMovil) - 16px);
+    max-height: calc(100dvh - var(--statusBarMovil) - 16px);
+  }
+}
+
+/* En tableta vertical (641-899) el riel ocupa 68 px a la izquierda */
+@media (min-width: 641px) and (max-width: 899px) {
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    height: calc(100vh - var(--statusBarMovil));
+    height: calc(100dvh - var(--statusBarMovil));
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar {
+    bottom: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    bottom: 0;
+    left: var(--railTablet);
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRight {
+    bottom: var(--statusBarMovil);
+    left: auto;
+    width: min(480px, calc(100% - var(--railTablet)));
+    transform: translateX(100%);
+  }
+
+  body.cajeroPagina.appConNavegacion.carritoMovilAbierto .panelRight {
+    transform: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .cerrarCarritoMovil {
+    margin-top: 10px;
+  }
+}
+
+/* En celular: el carrito ocupa toda la pantalla sobre la barra de resumen */
+@media (max-width: 640px) {
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    height: calc(100vh - var(--statusBarMovil) - var(--navInferiorSeguro));
+    height: calc(100dvh - var(--statusBarMovil) - var(--navInferiorSeguro));
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition {
+    margin: 10px 10px 6px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition h1 {
+    margin: 2px 0 6px;
+    font-size: 1.45rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .avisoEscaneo {
+    top: 92px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGridContainer {
+    padding: 0 8px 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    bottom: var(--navInferiorSeguro);
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRight {
+    bottom: calc(var(--statusBarMovil) + var(--navInferiorSeguro));
+    left: 0;
+    width: 100%;
+    box-shadow: 0 -10px 30px rgba(var(--sombraRgb), 30%);
+    transform: translateY(100%);
+  }
+
+  body.cajeroPagina.appConNavegacion.carritoMovilAbierto .panelRight {
+    transform: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .cerrarCarritoMovil {
+    margin: calc(8px + env(safe-area-inset-top, 0px)) 10px 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .bannerCaducidad {
+    max-height: calc(100vh - var(--statusBarMovil) - var(--navInferiorSeguro) - 16px);
+    max-height: calc(100dvh - var(--statusBarMovil) - var(--navInferiorSeguro) - 16px);
+  }
+}
+
+/* ============================================================
+   CAJERO EN TABLETA HORIZONTAL (900 a 1199 px)
+   Dos paneles: catálogo a la izquierda y carrito siempre visible
+   ============================================================ */
+@media (min-width: 900px) and (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    height: calc(100vh - var(--statusBarTablet));
+    height: calc(100dvh - var(--statusBarTablet));
+  }
+
+  body.cajeroPagina.appConNavegacion .panelLeft {
+    flex: 0 0 56%;
+    width: 56%;
+    min-width: 0;
+    border-right: 1px solid var(--lineas);
+    border-bottom: 1px solid var(--lineas);
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRight {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: auto;
+    min-width: 0;
+    border-bottom: 1px solid var(--lineas);
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition {
+    height: auto;
+    margin: 12px 14px 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition h1 {
+    margin: 0 0 6px;
+    font-size: 1.55rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscador {
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatoBuscar,
+  body.cajeroPagina.appConNavegacion .formatoBarCode {
+    width: 42px;
+    height: 42px;
+  }
+
+  body.cajeroPagina.appConNavegacion .inputBuscar {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGridContainer {
+    flex: 1 1 auto;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0 14px 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 46%), 1fr));
+    grid-auto-rows: max-content;
+    gap: 8px;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard {
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCard {
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(96px, 14vw, 132px);
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--imagenFondo);
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCardProperties {
+    object-fit: contain;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCardContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCard,
+  body.cajeroPagina.appConNavegacion .textCard2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .panelRightContainer {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 10px 12px 0;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .barraPestaña {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 36px;
+    max-height: none;
+    padding: 0 4px 0 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .pestañasVenta {
+    gap: 5px;
+    padding: 0 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonVenta {
+    width: auto;
+    min-width: 80px;
+    max-width: 126px;
+    padding: 0 4px 0 9px;
+    font-size: 1rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonAgregarHoja {
+    height: 30px;
+    margin-left: 5px;
+    padding: 0 8px;
+    font-size: 0.88rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .venta {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin-top: -1px;
+    padding: 20px 10px 14px;
+    gap: 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .venta:empty::after {
+    content: "Tu carrito está vacío. Agrega productos desde el catálogo.";
+    display: block;
+    margin: 32px 18px;
+    padding: 20px 14px;
+    border: 1px dashed var(--lineas);
+    border-radius: 12px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-size: 1.05rem;
+    line-height: 1.35;
+    text-align: center;
+    opacity: 0.8;
+  }
+
+  /* Dispositivos en dos columnas dentro de la tableta horizontal */
+  body.appConNavegacion .dispositivosLista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 12px;
+  }
+
+  body.appConNavegacion .dispositivoSeccionTitulo {
+    grid-column: 1 / -1;
+    margin-bottom: -4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    height: var(--statusBarTablet);
+    padding-left: var(--railTablet);
+    overflow: hidden;
+    border-top: 1px solid rgba(var(--lineasRgb), 35%);
+    background-color: var(--downColor);
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    align-items: stretch;
+    gap: 8px;
+    height: 100%;
+    padding: 7px 10px 7px 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarData {
+    gap: 6px;
+    width: 50%;
+    height: 100%;
+    padding: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusData {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    border-width: 1px;
+    border-radius: 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataInfo {
+    flex: 0 0 auto;
+    height: auto;
+    padding: 2px 3px;
+    overflow: hidden;
+    border-bottom-width: 1px;
+    font-size: 0.65rem;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    word-spacing: 0;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataPantalla {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-right: 0;
+    padding: 3px 4px;
+    overflow: hidden;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    word-spacing: 0;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  body.cajeroPagina.appConNavegacion .dineroCajaFila {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 0;
+    gap: 4px;
+    padding: 2px 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion #dineroEnCaja {
+    margin-right: 0;
+    padding: 0;
+    font-size: 1.25rem;
+    line-height: 1.1;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCorteCaja {
+    padding: 3px 5px;
+    font-size: 0.62rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataDetalle {
+    display: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarTotal {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 50%;
+    height: 100%;
+    padding: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 46px;
+    margin: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos,
+  body.cajeroPagina.appConNavegacion .total {
+    align-items: center;
+    padding: 4px 6px;
+    font-size: 0.82rem;
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatLeft {
+    justify-content: flex-start;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatRight {
+    justify-content: flex-start;
+    width: auto;
+    padding-left: 5px;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    min-width: 140px;
+    height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    overflow: visible;
+    border-radius: 12px;
+    font-size: 1rem;
+    box-shadow: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .cobrarText,
+  body.cajeroPagina.appConNavegacion .cobrarNumber {
+    width: auto;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+/* ============================================================
+   FILAS DEL CARRITO EN CELULAR Y TABLETA (<= 1199 px)
+   ============================================================ */
+@media (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .cuadroVenta {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "img datos acciones"
+      "img cantidad subtotal";
+    align-items: center;
+    gap: 6px 8px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .imageMin {
+    grid-area: img;
+    align-self: start;
+    width: 54px;
+    height: 54px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .imageMiniPosition {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .namePriceSKU {
+    grid-area: datos;
+    flex: none;
+    gap: 2px;
+    min-width: 0;
+    overflow: visible;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .SKU {
+    font-size: 0.7rem;
+    line-height: 1.1;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .nameAndSpecs {
+    font-size: 1.05rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .price {
+    font-size: 0.82rem;
+    line-height: 1.2;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .switchPrecioVenta {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .switchPrecioBoton {
+    padding: 4px 9px;
+    font-size: 0.72rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .descuentoAplicado {
+    font-size: 0.74rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .cantidadKit {
+    grid-area: cantidad;
+    flex: none;
+    justify-content: flex-start;
+    height: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .contenedorCantidadKit {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    width: 100%;
+    max-width: 176px;
+    min-width: 0;
+    height: 42px;
+    padding: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .cantidadValor {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 86px;
+    height: 42px;
+    border-radius: 11px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .etiquetaCantidad {
+    padding: 0 7px 0 1px;
+    font-size: 0.82rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .inputCantidad {
+    height: 40px;
+    padding: 0 1px;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .botonCantidadPaso {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 42px;
+    border-radius: 10px;
+    font-size: 1.45rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .priceNeto {
+    grid-area: subtotal;
+    flex: none;
+    justify-content: flex-end;
+    height: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .priceNetoPosition {
+    width: auto;
+    min-width: 72px;
+    height: auto;
+    margin: 0;
+    padding: 8px;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .optionPlus {
+    grid-area: acciones;
+    flex-direction: row;
+    align-self: start;
+    justify-content: flex-end;
+    gap: 6px;
+    height: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .optionPlusButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .granelCantidad {
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 0.86rem;
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVentaGranel .cuadroVentaGranelAcciones {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    flex: none;
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVentaGranel .botonModificarGranel {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 0.86rem;
+  }
+}
+
+/* Ajustes finos para pantallas de celular muy angostas */
+@media (max-width: 380px) {
+  body.cajeroPagina.appConNavegacion .productos,
+  body.cajeroPagina.appConNavegacion .total {
+    padding: 4px 4px;
+    font-size: 0.72rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCarritoMovil,
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    min-width: 108px;
+    padding: 0 8px;
+    font-size: 0.9rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCard,
+  body.cajeroPagina.appConNavegacion .textCard2 {
+    font-size: 0.9rem;
+  }
+}
+
+/* Escáner con cámara en celular: el video ocupa el espacio disponible */
+@media (max-width: 640px) {
+  body.cajeroPagina.appConNavegacion .escanerContenido {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .escanerMarco {
+    flex: 1 1 auto;
+    min-height: 220px;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .escanerVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  body.cajeroPagina.appConNavegacion .escanerMarco.sinCamara {
+    flex: 0 0 auto;
+    min-height: 150px;
+  }
+
+  body.cajeroPagina.appConNavegacion .escanerAyuda {
+    text-align: left;
+  }
+}
+
+/* En escritorio se conserva el diseño original */
+@media (min-width: 1200px) {
+  .botonCarritoMovil,
+  .cerrarCarritoMovil,
+  .navMasBoton,
+  .navEtiqueta {
+    display: none !important;
+  }
+}
+
+/* ============================================================
+   Selector de cantidad al dejar presionado un producto (móvil)
+   ============================================================ */
+@media (max-width: 899px) {
+  body.cajeroPagina .modalCantidadFondo {
+    align-items: flex-start;
+    padding-top: max(18px, env(safe-area-inset-top, 0px));
+  }
+
+  body.cajeroPagina .modalCantidadVentana {
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+  }
+}
+
+@media (max-width: 640px) {
+  body.cajeroPagina .modalCantidadFondo {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  body.cajeroPagina .modalCantidadHeader {
+    padding-top: 13px;
+  }
+
+  body.cajeroPagina .modalCantidadCerrar {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+  }
+
+  body.cajeroPagina .modalCantidadPaso {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+    font-size: 1.9rem;
+  }
+
+  body.cajeroPagina .modalCantidadInput {
+    height: 56px;
+    font-size: 1.7rem;
+  }
+
+  body.cajeroPagina .modalCantidadAcciones {
+    padding-bottom: calc(15px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.cajeroPagina .modalCantidadAcciones > button {
+    min-height: 48px;
+  }
+}
+
+/* Filas del carrito en celulares muy angostos (<= 380 px) */
+@media (max-width: 380px) {
+  body.cajeroPagina.appConNavegacion .cuadroVenta .contenedorCantidadKit {
+    gap: 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .botonCantidadPaso {
+    flex-basis: 32px;
+    width: 32px;
+    font-size: 1.25rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .etiquetaCantidad {
+    padding-right: 4px;
+    font-size: 0.76rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .cuadroVenta .inputCantidad {
+    font-size: 0.9rem;
+  }
+}
+
+/* ============================================================
+   CAJERO EN CELULAR: barra inferior con Menú, buscador y escáner
+   Sustituye a los iconos de navegación solo en la pantalla de Caja.
+   ============================================================ */
+@media (max-width: 640px) {
+  body.cajeroPagina.appConNavegacion .sidebar a.colorButton,
+  body.cajeroPagina.appConNavegacion .sidebar button.colorButton {
+    display: none !important;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton {
+    flex: 0 0 64px;
+    width: 64px;
+    max-width: 64px;
+    height: 58px;
+    padding: 4px 2px;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton .navEtiqueta {
+    font-size: 0.66rem;
+  }
+
+  /* El título "Buscar Producto" desaparece en celular: el buscador pasa a
+     la barra inferior para aprovechar el espacio del catálogo. */
+  body.cajeroPagina.appConNavegacion .startPosition {
+    flex: 0 0 auto;
+    height: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition > div:first-child {
+    display: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador {
+    position: fixed;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 7px);
+    left: calc(68px + env(safe-area-inset-left, 0px));
+    z-index: 85;
+    width: auto;
+    height: 44px;
+    border-radius: 12px;
+    background-color: var(--buscadorFondo);
+    box-shadow: 0 2px 8px rgba(var(--sombraRgb), 0.28);
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .formatoBuscar,
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .formatoBarCode {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .inputBuscar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .buscadorFormatoSvg {
+    width: 26px;
+    height: 26px;
+  }
+
+  body.cajeroPagina.appConNavegacion .avisoEscaneo {
+    top: 12px;
+  }
+}
+
+/* ============================================================
+   CAJERO CELULAR: controles flotantes tipo burbuja (fondo traslúcido)
+   Menú, buscador y escáner son burbujas independientes sobre el
+   catálogo; el resumen (Productos/Total) y Ver carrito flotan arriba.
+   ============================================================ */
+@media (max-width: 640px) {
+  body.cajeroPagina {
+    background-color: var(--downColor);
+  }
+
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGrid {
+    padding-bottom: calc(var(--statusBarMovil) + var(--navInferiorSeguro) + 18px);
+  }
+
+  /* Barras sin fondo: solo las burbujas flotan sobre el catálogo */
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    height: var(--statusBarMovil);
+    overflow: visible;
+    border-top: none;
+    background-color: transparent;
+    box-shadow: none;
+    /* La apariencia es translúcida, pero esta zona bloquea toques al catálogo de abajo */
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    background-color: transparent;
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarTotal {
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer {
+    height: 44px;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid rgba(var(--lineasRgb), 0.55);
+    border-radius: 999px;
+    background-color: var(--cristalFondo70);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 6px 18px rgba(var(--sombraRgb), 0.24);
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos,
+  body.cajeroPagina.appConNavegacion .total {
+    height: 100%;
+    padding: 4px 10px;
+    border: none !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos {
+    justify-content: flex-start;
+  }
+
+  body.cajeroPagina.appConNavegacion .total {
+    justify-content: flex-end;
+    border-left: 1px solid rgba(var(--lineasRgb), 0.28) !important;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatLeft,
+  body.cajeroPagina.appConNavegacion .formatRight {
+    justify-content: flex-start;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCarritoMovil,
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    border: 2px solid var(--primary);
+    border-radius: 999px;
+    background-color: var(--colorOscuro);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 6px 20px rgba(var(--sombraRgb), 0.42);
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 10px env(safe-area-inset-bottom, 0px);
+    background-color: transparent;
+    box-shadow: none;
+    /* Zona transparente que bloquea toques al catálogo que se ve detrás */
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton {
+    order: 1;
+    flex: 0 0 52px;
+    width: 52px;
+    max-width: 52px;
+    height: 52px;
+    margin-top: 0;
+    padding: 0;
+    gap: 0;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    background-color: var(--colorOscuro);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--primary);
+    box-shadow: 0 6px 20px rgba(var(--sombraRgb), 0.42);
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton.activo,
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton:active {
+    background-color: var(--activoOscuro);
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton .navIconoMas {
+    width: auto;
+    height: auto;
+    color: var(--primary);
+    font-size: 1.25rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar .navMasBoton .navEtiqueta {
+    display: block;
+    padding: 0;
+    color: var(--primary);
+    font-size: 0.56rem;
+    line-height: 1;
+  }
+
+  /* Burbuja del escáner (el botón se mueve aquí desde JS en celular) */
+  body.cajeroPagina.appConNavegacion .sidebar > #botonEscanear.formatoBarCode {
+    display: flex;
+    order: 2;
+    flex: 0 0 52px;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-top: 0;
+    padding: 0;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    background-color: var(--colorOscuro);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 6px 20px rgba(var(--sombraRgb), 0.42);
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .sidebar > #botonEscanear .buscadorFormatoSvg {
+    width: 26px;
+    height: 26px;
+    filter: brightness(0) invert(1);
+    opacity: 0.94;
+  }
+
+  /* Barra de búsqueda como burbuja alargada entre el menú y el escáner */
+  body.cajeroPagina.appConNavegacion .startPosition .buscador {
+    right: calc(72px + env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 7px);
+    left: calc(72px + env(safe-area-inset-left, 0px));
+    height: 44px;
+    border: 1px solid rgba(var(--lineasRgb), 0.55);
+    border-radius: 999px;
+    background-color: var(--cristalFondo);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 6px 18px rgba(var(--sombraRgb), 0.28);
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .formatoBuscar {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 44px;
+    background-color: transparent;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .inputBuscar {
+    height: 42px;
+    background-color: transparent;
+    color: var(--colorOscuro);
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .buscadorFormatoSvg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* La ventana del carrito ocupa toda la altura y queda detrás de las burbujas */
+  body.cajeroPagina.appConNavegacion .panelRight {
+    bottom: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .venta {
+    padding-bottom: calc(var(--statusBarMovil) + var(--navInferiorSeguro) + 18px);
+  }
+}
+
+/* Precios menudeo / mayoreo en las tarjetas del catálogo (celular y tableta) */
+@media (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .productCard {
+    height: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCardContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+  }
+
+  /* Nombre con contorno de su mismo color, esquinas redondeadas y tamaño original */
+  body.cajeroPagina.appConNavegacion .productCard .textCard {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: auto;
+    min-height: calc(3.45em + 10px);
+    padding: 4px 5px;
+    overflow: visible;
+    border: 1.5px solid var(--colorOscuro);
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+
+  /* En celular y tableta: menudeo arriba (centrado) y mayoreo abajo
+     (a la derecha, con los colores invertidos y un poco transparente). */
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px;
+    align-items: stretch;
+    justify-content: stretch;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    overflow: hidden;
+    border-radius: 10px;
+    font-size: inherit;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo {
+    justify-content: center;
+    border: 1.5px solid var(--primary);
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    text-align: center;
+  }
+
+  /* Precio único (productos sin mayoreo): mismo contorno, redondeo y tamaño original */
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.precioUnico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    overflow: hidden;
+    border: 1.5px solid var(--primary);
+    border-radius: 10px;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo {
+    justify-content: flex-end;
+    padding-right: 4px;
+    border: 1.5px solid rgba(var(--colorOscuroRgb), 0.6);
+    background-color: var(--primary);
+    /* Fondo totalmente opaco; solo los números de mayoreo tienen 50% de opacidad */
+    color: rgba(var(--colorOscuroRgb), 0.5);
+    text-align: right;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 380px) {
+  body.cajeroPagina.appConNavegacion .productCard .textCard {
+    font-size: 0.9rem;
+    padding: 2px 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    font-size: 0.88rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.precioUnico {
+    font-size: 0.9rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo {
+    padding: 2px 3px;
+  }
+}
+
+@media (max-width: 340px) {
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    font-size: 0.8rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo {
+    padding: 2px;
+  }
+}
+
+/* Etiqueta de presentación + contenido del kit en tarjetas (celular y tableta) */
+@media (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .productCard .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.3px;
+  }
+}
+
+@media (max-width: 340px) {
+  body.cajeroPagina.appConNavegacion .productCard .presentacionBadge {
+    padding: 2px 5px;
+    font-size: 0.72rem;
+    letter-spacing: 0.2px;
+  }
+}
+
+/* ============================================================
+   CELULAR: navegación flotante universal (Menú + Venta "+")
+   - En Caja el buscador ya no muestra el botón de la lupa.
+   - En todas las pantallas hay un botón flotante "Menú" igual al de Caja.
+   - Fuera de Caja, arriba del Menú hay un botón flotante redondo con el
+     símbolo "+" que lleva a la pantalla de venta (Caja). En Caja no aparece.
+   ============================================================ */
+.navVentaFlotante {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Caja: sin botón de lupa; solo el campo "Buscar producto" */
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .formatoBuscar {
+    display: none !important;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscador .inputBuscar {
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 0 16px;
+  }
+
+  /* En Caja (venta) el "+" flotante no existe; el botón "+ Hoja" del carrito
+     conserva su funcionamiento normal. */
+
+  /* Botón flotante de Venta (+) arriba del Menú, solo fuera de Caja */
+  body.appConNavegacion .navVentaFlotante {
+    position: fixed;
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 7px + 52px + 12px);
+    z-index: 86;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    font-family: inherit;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(var(--sombraRgb), 0.42);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body.appConNavegacion .navVentaFlotante:active {
+    background-color: var(--activoOscuro);
+    transform: scale(0.96);
+  }
+
+  body.appConNavegacion .navVentaFlotante:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  body.appConNavegacion .navVentaFlotante .navIconoVenta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--primary);
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0;
+    word-spacing: 0;
+  }
+
+  /* En celular la interfaz ocupa siempre todo el alto real de la pantalla,
+     anclada al mismo viewport que usan los botones flotantes. Así no queda
+     una franja del fondo del body asomando abajo (ni crece al desplazarse). */
+  body.appConNavegacion .upperInterface {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) {
+    background-color: var(--secundary);
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar {
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 3px 10px env(safe-area-inset-bottom, 0px);
+    background-color: transparent;
+    background-image: none !important;
+    box-shadow: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar a.colorButton,
+  body.appConNavegacion:not(.cajeroPagina) .sidebar button.colorButton {
+    display: none !important;
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar .navMasBoton {
+    order: 1;
+    flex: 0 0 52px;
+    width: 52px;
+    max-width: 52px;
+    height: 52px;
+    margin-top: 0;
+    padding: 0;
+    gap: 0;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    box-shadow: 0 6px 20px rgba(var(--sombraRgb), 0.42);
+    pointer-events: auto;
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar .navMasBoton.activo,
+  body.appConNavegacion:not(.cajeroPagina) .sidebar .navMasBoton:active {
+    background-color: var(--activoOscuro);
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar .navMasBoton .navIconoMas {
+    width: auto;
+    height: auto;
+    color: var(--primary);
+    font-size: 1.25rem;
+  }
+
+  body.appConNavegacion:not(.cajeroPagina) .sidebar .navMasBoton .navEtiqueta {
+    display: block;
+    padding: 0;
+    color: var(--primary);
+    font-size: 0.56rem;
+    line-height: 1;
+  }
+
+  /* Espacio inferior para que el último contenido suba arriba de las burbujas */
+  body.appConNavegacion:not(.cajeroPagina) .ventasMain,
+  body.appConNavegacion:not(.cajeroPagina) .productosLista,
+  body.appConNavegacion:not(.cajeroPagina) .tablaMovimientosContenedor,
+  body.appConNavegacion:not(.cajeroPagina) .reportesColumnas,
+  body.appConNavegacion:not(.cajeroPagina) .configuracionContenido,
+  body.appConNavegacion:not(.cajeroPagina) .usuariosLista,
+  body.appConNavegacion:not(.cajeroPagina) .dispositivosLista {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ============================================================
+   Logo del negocio en navegación móvil
+   - En celular la barra lateral no muestra logo: el logo va arriba
+     de la foto del usuario en la hoja del Menú (Popeye reserva espacio).
+   - En tableta/escritorio el logo va arriba en la barra lateral.
+   ============================================================ */
+@media (max-width: 640px) {
+  body.appConNavegacion .sidebar .sidebarLogo {
+    display: none !important;
+  }
+
+  .navMasLogo {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    margin: 0 auto 2px;
+  }
+
+  .navMasLogoVacio {
+    height: 46px;
+  }
+
+  .navMasLogo img {
+    display: block;
+    width: auto;
+    max-width: min(230px, 76%);
+    max-height: 50px;
+    object-fit: contain;
+  }
+}
+
+/* ============================================================
+   CAJERO EN TABLETA HORIZONTAL: barra inferior flexible
+   ============================================================ */
+@media (min-width: 900px) and (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .statusBarData {
+    flex: 1 1 54%;
+    width: auto;
+    min-width: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarTotal {
+    flex: 1 1 46%;
+    width: auto;
+    min-width: 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    min-width: clamp(120px, 16vw, 150px);
+    padding: 0 clamp(8px, 1.5vw, 14px);
+  }
+}
+
+/* ============================================================
+   CAJERO EN ESCRITORIO (>= 1200 px)
+   - Catálogo adaptable: mínimo dos tarjetas por fila.
+   - Barra inferior responsiva de altura fija (sin desbordes).
+   ============================================================ */
+@media (min-width: 1200px) {
+  body.cajeroPagina.appConNavegacion {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .upperInterface {
+    height: calc(100vh - 92px);
+    height: calc(100dvh - 92px);
+  }
+
+  body.cajeroPagina.appConNavegacion .panelLeft {
+    min-width: 0;
+    height: 100%;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition {
+    flex: 0 0 auto;
+    height: auto;
+    margin: 14px 4% 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGridContainer {
+    flex: 1 1 auto;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0 4% 12px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, 46%), 1fr));
+    grid-auto-rows: max-content;
+    gap: 8px;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 10px;
+    border-radius: 12px;
+    overflow-y: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    border-radius: 10px;
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCard {
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(96px, 9vw, 132px);
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--imagenFondo);
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCardProperties {
+    object-fit: contain;
+  }
+
+  body.cajeroPagina.appConNavegacion .textCardContainer {
+    min-width: 0;
+    padding: 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard {
+    font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    font-size: clamp(0.88rem, 1.25vw, 1rem);
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.precioUnico {
+    font-size: clamp(0.92rem, 1.3vw, 1.05rem);
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarStyle {
+    height: 92px;
+    overflow: hidden;
+    border-top: 1px solid rgba(var(--lineasRgb), 35%);
+    background-color: var(--downColor);
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    align-items: stretch;
+    gap: 10px;
+    height: 100%;
+    padding: 8px 14px;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarData {
+    flex: 1 1 auto;
+    display: flex;
+    width: auto;
+    min-width: 0;
+    gap: 8px;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusData {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    border-width: 1px;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataInfo {
+    flex: 0 0 auto;
+    height: auto;
+    padding: 4px 6px;
+    border-bottom-width: 1px;
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.15;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataPantalla {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 0;
+    padding: 2px 7px;
+    overflow: hidden;
+    font-size: clamp(0.85rem, 1vw, 1.05rem);
+    line-height: 1.15;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .dineroCajaFila {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: center;
+    gap: 6px;
+    padding: 2px 6px;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion #dineroEnCaja {
+    flex: 0 1 auto;
+    margin-right: 0;
+    padding: 0;
+    font-size: clamp(1.15rem, 1.6vw, 1.5rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  body.cajeroPagina.appConNavegacion .botonCorteCaja {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .dataDetalle {
+    flex: 0 0 auto;
+    display: block;
+    padding: 0 6px 4px;
+    overflow: hidden;
+    font-size: 0.68rem;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBarTotal {
+    flex: 0 1 38%;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 48px;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos,
+  body.cajeroPagina.appConNavegacion .total {
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    height: 100%;
+    padding: 4px 8px;
+    overflow: hidden;
+    border-width: 1px;
+    font-size: clamp(0.82rem, 1vw, 1rem);
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .productos {
+    border-radius: 8px 0 0 8px;
+  }
+
+  body.cajeroPagina.appConNavegacion .total {
+    border-radius: 0 8px 8px 0;
+  }
+
+  body.cajeroPagina.appConNavegacion .formatLeft,
+  body.cajeroPagina.appConNavegacion .formatRight {
+    justify-content: center;
+    width: auto;
+    padding-left: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .buttonCobrar {
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    min-width: clamp(150px, 16vw, 220px);
+    height: 48px;
+    margin: 0;
+    padding: 0 16px;
+    overflow: hidden;
+    border-radius: 12px;
+    font-size: clamp(1rem, 1.25vw, 1.2rem);
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .cobrarText,
+  body.cajeroPagina.appConNavegacion .cobrarNumber {
+    width: auto;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+/* ============================================================
+   LAPTOP / ESCRITORIO ANGOSTO (1200 a 1500 px)
+   Misma vista de escritorio pero con tarjetas más compactas para
+   mostrar al menos dos hileras completas con sus precios.
+   ============================================================ */
+@media (min-width: 1200px) and (max-width: 1500px) {
+  body.cajeroPagina.appConNavegacion .startPosition {
+    margin: 8px 4% 6px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition h1 {
+    margin: 4px 0 6px;
+    font-size: clamp(1.35rem, 2.1vw, 1.75rem);
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCard {
+    height: clamp(76px, 7vw, 96px);
+  }
+
+  body.cajeroPagina.appConNavegacion .textCardContainer {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard {
+    min-height: calc(2.35em + 8px);
+    padding: 3px 5px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    gap: 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.precioUnico {
+    min-height: 24px;
+    padding: 1px 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.74rem;
+  }
+}
+
+/* ============================================================
+   TABLETA (641 a 1199 px): tarjetas compactas para mostrar dos
+   hileras completas, incluyendo los precios de abajo.
+   ============================================================ */
+@media (min-width: 641px) and (max-width: 1199px) {
+  body.cajeroPagina.appConNavegacion .startPosition {
+    margin: 8px 14px 6px;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition h1 {
+    margin: 0 0 4px;
+    font-size: 1.4rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .imageCard {
+    height: clamp(76px, 9vw, 104px);
+  }
+
+  body.cajeroPagina.appConNavegacion .textCardContainer {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard {
+    min-height: calc(2.3em + 8px);
+    padding: 3px 5px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta {
+    gap: 3px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMenudeo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.preciosTarjeta .precioMayoreo,
+  body.cajeroPagina.appConNavegacion .productCard .textCard2.precioUnico {
+    min-height: 24px;
+    padding: 2px 4px;
+  }
+
+  body.cajeroPagina.appConNavegacion .productCard .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.74rem;
+  }
+}
+
+/* ============================================================
+   BARRA LATERAL: posiciones fijas entre paginas
+   - Los botones principales inician arriba, siempre en el mismo orden.
+   - Configuracion y Cerrar sesion quedan anclados abajo.
+   - En escritorio el riel ocupa todo el alto para no moverse al cambiar
+     entre Caja y las demas paginas.
+   ============================================================ */
+@media (min-width: 641px) {
+  body.appConNavegacion .sidebar {
+    justify-content: flex-start;
+  }
+
+  body.appConNavegacion .sidebar .downSvgSidebar {
+    margin-top: auto;
+  }
+}
+
+@media (min-width: 1200px) {
+  body.appConNavegacion .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    width: max(4%, 48px);
+    min-width: max(4%, 48px);
+    height: 100vh;
+    height: 100dvh;
+    padding: 0 0 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  body.appConNavegacion .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.appConNavegacion .upperInterface {
+    padding-left: max(4%, 48px);
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    padding-left: calc(max(4%, 48px) + 14px);
+  }
+
+  body.appConNavegacion .sidebar .sidebarLogo {
+    padding: 2px 2px 0;
+  }
+
+  body.appConNavegacion .sidebar > div:not(.sidebarLogo):not(.downSvgSidebar):not(.sidebarIdentidad) > div {
+    height: 40px;
+  }
+
+  body.appConNavegacion .sidebar .colorButton {
+    height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  body.appConNavegacion .sidebar .svg {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  body.appConNavegacion .sidebar .sidebarIdentidad {
+    padding: 4px 1px 2px;
+  }
+}
+
+/* ============================================================
+   CAJERO EN CELULAR: fila de b?squeda 3/4 + bot?n de filtros 1/4
+   La barra de b?squeda y el bot?n de filtros comparten la burbuja
+   inferior entre el Men? y el esc?ner.
+   ============================================================ */
+@media (max-width: 640px) {
+  body.cajeroPagina.appConNavegacion .buscadorFila {
+    position: fixed;
+    right: calc(72px + env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 7px);
+    left: calc(72px + env(safe-area-inset-left, 0px));
+    z-index: 85;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    width: auto;
+    height: 44px;
+    pointer-events: auto;
+  }
+
+  body.cajeroPagina.appConNavegacion .startPosition .buscadorFila .buscador {
+    position: static;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    flex: 3 1 0;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFila .filtrosCaja {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFila .botonFiltrosCaja {
+    position: relative;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid rgba(var(--lineasRgb), 0.55);
+    border-radius: 999px;
+    background-color: var(--cristalFondo);
+    color: var(--colorOscuro);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 6px 18px rgba(var(--sombraRgb), 0.28);
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFila .filtrosCajaTexto,
+  body.cajeroPagina.appConNavegacion .buscadorFila .filtrosCajaFlecha {
+    display: none;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFila .filtrosCajaIcono {
+    width: 22px;
+    height: 22px;
+  }
+
+  body.cajeroPagina.appConNavegacion .buscadorFila .filtrosCajaBadge {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    font-size: 0.6rem;
+  }
+
+  body.cajeroPagina.appConNavegacion .panelFiltrosCaja {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(
+      var(--navInferiorSeguro, calc(58px + env(safe-area-inset-bottom, 0px))) +
+      var(--statusBarMovil, 62px) + 6px
+    );
+    left: auto;
+    z-index: 96;
+    width: min(330px, calc(100vw - 24px));
+    max-height: min(65vh, 430px);
+  }
+}
+
+/* ============================================================
+   CAJERO EN CELULAR: resumen en dos l?neas junto a "Ver carrito"
+   "Productos" y "Total con tarjeta" muestran su etiqueta y valor
+   completos sin recortarse en pantallas angostas.
+   ============================================================ */
+@media (max-width: 640px) {
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .productos,
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .total.totalTarjetaUnico {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 50%;
+    height: 100%;
+    padding: 2px 6px;
+    line-height: 1;
+    text-align: center;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .productos .formatLeft,
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .productos .formatRight {
+    justify-content: center;
+    width: auto;
+    padding: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+    line-height: 1;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .productos .formatLeft {
+    font-size: 0.68rem;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .productos .formatRight {
+    padding-left: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .total.totalTarjetaUnico .totalTarjetaEtiqueta {
+    font-size: 0.68rem;
+    line-height: 1;
+    opacity: 0.85;
+    white-space: nowrap;
+  }
+
+  body.cajeroPagina.appConNavegacion .numeroProductosContainer .total.totalTarjetaUnico .totalTarjetaValor {
+    font-size: 0.98rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}

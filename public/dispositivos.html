@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Dispositivos | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/usuarios.css" />
+    <link rel="stylesheet" href="css/dispositivos.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="usuariosPagina">
+    <div class="upperInterface">
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="usuariosMain">
+        <div class="usuariosPanel">
+          <header class="usuariosHeader">
+            <div>
+              <h1>Dispositivos</h1>
+              <p class="usuariosSubtitulo">
+                Equipos conectados al punto de venta y autorización de conexiones
+              </p>
+            </div>
+            <button type="button" class="usuariosBotonPrimario" id="actualizarDispositivos">
+              Actualizar
+            </button>
+          </header>
+
+          <div class="usuariosAviso">
+            <strong>Sección exclusiva del administrador general.</strong> Autoriza los equipos,
+            asigna en qué POS abrirá cada uno (Expendio Popeye o Mi nieto Noah) y administra su
+            acceso. Los equipos nuevos aparecen primero en Popeye. El equipo donde está el
+            servidor siempre inicia en el login de Popeye y no se puede asignar a otro POS.
+          </div>
+
+          <div class="usuariosMensaje" id="dispositivosMensaje" role="status" aria-live="polite"></div>
+          <div class="dispositivosResumen" id="resumenDispositivos"></div>
+          <div class="dispositivosOpciones">
+            <button
+              type="button"
+              class="dispositivoBoton"
+              id="mostrarBloqueadosDispositivos"
+              hidden
+            >
+              Mostrar rechazados y revocados
+            </button>
+          </div>
+          <div class="dispositivosLista" id="listaDispositivos" aria-live="polite">
+            <p class="usuariosVacio">Cargando dispositivos...</p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/dispositivos.js"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

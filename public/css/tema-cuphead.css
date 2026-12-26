@@ -1,0 +1,188 @@
+/* ============================================================
+   Textura de cómic vintage para el tema Cuphead
+   Solo se aplica cuando <html data-tema="cuphead">.
+   Usa grano de papel + trama de puntos (halftone) + sombras de tinta.
+   ============================================================ */
+
+/* ---------- Fondo general de la página ---------- */
+html[data-tema="cuphead"] body {
+  background-color: var(--downColor);
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.045) 0.95px, transparent 1.05px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.03) 0.85px, transparent 0.95px),
+    radial-gradient(ellipse at 12% 8%, rgba(233, 188, 63, 0.16), transparent 46%),
+    radial-gradient(ellipse at 88% 94%, rgba(181, 50, 42, 0.08), transparent 44%);
+  background-size: 144px 144px, 8px 8px, 8px 8px, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+  background-attachment: scroll;
+}
+
+/* ---------- Paneles color miel / pergamino (trama más marcada) ---------- */
+html[data-tema="cuphead"] .panelLeft,
+html[data-tema="cuphead"] .venta,
+html[data-tema="cuphead"] .productosListaPanel,
+html[data-tema="cuphead"] .configuracionPanel,
+html[data-tema="cuphead"] .formSeccion {
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.095) 1.05px, transparent 1.15px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.065) 0.95px, transparent 1.05px),
+    radial-gradient(ellipse at 10% 6%, rgba(255, 243, 214, 0.36), transparent 48%),
+    radial-gradient(ellipse at 92% 96%, rgba(181, 50, 42, 0.075), transparent 46%);
+  background-size: 144px 144px, 9px 9px, 9px 9px, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+}
+
+/* La hoja activa y el cuerpo de venta comparten la misma textura anclada a la
+   ventana (background-attachment: fixed) para que la trama sea continua entre
+   la pestaña "Venta" y el panel, sin cortes ni tono plano. */
+html[data-tema="cuphead"] .venta,
+html[data-tema="cuphead"] .botonVentaContainer.hojaActiva {
+  background-color: var(--secundary);
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.095) 1.05px, transparent 1.15px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.065) 0.95px, transparent 1.05px);
+  background-size: 144px 144px, 9px 9px, 9px 9px;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: repeat, repeat, repeat;
+  background-attachment: fixed, fixed, fixed;
+}
+
+html[data-tema="cuphead"] .botonVentaContainer:not(.hojaActiva) {
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.075) 0.95px, transparent 1.05px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.05) 0.85px, transparent 0.95px);
+  background-size: 144px 144px, 9px 9px, 9px 9px;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: repeat, repeat, repeat;
+  background-attachment: fixed, fixed, fixed;
+}
+
+/* ---------- Tarjetas y superficies claras (trama suave) ---------- */
+html[data-tema="cuphead"] .panelRight,
+html[data-tema="cuphead"] .statusBar,
+html[data-tema="cuphead"] .productoItem,
+html[data-tema="cuphead"] .codigoItem,
+html[data-tema="cuphead"] .configTarjeta,
+html[data-tema="cuphead"] .configuracionTabs,
+html[data-tema="cuphead"] .modalVentana,
+html[data-tema="cuphead"] .modalCobroVentana,
+html[data-tema="cuphead"] .codigoAlternoFila,
+html[data-tema="cuphead"] .vistaPreviaEtiqueta,
+html[data-tema="cuphead"] .loginTarjeta,
+html[data-tema="cuphead"] .navMasHoja {
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.05) 0.95px, transparent 1.05px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.032) 0.85px, transparent 0.95px);
+  background-size: 144px 144px, 8px 8px, 8px 8px;
+  background-repeat: repeat, repeat, repeat;
+}
+
+/* ---------- Contornos y sombras de viñeta ---------- */
+html[data-tema="cuphead"] .productoItem,
+html[data-tema="cuphead"] .codigoItem,
+html[data-tema="cuphead"] .configTarjeta {
+  border-width: 2px;
+  box-shadow: 3px 3px 0 rgba(36, 26, 20, 0.24);
+}
+
+html[data-tema="cuphead"] .modalVentana,
+html[data-tema="cuphead"] .modalCobroVentana {
+  border-width: 2px;
+  box-shadow: 6px 6px 0 rgba(36, 26, 20, 0.42), 0 18px 50px rgba(var(--sombraRgb), 0.38);
+}
+
+html[data-tema="cuphead"] .botonPrimario,
+html[data-tema="cuphead"] .botonAgregarProducto,
+html[data-tema="cuphead"] .btnConfigPrimario,
+html[data-tema="cuphead"] .loginBotonPrincipal,
+html[data-tema="cuphead"] .botonEditarProducto {
+  box-shadow: 3px 3px 0 var(--lineas);
+}
+
+html[data-tema="cuphead"] h1 {
+  text-shadow: 2px 2px 0 rgba(181, 50, 42, 0.2);
+}
+
+/* ---------- Barra lateral: tinta con trama clara ---------- */
+html[data-tema="cuphead"] .sidebar,
+html[data-tema="cuphead"] .sidebar .colorButton {
+  background-image:
+    radial-gradient(circle at 2px 2px, rgba(255, 243, 214, 0.11) 1px, transparent 1.1px),
+    radial-gradient(circle at 6px 6px, rgba(255, 243, 214, 0.06) 0.9px, transparent 1px),
+    url("../img/tema-cuphead-papel.png"),
+    linear-gradient(180deg, rgba(181, 50, 42, 0.14), transparent 32%, rgba(35, 108, 158, 0.12));
+  background-size: 8px 8px, 8px 8px, 144px 144px, 100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat;
+}
+
+/* ---------- Inicio de sesión: cartel dorado con trama de impresión ---------- */
+html[data-tema="cuphead"] body.loginBody .loginPagina::before {
+  background-image:
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.1) 1.1px, transparent 1.2px),
+    radial-gradient(circle at 7px 7px, rgba(36, 26, 20, 0.065) 1px, transparent 1.1px),
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(ellipse at 40% 46%, rgba(255, 228, 130, 0.36), transparent 58%),
+    var(--loginFondo);
+  background-size: 10px 10px, 10px 10px, 144px 144px, 100% 100%, cover;
+  background-position: 0 0, 0 0, 0 0, center, center;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+}
+
+html[data-tema="cuphead"] body.loginBody .loginTarjeta {
+  border-width: 3px;
+  box-shadow: 7px 7px 0 rgba(36, 26, 20, 0.55), 0 26px 64px rgba(var(--sombraRgb), 0.48);
+}
+
+/* ---------- Vista previa del selector de temas (aunque el tema activo sea otro) ---------- */
+#temaVistaPrevia[data-tema="cuphead"] .temaVistaMain {
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.05) 0.9px, transparent 1px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.03) 0.8px, transparent 0.9px);
+  background-size: 144px 144px, 8px 8px, 8px 8px;
+  background-repeat: repeat, repeat, repeat;
+}
+
+#temaVistaPrevia[data-tema="cuphead"] .temaVistaVenta {
+  background-image:
+    url("../img/tema-cuphead-papel.png"),
+    radial-gradient(circle at 2px 2px, rgba(36, 26, 20, 0.09) 1px, transparent 1.1px),
+    radial-gradient(circle at 6px 6px, rgba(36, 26, 20, 0.06) 0.9px, transparent 1px);
+  background-size: 144px 144px, 9px 9px, 9px 9px;
+  background-repeat: repeat, repeat, repeat;
+}
+
+#temaVistaPrevia[data-tema="cuphead"] .temaVistaSidebar {
+  background-image:
+    radial-gradient(circle at 2px 2px, rgba(255, 243, 214, 0.14) 1px, transparent 1.1px),
+    linear-gradient(180deg, rgba(181, 50, 42, 0.16), transparent 34%, rgba(35, 108, 158, 0.14));
+  background-size: 7px 7px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+}
+
+#temaVistaPrevia[data-tema="cuphead"] .temaVistaCard,
+#temaVistaPrevia[data-tema="cuphead"] .temaVistaVenta {
+  box-shadow: 2px 2px 0 rgba(36, 26, 20, 0.24);
+}
+
+/* ---------- Impresión: sin texturas para ahorrar tinta ---------- */
+@media print {
+  html[data-tema="cuphead"] body,
+  html[data-tema="cuphead"] .panelLeft,
+  html[data-tema="cuphead"] .venta,
+  html[data-tema="cuphead"] .productosListaPanel,
+  html[data-tema="cuphead"] .configuracionPanel,
+  html[data-tema="cuphead"] .formSeccion,
+  html[data-tema="cuphead"] .panelRight,
+  html[data-tema="cuphead"] .statusBar,
+  html[data-tema="cuphead"] .productoItem,
+  html[data-tema="cuphead"] .codigoItem,
+  html[data-tema="cuphead"] .configTarjeta {
+    background-image: none !important;
+  }
+}

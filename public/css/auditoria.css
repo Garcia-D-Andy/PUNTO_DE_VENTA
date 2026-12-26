@@ -1,0 +1,200 @@
+/* ============================================================
+   Bitácora de auditoría (solo administradores)
+   ============================================================ */
+.auditoriaAviso {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px dashed var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+}
+
+.auditoriaLista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-bottom: 12px;
+}
+
+.auditoriaVacio {
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  text-align: center;
+  font-size: 1rem;
+}
+
+.auditoriaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid var(--lineas);
+  border-left: 6px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  box-shadow: 0 1px 2px rgba(var(--colorOscuroRgb), 0.1);
+}
+
+.auditoriaItem.grupo-producto {
+  border-left-color: var(--lineas);
+}
+.auditoriaItem.grupo-stock {
+  border-left-color: var(--aviso);
+}
+.auditoriaItem.grupo-ventas {
+  border-left-color: var(--peligro);
+}
+.auditoriaItem.grupo-dispositivo {
+  border-left-color: var(--infoFuerte);
+}
+.auditoriaItem.grupo-caja {
+  border-left-color: var(--exitoFuerte);
+}
+.auditoriaItem.grupo-empleado {
+  border-left-color: var(--extraMorado);
+}
+.auditoriaItem.grupo-config {
+  border-left-color: var(--extraOliva);
+}
+.auditoriaItem.grupo-compra {
+  border-left-color: var(--extraNaranja);
+}
+.auditoriaItem.grupo-conteo {
+  border-left-color: var(--extraTeal);
+}
+
+.auditoriaItemHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.auditoriaFecha {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.auditoriaBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 999px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.auditoriaBadge.grupo-stock {
+  border-color: var(--aviso);
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
+}
+.auditoriaBadge.grupo-ventas {
+  border-color: var(--peligro);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+.auditoriaBadge.grupo-dispositivo {
+  border-color: var(--infoFuerte);
+  background-color: var(--infoFondo);
+  color: var(--infoTexto);
+}
+.auditoriaBadge.grupo-caja {
+  border-color: var(--exito);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+.auditoriaBadge.grupo-empleado {
+  border-color: var(--extraMorado);
+  background-color: var(--extraMoradoFondo);
+  color: var(--extraMoradoTexto);
+}
+.auditoriaBadge.grupo-config {
+  border-color: var(--extraOliva);
+  background-color: var(--extraOlivaFondo);
+  color: var(--extraOlivaTexto);
+}
+.auditoriaBadge.grupo-compra {
+  border-color: var(--extraNaranja);
+  background-color: var(--extraNaranjaFondo);
+  color: var(--extraNaranjaTexto);
+}
+.auditoriaBadge.grupo-conteo {
+  border-color: var(--extraTeal);
+  background-color: var(--extraTealFondo);
+  color: var(--extraTealTexto);
+}
+
+.auditoriaUsuario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+.auditoriaUsuario strong {
+  font-size: 0.95rem;
+}
+
+.auditoriaUsuarioHandle {
+  opacity: 0.72;
+}
+
+.auditoriaRol {
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--lineasRgb), 0.35);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  opacity: 0.82;
+}
+
+.auditoriaDescripcion {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.auditoriaMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.76rem;
+  line-height: 1.25;
+  opacity: 0.68;
+}
+
+@media (max-width: 700px) {
+  .auditoriaItem {
+    padding: 11px 12px;
+    border-left-width: 5px;
+  }
+
+  .auditoriaItemHeader {
+    align-items: flex-start;
+  }
+
+  .auditoriaDescripcion {
+    font-size: 0.93rem;
+  }
+}

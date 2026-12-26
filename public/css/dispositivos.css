@@ -1,0 +1,289 @@
+/* ============================================================
+   Página de dispositivos (exclusiva del administrador general)
+   ============================================================ */
+.dispositivosResumen {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.dispositivoResumenCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.dispositivoResumenCard .resumenNumero {
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.dispositivoResumenCard .resumenTexto {
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.dispositivoResumenCard.pendiente {
+  border-color: var(--aviso);
+  background-color: var(--avisoFondo);
+}
+
+.dispositivoResumenCard.autorizado {
+  border-color: var(--exito);
+  background-color: var(--exitoFondo);
+}
+
+.dispositivosLista {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 2px 4px 18px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.dispositivoSeccionTitulo {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--colorOscuro);
+  opacity: 0.68;
+}
+
+.dispositivoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--lineas);
+  border-left-width: 5px;
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  box-shadow: 0 1px 2px rgba(var(--colorOscuroRgb), 0.12);
+}
+
+.dispositivoCard.estado-pendiente {
+  border-left-color: var(--aviso);
+}
+
+.dispositivoCard.estado-autorizado {
+  border-left-color: var(--exito);
+}
+
+.dispositivoCard.estado-rechazado,
+.dispositivoCard.estado-revocado {
+  border-left-color: var(--peligro);
+  background-color: var(--superficieSuave);
+}
+
+.dispositivoCardCabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dispositivoNombre {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dispositivoBadge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.dispositivoBadge.pendiente {
+  border-color: var(--aviso);
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
+}
+
+.dispositivoBadge.autorizado {
+  border-color: var(--exito);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+.dispositivoBadge.rechazado,
+.dispositivoBadge.revocado {
+  border-color: var(--peligro);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+.dispositivoMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  opacity: 0.9;
+}
+
+.dispositivoMeta .metaEtiqueta {
+  opacity: 0.65;
+}
+
+.dispositivoAcciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(var(--lineasRgb), 0.35);
+}
+
+.dispositivoNombreInput {
+  min-width: 0;
+  flex: 1 1 170px;
+  max-width: 260px;
+  padding: 6px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.82rem;
+}
+
+.dispositivoNombreInput:focus {
+  outline: none;
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.dispositivoBoton {
+  padding: 6px 12px;
+  border: 1.5px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.12s ease, filter 0.12s ease, opacity 0.12s ease;
+}
+
+.dispositivoBoton:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.dispositivoBoton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dispositivoBotonAprobar {
+  border-color: var(--exitoFuerte);
+  background-color: var(--exitoFuerte);
+  color: var(--superficie);
+}
+
+.dispositivoBotonAprobar:hover:not(:disabled) {
+  background-color: var(--exitoFuerte);
+  filter: brightness(1.15);
+}
+
+.dispositivoBotonPeligro {
+  border-color: var(--peligro);
+  background-color: transparent;
+  color: var(--peligroFuerte);
+}
+
+.dispositivoBotonPeligro:hover:not(:disabled) {
+  background-color: var(--peligroFondoSuave);
+}
+
+@media (max-width: 900px) {
+  .dispositivosResumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Asignación de POS para cada dispositivo (solo administrador general) */
+.dispositivoAsignacion {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed rgba(var(--lineasRgb), 0.45);
+  border-radius: 9px;
+  background-color: var(--superficieSuave);
+}
+
+.dispositivoAsignacionCampo {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--colorOscuro);
+  font-size: 0.8rem;
+}
+
+.dispositivoAsignacionSelect {
+  width: 100%;
+  min-width: 0;
+  max-width: 320px;
+  padding: 6px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.dispositivoAsignacionSelect:focus {
+  outline: none;
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.dispositivoAsignacionSelect:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.dispositivoAsignacionNota {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  opacity: 0.78;
+}
+
+.dispositivosOpciones {
+  display: flex;
+  justify-content: flex-end;
+  margin: 6px 0 2px;
+}
+
+.dispositivosOpciones [hidden] {
+  display: none !important;
+}

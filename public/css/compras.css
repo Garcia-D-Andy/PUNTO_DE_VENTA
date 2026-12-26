@@ -1,0 +1,681 @@
+/* ============================================================
+   Página de compras y gastos
+   Mismos colores y barra lateral que el cajero / productos
+   ============================================================ */
+
+body.comprasPagina {
+  min-height: 100vh;
+  background-color: var(--downColor);
+}
+
+body.modalAbierto {
+  overflow: hidden;
+}
+
+.comprasPagina [hidden] {
+  display: none !important;
+}
+
+.comprasPagina .upperInterface {
+  height: 100vh;
+}
+
+.comprasMain {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.comprasPanel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 26px 0 26px;
+  background-color: var(--secundary);
+}
+
+.comprasHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.comprasHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1;
+  color: var(--colorOscuro);
+}
+
+.comprasSubtitulo {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.7;
+}
+
+.comprasHeaderAcciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.resumenChips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.resumenChip {
+  padding: 4px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Botón principal para abrir la ventana de compra / gasto */
+.botonAgregarMovimiento {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 2px solid var(--colorOscuro);
+  border-radius: 10px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 1.05rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(var(--colorOscuroRgb), 0.3);
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+
+.botonAgregarMovimiento:hover {
+  filter: brightness(1.3);
+}
+
+.botonAgregarMovimiento:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 rgba(var(--colorOscuroRgb), 0.3);
+}
+
+.botonAgregarMovimiento .masIcono {
+  font-size: 1.35rem;
+  line-height: 0.9;
+}
+
+/* Mensaje de éxito / error arriba de la tabla */
+.mensajePagina {
+  display: none;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.mensajePagina.exito {
+  display: block;
+  border: 1px solid var(--exitoBorde);
+  background-color: var(--exitoFondoSuave);
+  color: var(--exitoTexto);
+}
+
+.mensajePagina.error {
+  display: block;
+  border: 1px solid var(--peligroBorde);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+.mensajePagina.info {
+  display: block;
+  border: 1px solid var(--lineas);
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+/* ---------------- Tabla de compras y gastos ---------------- */
+.tablaMovimientosContenedor {
+  flex: 1;
+  min-height: 0;
+  margin: 14px 0 18px;
+  overflow: auto;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--superficieSuave);
+  box-shadow: 0 1px 2px rgba(var(--colorOscuroRgb), 0.12);
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.tablaMovimientos {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  color: var(--colorOscuro);
+}
+
+.tablaMovimientos thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--lineas);
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.86rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tablaMovimientos tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(var(--lineasRgb), 0.18);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+.tablaMovimientos tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tablaMovimientos tbody tr:hover {
+  background-color: var(--campoFondo);
+}
+
+.tablaMovimientos .columnaNumero {
+  text-align: right;
+}
+
+.folioLink {
+  color: var(--info);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.tipoMovimiento {
+  white-space: nowrap;
+}
+
+.celdaPrincipal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+
+.celdaPrincipal strong {
+  font-size: 0.9rem;
+}
+
+.detalleSecundario {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+
+.celdaFecha {
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+
+.estadoPagada {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--exitoFondo);
+  color: var(--exitoTexto);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.celdaTotal {
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.celdaDeuda {
+  color: var(--colorOscuro);
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.avisoVacioTabla {
+  padding: 34px 16px;
+  color: var(--colorOscuro);
+  font-size: 0.95rem;
+  text-align: center;
+  opacity: 0.75;
+}
+
+/* ============================================================
+   Ventana flotante (agregar compra o gasto)
+   ============================================================ */
+.modalFondo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(var(--sombraRgb), 0.62);
+}
+
+.modalVentana {
+  display: flex;
+  width: min(660px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  border: 2px solid var(--lineas);
+  border-radius: 14px;
+  background-color: var(--primary);
+  box-shadow: 0 18px 50px rgba(var(--sombraRgb), 0.4);
+}
+
+.movimientoScroll {
+  width: 100%;
+  max-height: calc(100vh - 36px);
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.modalHeaderFila {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modalHeaderFila h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  line-height: 1.1;
+  color: var(--colorOscuro);
+}
+
+.modalHeaderFila p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--colorOscuro);
+  opacity: 0.75;
+}
+
+.botonCerrarModal {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--lineas);
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.botonCerrarModal:hover {
+  background-color: var(--secundary);
+}
+
+/* Selector Compra / Gasto */
+.selectorTipo {
+  display: flex;
+  margin: 12px 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.tipoOpcion {
+  flex: 1;
+  padding: 9px 12px;
+  border: none;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.tipoOpcion:hover:not(.activo) {
+  background-color: rgba(var(--colorOscuroRgb), 0.08);
+}
+
+.tipoOpcion.activo {
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.formMovimiento {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formSeccionMovimiento {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.formMovimiento label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--colorOscuro);
+}
+
+.formMovimiento input,
+.formMovimiento select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.92rem;
+}
+
+.formMovimiento input:focus,
+.formMovimiento select:focus {
+  outline: 2px solid rgba(var(--lineasRgb), 0.25);
+  border-color: var(--colorOscuro);
+}
+
+.formMovimiento input[readonly] {
+  background-color: var(--secundary);
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+.filaCampos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* Referencia del producto seleccionado */
+.referenciaProducto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-left: 4px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.referenciaTitulo {
+  font-size: 0.72rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.referenciaLinea strong {
+  font-weight: bold;
+}
+
+/* Aviso para productos con "Manejar stock = No" */
+.avisoCompraSinStock {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--aviso);
+  border-left: 4px solid var(--aviso);
+  border-radius: 8px;
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* Casilla "Mismo costo y precio" */
+.formMovimiento label.checkMismo {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--primary);
+  cursor: pointer;
+}
+
+.checkMismo input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--colorOscuro);
+  cursor: pointer;
+}
+
+.checkMismo span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkMismo strong {
+  font-size: 0.88rem;
+}
+
+.checkMismo small {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+
+/* Nuevos precios de venta */
+.bloquePrecios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px dashed var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+}
+
+.bloquePreciosTitulo {
+  font-size: 0.86rem;
+  font-weight: bold;
+  color: var(--colorOscuro);
+}
+
+.bloquePreciosAyuda {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--colorOscuro);
+  opacity: 0.8;
+}
+
+.preciosLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.precioFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 8px;
+}
+
+.precioFilaInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.84rem;
+  color: var(--colorOscuro);
+}
+
+.precioFilaActual {
+  font-size: 0.74rem;
+  opacity: 0.75;
+}
+
+.formMovimiento .precioFila input {
+  height: 34px;
+}
+
+.totalPreview {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 1rem;
+  letter-spacing: 0.5px;
+  text-align: right;
+}
+
+.usuarioRegistra {
+  max-width: 280px;
+}
+
+/* Botones y mensajes del formulario */
+.botonSecundario,
+.botonPrimario {
+  padding: 9px 14px;
+  border: 1px solid var(--colorOscuro);
+  border-radius: 10px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.botonSecundario {
+  background-color: transparent;
+  color: var(--colorOscuro);
+}
+
+.botonSecundario:hover {
+  background-color: var(--secundary);
+}
+
+.botonPrimario {
+  background-color: var(--colorOscuro);
+  border-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.botonPrimario:hover:not(:disabled) {
+  filter: brightness(1.25);
+}
+
+.botonPrimario:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.formBotones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.formMensaje {
+  display: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.formMensaje.exito {
+  display: block;
+  border: 1px solid var(--exitoBorde);
+  background-color: var(--exitoFondoSuave);
+  color: var(--exitoTexto);
+}
+
+.formMensaje.error {
+  display: block;
+  border: 1px solid var(--peligroBorde);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+.formMensaje.info {
+  display: block;
+  border: 1px solid var(--lineas);
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+}
+
+/* ---------------- Pantallas angostas ---------------- */
+@media (max-width: 700px) {
+  .comprasPanel {
+    padding: 14px 12px 0 12px;
+  }
+
+  .comprasHeaderAcciones {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .modalFondo {
+    padding: 10px;
+  }
+
+  .movimientoScroll {
+    padding: 14px 14px 18px;
+    max-height: calc(100vh - 28px);
+  }
+}
+
+@media (max-width: 520px) {
+  .filaCampos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .precioFila {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .usuarioRegistra {
+    max-width: none;
+  }
+}

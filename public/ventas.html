@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Ventas | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/ventas.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="ventasPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el resto del sistema -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton activo" href="ventas.html" title="Ventas e historial" aria-current="page">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="ventasMain">
+        <div class="ventasContenedor">
+          <header class="ventasHeader">
+            <div>
+              <h1>Ventas</h1>
+              <p class="ventasSubtitulo">
+                Historial de ventas, devoluciones y reimpresión de tickets
+              </p>
+            </div>
+            <button type="button" class="ventasBotonSecundario" id="recargarVentas">
+              Actualizar
+            </button>
+          </header>
+
+          <section class="ventasResumen" id="resumenVentas" aria-label="Resumen de ventas"></section>
+
+          <form class="ventasFiltros" id="formFiltros" novalidate>
+            <div class="ventasRangos" role="group" aria-label="Rangos rápidos de fechas">
+              <button type="button" class="ventasRangoBtn" data-rango="hoy">Hoy</button>
+              <button type="button" class="ventasRangoBtn" data-rango="semana">Semana</button>
+              <button type="button" class="ventasRangoBtn" data-rango="mes">Mes</button>
+            </div>
+            <label class="ventasFiltro ventasFiltroBuscar" for="filtroBuscar">
+              <span>Buscar folio</span>
+              <input
+                type="search"
+                id="filtroBuscar"
+                placeholder="Ej. V-2026-000003"
+                maxlength="60"
+                autocomplete="off"
+              />
+            </label>
+            <label class="ventasFiltro" for="filtroDesde">
+              <span>Desde</span>
+              <input type="date" id="filtroDesde" />
+            </label>
+            <label class="ventasFiltro" for="filtroHasta">
+              <span>Hasta</span>
+              <input type="date" id="filtroHasta" />
+            </label>
+            <label class="ventasFiltro" for="filtroEstado">
+              <span>Estado</span>
+              <select id="filtroEstado">
+                <option value="todas">Todas</option>
+                <option value="sin_devolucion">Sin devolución</option>
+                <option value="parcial">Devolución parcial</option>
+                <option value="total">Devuelta completamente</option>
+              </select>
+            </label>
+            <div class="ventasFiltroAcciones">
+              <button type="button" class="ventasBotonSecundario" id="limpiarFiltros">
+                Limpiar filtros
+              </button>
+            </div>
+          </form>
+
+          <div
+            class="ventasMensaje"
+            id="mensajeVentas"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div class="ventasEstado" id="estadoVentas" role="status" aria-live="polite" hidden></div>
+
+          <section class="listaVentas" id="listaVentas" aria-label="Historial de ventas"></section>
+
+          <nav class="ventasPaginacion" id="paginacionVentas" aria-label="Paginación de ventas" hidden>
+            <button type="button" class="ventasBotonSecundario" id="paginaAnterior">
+              Anterior
+            </button>
+            <span class="ventasPaginaInfo" id="paginaInfo">Página 1 de 1</span>
+            <button type="button" class="ventasBotonSecundario" id="paginaSiguiente">
+              Siguiente
+            </button>
+          </nav>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal para devolución total o parcial -->
+    <div class="modalCobroFondo modalDevolucionFondo" id="modalDevolucion" hidden>
+      <div
+        class="modalCobroVentana modalDevolucionVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalDevolucion"
+        tabindex="-1"
+      >
+        <div class="modalCobroHeader">
+          <h2 id="tituloModalDevolucion">
+            Devolver venta <span class="devolucionFolio" id="devolucionFolio"></span>
+          </h2>
+          <button
+            type="button"
+            class="modalCobroCerrar"
+            id="cerrarModalDevolucion"
+            aria-label="Cerrar ventana de devolución"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="devolucionPaso">
+          <div class="devolucionResumen">
+            <div class="devolucionResumenItem">
+              <span>Total original</span>
+              <strong id="devolucionTotalOriginal">$0.00</strong>
+            </div>
+            <div class="devolucionResumenItem">
+              <span>Ya devuelto</span>
+              <strong id="devolucionYaDevuelto">$0.00</strong>
+            </div>
+            <div class="devolucionResumenItem destacado">
+              <span>Disponible a devolver</span>
+              <strong id="devolucionDisponible">$0.00</strong>
+            </div>
+          </div>
+
+          <div class="devolucionModos" role="tablist" aria-label="Tipo de devolución">
+            <button
+              type="button"
+              class="devolucionModoBoton activo"
+              id="modoDevolucionParcial"
+              role="tab"
+              aria-selected="true"
+            >
+              Devolución parcial
+            </button>
+            <button
+              type="button"
+              class="devolucionModoBoton"
+              id="modoDevolucionTotal"
+              role="tab"
+              aria-selected="false"
+            >
+              Devolver todo
+            </button>
+          </div>
+
+          <p class="devolucionIndicacion" id="devolucionIndicacion"></p>
+          <div class="devolucionItems" id="devolucionItems"></div>
+
+          <label class="devolucionObservaciones" for="devolucionObservaciones">
+            <span>Observaciones (opcional)</span>
+            <input
+              type="text"
+              id="devolucionObservaciones"
+              maxlength="255"
+              placeholder="Motivo o nota de la devolución"
+              autocomplete="off"
+            />
+          </label>
+
+          <div class="devolucionAviso">
+            El reembolso se entrega en efectivo desde la caja abierta y el stock se repone
+            automáticamente en sus lotes de origen.
+          </div>
+
+          <div class="devolucionTotalFila">
+            <span>Total a reembolsar</span>
+            <strong id="devolucionMonto">$0.00</strong>
+          </div>
+
+          <div class="devolucionMensaje" id="devolucionMensaje" role="alert" hidden></div>
+
+          <div class="devolucionAcciones">
+            <button type="button" class="btnSecundarioCobro" id="cancelarDevolucion">
+              Cancelar
+            </button>
+            <button type="button" class="btnCobrarConfirmar" id="confirmarDevolucion" disabled>
+              Confirmar devolución parcial
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/ticket.js?v=20261224-hibrido"></script>
+    <script src="js/ventas.js?v=20261224-hibrido"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

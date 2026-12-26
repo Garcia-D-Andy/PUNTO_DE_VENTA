@@ -1,0 +1,333 @@
+/* ============================================================
+   Tema Galaxia (agujero negro y disco dorado)
+   Cielo profundo con polvo de estrellas, paneles lavanda cósmica,
+   acentos cobre/dorado y resplandor cálido. Solo aplica a
+   html[data-tema="galaxia"].
+   ============================================================ */
+
+/* ---------- Fondo del espacio profundo con estrellas ---------- */
+html[data-tema="galaxia"] body {
+  background-color: #05060f;
+  background-image:
+    radial-gradient(ellipse at 8% 6%, rgba(113, 82, 196, 0.24), transparent 42%),
+    radial-gradient(ellipse at 92% 92%, rgba(224, 122, 43, 0.18), transparent 46%),
+    url("../img/tema-galaxia-estrellas.png"),
+    linear-gradient(180deg, rgba(5, 6, 15, 0.6) 0%, rgba(5, 6, 15, 0.78) 55%, rgba(2, 3, 10, 0.9) 100%),
+    url("../img/tema-galaxia-fondo.jpg");
+  background-size: 100% 100%, 100% 100%, 160px 160px, 100% 100%, cover;
+  background-position: center, center, 0 0, center, center;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat, no-repeat;
+  background-attachment: fixed, fixed, fixed, fixed, fixed;
+}
+
+html[data-tema="galaxia"] {
+  --galaxiaVidrio: rgba(37, 31, 70, 0.84);
+  --galaxiaVidrioBorde: rgba(244, 162, 97, 0.58);
+  --galaxiaVidrioInterior: rgba(12, 11, 30, 0.42);
+  --galaxiaVidrioRelleno: #15122b;
+}
+
+/* ---------- Caja: ambos paneles comparten el mismo vidrio cósmico ---------- */
+html[data-tema="galaxia"] body.cajeroPagina .panelLeft,
+html[data-tema="galaxia"] body.cajeroPagina .panelRight {
+  background-color: var(--galaxiaVidrio);
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 255, 255, 0.14), transparent 44%),
+    radial-gradient(ellipse at 92% 100%, rgba(244, 162, 97, 0.2), transparent 52%),
+    linear-gradient(180deg, rgba(20, 16, 44, 0.5) 0%, rgba(15, 13, 36, 0.64) 100%),
+    url("../img/tema-galaxia-estrellas.png");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 160px 160px;
+  background-position: center, center, center, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  border-color: var(--galaxiaVidrioBorde);
+  -webkit-backdrop-filter: blur(3px) saturate(1.06);
+  backdrop-filter: blur(3px) saturate(1.06);
+}
+
+html[data-tema="galaxia"] body.cajeroPagina .panelLeft {
+  border-right-color: var(--galaxiaVidrioBorde);
+}
+
+html[data-tema="galaxia"] .panelLeft .startPositionTitulo h1 {
+  color: var(--primary);
+  text-shadow:
+    0 0 16px rgba(244, 162, 97, 0.55),
+    0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+html[data-tema="galaxia"] .panelLeft .buscador {
+  border-color: rgba(244, 162, 97, 0.8);
+  box-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(244, 162, 97, 0.16);
+}
+
+/* ---------- Buscar Producto y Venta: interiores gemelos translúcidos ---------- */
+html[data-tema="galaxia"] .productsGrid,
+html[data-tema="galaxia"] .venta,
+html[data-tema="galaxia"] .botonVentaContainer.hojaActiva {
+  background-color: var(--galaxiaVidrioInterior);
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 255, 255, 0.1), transparent 46%),
+    radial-gradient(ellipse at 92% 100%, rgba(244, 162, 97, 0.12), transparent 48%);
+  background-size: 100% 100%, 100% 100%;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  border-color: var(--galaxiaVidrioBorde);
+}
+
+html[data-tema="galaxia"] .productsGrid,
+html[data-tema="galaxia"] .venta {
+  box-shadow:
+    inset 0 0 28px rgba(2, 3, 8, 0.38),
+    0 0 20px rgba(244, 162, 97, 0.1);
+}
+
+/* Pestañas: inactivas oscuras y activa fundida con el panel de venta */
+html[data-tema="galaxia"] .botonVentaContainer:not(.hojaActiva) {
+  background-color: rgba(12, 11, 30, 0.5);
+  background-image: none;
+  border-color: rgba(244, 162, 97, 0.36);
+}
+
+html[data-tema="galaxia"] .botonVentaContainer:not(.hojaActiva):hover {
+  background-color: rgba(244, 162, 97, 0.22);
+}
+
+html[data-tema="galaxia"] .botonVentaContainer.hojaActiva::before,
+html[data-tema="galaxia"] .botonVentaContainer.hojaActiva::after {
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 0 11px,
+    rgba(244, 162, 97, 0.62) 11px 12px,
+    var(--galaxiaVidrioRelleno) 12px 13px
+  );
+}
+
+html[data-tema="galaxia"] .botonVenta,
+html[data-tema="galaxia"] .botonVenta:hover,
+html[data-tema="galaxia"] .botonVentaContainer.hojaActiva .botonVenta {
+  color: var(--primary);
+}
+
+html[data-tema="galaxia"] .botonVentaX {
+  color: rgba(250, 248, 255, 0.72);
+}
+
+html[data-tema="galaxia"] .botonVentaX:hover {
+  color: #ffb3a6;
+}
+
+html[data-tema="galaxia"] .botonAgregarHoja {
+  border-color: rgba(244, 162, 97, 0.85);
+  background-color: #a35412;
+  color: var(--primary);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.4),
+    0 0 14px rgba(244, 162, 97, 0.22);
+}
+
+html[data-tema="galaxia"] .botonAgregarHoja:hover {
+  filter: brightness(1.18);
+}
+
+/* ---------- Paneles claros de lavanda cósmica (otras páginas) ---------- */
+html[data-tema="galaxia"] .productosListaPanel,
+html[data-tema="galaxia"] .configuracionPanel,
+html[data-tema="galaxia"] .formSeccion {
+  background-color: var(--secundary);
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgba(255, 255, 255, 0.5), transparent 46%),
+    radial-gradient(ellipse at 94% 100%, rgba(244, 162, 97, 0.2), transparent 48%);
+  background-size: 100% 100%, 100% 100%;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+/* ---------- Tarjetas y modales con brillo de disco de acreción ---------- */
+html[data-tema="galaxia"] .statusBar,
+html[data-tema="galaxia"] .productoItem,
+html[data-tema="galaxia"] .codigoItem,
+html[data-tema="galaxia"] .configTarjeta,
+html[data-tema="galaxia"] .configuracionTabs,
+html[data-tema="galaxia"] .modalVentana,
+html[data-tema="galaxia"] .modalCobroVentana,
+html[data-tema="galaxia"] .codigoAlternoFila,
+html[data-tema="galaxia"] .vistaPreviaEtiqueta,
+html[data-tema="galaxia"] .loginTarjeta,
+html[data-tema="galaxia"] .navMasHoja {
+  background-color: var(--primary);
+}
+
+html[data-tema="galaxia"] .productoItem,
+html[data-tema="galaxia"] .codigoItem,
+html[data-tema="galaxia"] .configTarjeta {
+  border-color: var(--lineas);
+  box-shadow:
+    0 0 0 1px rgba(163, 84, 18, 0.25),
+    0 7px 18px rgba(4, 5, 12, 0.3),
+    0 0 20px rgba(244, 162, 97, 0.16);
+}
+
+html[data-tema="galaxia"] .modalVentana,
+html[data-tema="galaxia"] .modalCobroVentana {
+  border-color: var(--lineas);
+  box-shadow:
+    0 0 0 1px rgba(244, 162, 97, 0.25),
+    0 18px 50px rgba(2, 3, 8, 0.55),
+    0 0 30px rgba(244, 162, 97, 0.24);
+}
+
+html[data-tema="galaxia"] .botonPrimario,
+html[data-tema="galaxia"] .botonAgregarProducto,
+html[data-tema="galaxia"] .btnConfigPrimario,
+html[data-tema="galaxia"] .loginBotonPrincipal,
+html[data-tema="galaxia"] .botonEditarProducto {
+  box-shadow: 0 4px 14px rgba(4, 5, 12, 0.35), 0 0 16px rgba(244, 162, 97, 0.2);
+}
+
+html[data-tema="galaxia"] h1 {
+  text-shadow: 0 0 16px rgba(244, 162, 97, 0.42);
+}
+
+/* ---------- Barra lateral: espacio negro, estrellas y horizonte cálido ---------- */
+html[data-tema="galaxia"] .sidebar {
+  background-color: #05060f;
+  background-image:
+    radial-gradient(ellipse at 50% 108%, rgba(244, 162, 97, 0.5), transparent 55%),
+    radial-gradient(ellipse at 50% 102%, rgba(165, 84, 18, 0.55), transparent 72%),
+    url("../img/tema-galaxia-estrellas.png"),
+    linear-gradient(180deg, #080a16 0%, #05060f 58%, #0d0711 100%);
+  background-size: 100% 100%, 100% 100%, 160px 160px, 100% 100%;
+  background-position: center, center, 0 0, center;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+}
+
+html[data-tema="galaxia"] .sidebar .colorButton {
+  background-color: transparent;
+  background-image: url("../img/tema-galaxia-estrellas.png");
+  background-size: 160px 160px;
+}
+
+html[data-tema="galaxia"] .sidebar .colorButton:hover {
+  background-color: rgba(244, 162, 97, 0.22);
+}
+
+html[data-tema="galaxia"] .sidebar .colorButton.activo,
+html[data-tema="galaxia"] .sidebar .colorButton.activo:hover {
+  background-color: var(--activoOscuro);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 228, 196, 0.5),
+    0 0 14px rgba(244, 162, 97, 0.45);
+}
+
+/* ---------- Inicio de sesión: agujero negro y disco de acreción ---------- */
+html[data-tema="galaxia"] body.loginBody {
+  background-color: #05060f;
+  background-image:
+    url("../img/tema-galaxia-estrellas.png"),
+    linear-gradient(160deg, #0b0c1d 0%, #05060f 60%, #02030a 100%);
+  background-size: 160px 160px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+}
+
+html[data-tema="galaxia"] body.loginBody .loginTarjeta {
+  border: 2px solid var(--lineas);
+  background-color: rgba(250, 248, 255, 0.95);
+  box-shadow:
+    0 0 0 1px rgba(255, 228, 196, 0.22),
+    0 0 44px rgba(244, 162, 97, 0.35),
+    0 26px 64px rgba(0, 0, 0, 0.72);
+}
+
+html[data-tema="galaxia"] body.loginBody .loginBotonPrincipal {
+  box-shadow: 0 0 18px rgba(244, 162, 97, 0.35);
+}
+
+/* ---------- Pantalla del cliente: marco espacial y panel estelar ---------- */
+html[data-tema="galaxia"] .clienteMarco {
+  background-color: #05060f;
+  background-image:
+    radial-gradient(ellipse at 8% 8%, rgba(113, 82, 196, 0.24), transparent 42%),
+    radial-gradient(ellipse at 92% 92%, rgba(224, 122, 43, 0.18), transparent 46%),
+    url("../img/tema-galaxia-estrellas.png"),
+    linear-gradient(180deg, rgba(5, 6, 15, 0.55) 0%, rgba(5, 6, 15, 0.8) 55%, rgba(2, 3, 10, 0.92) 100%),
+    url("../img/tema-galaxia-fondo.jpg");
+  background-size: 100% 100%, 100% 100%, 160px 160px, 100% 100%, cover;
+  background-position: center, center, 0 0, center, center;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat, no-repeat;
+}
+
+html[data-tema="galaxia"] .clienteContenido {
+  border-color: var(--lineas);
+  box-shadow: 0 0 42px rgba(244, 162, 97, 0.16), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="galaxia"] .clienteTotal {
+  border-color: var(--lineas);
+  box-shadow: 0 0 26px rgba(244, 162, 97, 0.22), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Vista previa del selector de temas ---------- */
+#temaVistaPrevia[data-tema="galaxia"] .temaVistaMain {
+  background-color: var(--downColor);
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 255, 255, 0.5), transparent 48%),
+    radial-gradient(ellipse at 92% 100%, rgba(244, 162, 97, 0.2), transparent 48%),
+    url("../img/tema-galaxia-estrellas.png");
+  background-size: 100% 100%, 100% 100%, 160px 160px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+#temaVistaPrevia[data-tema="galaxia"] .temaVistaVenta {
+  background-color: var(--secundary);
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 255, 255, 0.45), transparent 48%),
+    url("../img/tema-galaxia-estrellas.png");
+  background-size: 100% 100%, 160px 160px;
+  background-repeat: no-repeat, repeat;
+  border-color: var(--lineas);
+}
+
+#temaVistaPrevia[data-tema="galaxia"] .temaVistaSidebar {
+  background-color: #05060f;
+  background-image:
+    radial-gradient(ellipse at 50% 108%, rgba(244, 162, 97, 0.5), transparent 55%),
+    radial-gradient(ellipse at 50% 102%, rgba(165, 84, 18, 0.55), transparent 72%),
+    url("../img/tema-galaxia-estrellas.png"),
+    linear-gradient(180deg, #080a16 0%, #05060f 58%, #0d0711 100%);
+  background-size: 100% 100%, 100% 100%, 160px 160px, 100% 100%;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+}
+
+#temaVistaPrevia[data-tema="galaxia"] .temaVistaCard {
+  border-color: var(--lineas);
+  box-shadow: 0 0 0 1px rgba(163, 84, 18, 0.2), 0 0 12px rgba(244, 162, 97, 0.22);
+}
+
+/* Galaxia: en celular el panel no debe crear un contexto de apilamiento
+   (backdrop-filter) para que la fila fija de búsqueda/filtros quede por
+   encima de la barra inferior de Caja y sea visible. */
+@media (max-width: 640px) {
+  html[data-tema="galaxia"] body.cajeroPagina .panelLeft {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---------- Impresión sin texturas ---------- */
+@media print {
+  html[data-tema="galaxia"] body,
+  html[data-tema="galaxia"] .panelLeft,
+  html[data-tema="galaxia"] .venta,
+  html[data-tema="galaxia"] .productosListaPanel,
+  html[data-tema="galaxia"] .configuracionPanel,
+  html[data-tema="galaxia"] .formSeccion,
+  html[data-tema="galaxia"] .panelRight,
+  html[data-tema="galaxia"] .statusBar,
+  html[data-tema="galaxia"] .productoItem,
+  html[data-tema="galaxia"] .codigoItem,
+  html[data-tema="galaxia"] .configTarjeta {
+    background-image: none !important;
+  }
+}

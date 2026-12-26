@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Gráficas | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/reportes.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="reportesPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el cajero -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton activo" href="reportes.html" title="Gráficas" aria-current="page">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="reportesMain">
+        <div class="reportesPanel">
+          <header class="reportesHeader">
+            <div>
+              <h1>Gráficas</h1>
+              <p class="reportesSubtitulo">Ganancias y comportamiento del negocio</p>
+            </div>
+          </header>
+
+          <div class="reportesContenido">
+            <section class="tableroReportes" id="tableroReportes" aria-label="Tablero del negocio">
+              <div class="tableroHeader">
+                <div>
+                  <h2>Tablero del negocio</h2>
+                  <p id="tableroSubtitulo">Ventas, margen, métodos de pago y productos populares</p>
+                </div>
+                <div class="tableroAcciones">
+                  <button type="button" class="reportesBotonSecundario" id="exportarTableroCSV">
+                    Exportar CSV
+                  </button>
+                  <button type="button" class="reportesBotonSecundario" id="exportarTableroPDF">
+                    Exportar PDF
+                  </button>
+                </div>
+              </div>
+              <div class="tableroEstado" id="estadoTablero" role="status" aria-live="polite"></div>
+              <div class="tableroKpis" id="tableroKpis"></div>
+              <div class="tableroGrid">
+                <section class="tableroCard" aria-labelledby="tituloTableroMetodos">
+                  <h3 id="tituloTableroMetodos">Efectivo vs tarjeta</h3>
+                  <div id="tableroMetodos"></div>
+                </section>
+                <section class="tableroCard" aria-labelledby="tituloTableroPopulares">
+                  <div class="tableroCardHeader">
+                    <h3 id="tituloTableroPopulares">Productos populares</h3>
+                    <div class="tableroMiniTabs" role="group" aria-label="Periodo de productos populares">
+                      <button type="button" class="tableroMiniTab activo" id="popularesHoyBtn" data-periodo="hoy">
+                        Hoy
+                      </button>
+                      <button type="button" class="tableroMiniTab" id="popularesMesBtn" data-periodo="mes">
+                        Mes
+                      </button>
+                    </div>
+                  </div>
+                  <div id="tableroPopulares"></div>
+                </section>
+              </div>
+              <div class="tableroComparativas">
+                <section class="tableroCard" aria-labelledby="tituloComparativaSemana">
+                  <h3 id="tituloComparativaSemana">Semana actual vs anterior</h3>
+                  <div id="tableroComparativaSemana"></div>
+                </section>
+                <section class="tableroCard" aria-labelledby="tituloComparativaMes">
+                  <h3 id="tituloComparativaMes">Mes actual vs anterior</h3>
+                  <div id="tableroComparativaMes"></div>
+                </section>
+                <section class="tableroCard" id="cardComparativaNegocios" hidden aria-labelledby="tituloComparativaNegocios">
+                  <h3 id="tituloComparativaNegocios">Comparativa por negocio</h3>
+                  <div id="tableroNegocios"></div>
+                </section>
+              </div>
+            </section>
+
+            <div class="reportesColumnas">
+              <!-- Gráfica principal: ganancias brutas por mes -->
+              <section class="graficaCard" id="cardGanancias">
+                <div class="graficaCardHeader">
+                  <div>
+                    <h2>Ganancias brutas del mes</h2>
+                    <p class="graficaSubtitulo" id="subtituloGanancias">
+                      Acumulado diario y proyección al cierre del mes
+                    </p>
+                  </div>
+                  <div class="graficaControles">
+                    <button
+                      type="button"
+                      class="botonMes"
+                      id="mesAnterior"
+                      title="Mes anterior"
+                      aria-label="Mes anterior"
+                    >
+                      ‹
+                    </button>
+                    <select id="selectorMes" class="selectorMes" aria-label="Mes a consultar"></select>
+                    <button
+                      type="button"
+                      class="botonMes"
+                      id="mesSiguiente"
+                      title="Mes siguiente"
+                      aria-label="Mes siguiente"
+                    >
+                      ›
+                    </button>
+                  </div>
+                </div>
+
+                <div class="graficaResumen" id="resumenGanancias"></div>
+
+                <div class="graficaArea">
+                  <div class="graficaLeyenda" id="leyendaGanancias"></div>
+                  <div class="graficaLienzo" id="graficaLienzo">
+                    <svg
+                      id="svgGanancias"
+                      role="img"
+                      aria-label="Gráfica de ganancias brutas del mes"
+                    ></svg>
+                    <div class="graficaTooltip" id="tooltipGanancias" hidden></div>
+                  </div>
+                </div>
+
+                <div class="graficaEstado" id="estadoGanancias" role="status"></div>
+              </section>
+
+              <!-- Segunda gráfica: ventas mensuales por producto (Pz y kits) -->
+              <section class="graficaCard" id="cardVentasProducto">
+                <div class="graficaCardHeader">
+                  <div>
+                    <h2>Ventas por mes</h2>
+                    <p class="graficaSubtitulo" id="subtituloVentasProducto">
+                      Comparativo de piezas y kits vendidos por producto
+                    </p>
+                  </div>
+                  <div class="graficaControles">
+                    <select
+                      id="selectorProducto"
+                      class="selectorMes selectorProducto"
+                      aria-label="Producto a consultar"
+                      disabled
+                    >
+                      <option value="">Cargando productos…</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="graficaResumen" id="resumenVentasProducto"></div>
+
+                <div class="graficaArea">
+                  <div class="graficaLeyenda" id="leyendaVentasProducto"></div>
+                  <div class="graficaLienzo" id="graficaLienzoProducto">
+                    <svg
+                      id="svgVentasProducto"
+                      role="img"
+                      aria-label="Gráfica comparativa de piezas y kits vendidos por mes"
+                    ></svg>
+                  </div>
+                </div>
+
+                <div class="graficaEstado" id="estadoVentasProducto" role="status"></div>
+              </section>
+
+              <!-- Tercera gráfica: merma manual de productos a granel -->
+              <section class="graficaCard" id="cardMermaGranel">
+                <div class="graficaCardHeader">
+                  <div>
+                    <h2>Merma a granel</h2>
+                    <p class="graficaSubtitulo" id="subtituloMermaGranel">
+                      Kilos vendidos y merma capturada manualmente por producto
+                    </p>
+                  </div>
+                  <div class="graficaControles">
+                    <select
+                      id="selectorProductoGranel"
+                      class="selectorMes selectorProducto selectorProductoGranel"
+                      aria-label="Producto a granel a consultar"
+                      disabled
+                    >
+                      <option value="">Cargando productos…</option>
+                    </select>
+                  </div>
+                </div>
+
+                <form class="mermaForm" id="formMermaGranel" novalidate>
+                  <div class="mermaFormCampos">
+                    <label for="mermaMes">
+                      Mes
+                      <select id="mermaMes" class="selectorMes mermaSelectorMes" disabled></select>
+                    </label>
+                    <label for="mermaKg">
+                      Kilos de merma (kg)
+                      <input
+                        type="number"
+                        id="mermaKg"
+                        class="mermaInputKg"
+                        min="0"
+                        step="0.001"
+                        inputmode="decimal"
+                        placeholder="0.000"
+                        autocomplete="off"
+                        disabled
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      class="botonGuardarMerma"
+                      id="guardarMermaGranel"
+                      disabled
+                    >
+                      Guardar merma
+                    </button>
+                  </div>
+                  <div
+                    class="graficaEstado mermaFormEstado"
+                    id="estadoMermaForm"
+                    role="status"
+                    aria-live="polite"
+                  ></div>
+                </form>
+
+                <div class="graficaResumen" id="resumenMermaGranel"></div>
+
+                <div class="comparativaMerma" id="comparativaMerma"></div>
+
+                <div class="graficaArea">
+                  <div class="graficaLeyenda" id="leyendaMermaGranel"></div>
+                  <div class="graficaLienzo" id="graficaLienzoMerma">
+                    <svg
+                      id="svgMermaGranel"
+                      role="img"
+                      aria-label="Gráfica del porcentaje de merma mensual de productos a granel"
+                    ></svg>
+                  </div>
+                </div>
+
+                <div class="graficaEstado" id="estadoMermaGranel" role="status"></div>
+              </section>
+
+              <!-- Reporte de mermas y desperdicios por producto -->
+              <section class="graficaCard" id="cardMermasProducto">
+                <div class="graficaCardHeader">
+                  <div>
+                    <h2>Mermas y desperdicios por producto</h2>
+                    <p class="graficaSubtitulo" id="subtituloMermasProducto">
+                      Merma registrada, desperdicio en ventas y porcentaje por producto en el mes
+                    </p>
+                  </div>
+                  <div class="graficaControles mermasProductoControles">
+                    <label class="mermasProductoMes" for="mesMermasProducto">
+                      Mes
+                      <input type="month" id="mesMermasProducto" />
+                    </label>
+                    <button type="button" class="reportesBotonSecundario" id="exportarMermasCSV">
+                      Exportar CSV
+                    </button>
+                  </div>
+                </div>
+                <div class="mermasProductoTablaContenedor">
+                  <table class="tablaMermasProducto">
+                    <thead>
+                      <tr>
+                        <th>Producto</th>
+                        <th class="columnaNumero">Merma registrada</th>
+                        <th class="columnaNumero">Desperdicio en ventas</th>
+                        <th class="columnaNumero">Kilos vendidos</th>
+                        <th class="columnaNumero">% merma</th>
+                        <th class="columnaNumero">Registros</th>
+                      </tr>
+                    </thead>
+                    <tbody id="cuerpoMermasProducto"></tbody>
+                  </table>
+                </div>
+                <div class="graficaEstado" id="estadoMermasProducto" role="status"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel retráctil derecho: fuera del área de las gráficas y a toda la altura -->
+        <aside class="panelRetractil" id="panelRetractil" aria-label="Panel de datos">
+          <button
+            type="button"
+            class="pestanaPanel"
+            id="pestanaPanel"
+            aria-expanded="false"
+            aria-controls="panelRetractil"
+            title="Abrir panel de datos"
+          >
+            <span class="pestanaPanelFlecha" id="pestanaPanelFlecha" aria-hidden="true">‹</span>
+            <span class="pestanaPanelTexto">Datos</span>
+          </button>
+          <div class="panelRetractilContenido" id="panelRetractilContenido">
+            <div class="panelRanking">
+              <div class="panelRankingHeader">
+                <h2>Top 8 más vendidos</h2>
+                <p>Total en piezas, kits y ganancia bruta</p>
+              </div>
+              <div class="panelRankingEstado" id="estadoRanking" role="status">Cargando ranking...</div>
+              <ol class="panelRankingLista" id="listaRanking"></ol>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/reportes.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Configuración | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/configuracion.css?v=20261224-codigos" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="configuracionPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el cajero -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton activo" href="configuracion.html" title="Configuración" aria-current="page">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="configuracionMain">
+        <div class="configuracionPanel">
+          <header class="configuracionHeader">
+            <div>
+              <h1>Configuración</h1>
+              <p class="configuracionSubtitulo">Datos del negocio, impresora, ticket de 58 mm y Mercado Pago</p>
+            </div>
+          </header>
+
+          <div class="configuracionTabs" role="tablist" aria-label="Secciones de configuración">
+            <button
+              type="button"
+              class="configTab activo"
+              id="tabGeneral"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panelGeneral"
+            >
+              General
+            </button>
+            <button
+              type="button"
+              class="configTab"
+              id="tabImpresoras"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panelImpresoras"
+            >
+              Impresoras
+            </button>
+            <button
+              type="button"
+              class="configTab"
+              id="tabMercadoPago"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panelMercadoPago"
+            >
+              Mercado Pago
+            </button>
+            <button
+              type="button"
+              class="configTab"
+              id="tabInventario"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panelInventario"
+            >
+              Inventario
+            </button>
+          </div>
+
+          <div class="configuracionContenido">
+            <div class="configuracionColumna">
+              <!-- Pestaña General -->
+              <section
+                class="configTarjeta"
+                id="panelGeneral"
+                role="tabpanel"
+                aria-labelledby="tabGeneral"
+              >
+                <div class="configSeccion">
+                  <div class="configSeccionTitulo">Logo del negocio</div>
+                  <div class="logoFila">
+                    <div class="logoPreview" id="logoPreview">
+                      <span class="logoVacio" id="logoVacio">Sin logo</span>
+                      <img id="logoImagen" alt="Logo del negocio" hidden />
+                    </div>
+                    <div class="logoAcciones">
+                      <input
+                        type="file"
+                        id="logoInput"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        hidden
+                      />
+                      <button type="button" class="btnConfigPrimario" id="btnSubirLogo">
+                        Elegir imagen
+                      </button>
+                      <button type="button" class="btnConfigSecundario" id="btnQuitarLogo" hidden>
+                        Quitar logo
+                      </button>
+                      <p class="configAyuda">
+                        PNG, JPG, WEBP o GIF. Máximo 2 MB. Se mostrará en la parte superior del
+                        ticket.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="configMensaje" id="mensajeLogo" role="status"></div>
+                </div>
+
+                <div class="configSeparador"></div>
+
+                <form id="formGeneral" novalidate>
+                  <div class="configSeccion">
+                    <div class="configSeccionTitulo">Datos del negocio</div>
+                    <div class="configCampos">
+                      <label class="configCampo configCampoAncho" for="nombreComercial">
+                        <span>Nombre del negocio *</span>
+                        <input
+                          type="text"
+                          id="nombreComercial"
+                          maxlength="255"
+                          placeholder="Ej. Expendio Popeye"
+                          autocomplete="organization"
+                        />
+                      </label>
+                      <label class="configCampo" for="telefono">
+                        <span>Número del negocio</span>
+                        <input
+                          type="tel"
+                          id="telefono"
+                          maxlength="30"
+                          placeholder="Ej. 555 123 4567"
+                          autocomplete="tel"
+                        />
+                      </label>
+                      <label class="configCampo configCampoAncho" for="direccion">
+                        <span>Dirección del negocio</span>
+                        <input
+                          type="text"
+                          id="direccion"
+                          maxlength="255"
+                          placeholder="Ej. Av. Juárez"
+                          autocomplete="street-address"
+                        />
+                      </label>
+                      <label class="configCampo" for="numeroExterior">
+                        <span>Número exterior</span>
+                        <input
+                          type="text"
+                          id="numeroExterior"
+                          maxlength="30"
+                          placeholder="Ej. 123"
+                        />
+                      </label>
+                      <label class="configCampo" for="cp">
+                        <span>Código postal</span>
+                        <input
+                          type="text"
+                          id="cp"
+                          maxlength="10"
+                          inputmode="numeric"
+                          placeholder="Ej. 12345"
+                          autocomplete="postal-code"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="configSeccion">
+                    <div class="configSeccionTitulo">Ajustes de impresión del ticket</div>
+                    <div class="configCampos">
+                      <label class="configCampo" for="lineasArriba">
+                        <span>Líneas de espacio arriba</span>
+                        <input
+                          type="number"
+                          id="lineasArriba"
+                          min="0"
+                          max="20"
+                          step="1"
+                          inputmode="numeric"
+                          value="0"
+                        />
+                      </label>
+                      <label class="configCampo" for="lineasAbajo">
+                        <span>Líneas de espacio abajo</span>
+                        <input
+                          type="number"
+                          id="lineasAbajo"
+                          min="0"
+                          max="20"
+                          step="1"
+                          inputmode="numeric"
+                          value="0"
+                        />
+                      </label>
+                      <label class="configCampo" for="margenIzquierdo">
+                        <span>Margen izquierdo (mm)</span>
+                        <input
+                          type="number"
+                          id="margenIzquierdo"
+                          min="0"
+                          max="20"
+                          step="0.1"
+                          inputmode="decimal"
+                          value="2"
+                        />
+                      </label>
+                      <label class="configCampo" for="margenDerecho">
+                        <span>Margen derecho (mm)</span>
+                        <input
+                          type="number"
+                          id="margenDerecho"
+                          min="0"
+                          max="20"
+                          step="0.1"
+                          inputmode="decimal"
+                          value="2"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div class="configMensaje" id="mensajeGeneral" role="status"></div>
+                  <div class="configAcciones">
+                    <button type="submit" class="btnConfigPrimario" id="guardarGeneral">
+                      Guardar cambios
+                    </button>
+                  </div>
+                </form>
+
+                <div class="configSeparador" id="temaSeparador" hidden></div>
+
+                <div class="configSeccion" id="seccionTema" hidden>
+                  <div class="configSeccionTitulo">Tema / Colores</div>
+                  <p class="configAyuda">
+                    Paleta de colores de este negocio. Solo el administrador general puede cambiarla.
+                  </p>
+                  <div class="temaSelector">
+                    <label class="configCampo temaCampo" for="selectorTema">
+                      <span>Tema de colores</span>
+                      <select id="selectorTema" class="configSelect"></select>
+                    </label>
+                    <div class="temaMuestras" id="temaMuestras" aria-hidden="true"></div>
+                  </div>
+                  <div class="temaVistaPrevia" id="temaVistaPrevia" aria-hidden="true" hidden>
+                    <div class="temaVistaSidebar">
+                      <span class="temaVistaLogo"></span>
+                      <span class="temaVistaNav activo"></span>
+                      <span class="temaVistaNav"></span>
+                      <span class="temaVistaNav"></span>
+                      <span class="temaVistaNav"></span>
+                    </div>
+                    <div class="temaVistaMain">
+                      <div class="temaVistaTop">
+                        <div class="temaVistaMarca">
+                          <span class="temaVistaMini">Vista previa</span>
+                          <strong class="temaVistaTitulo" id="temaVistaNombre">Tema</strong>
+                        </div>
+                        <span class="temaVistaBadge">Caja abierta</span>
+                      </div>
+                      <div class="temaVistaBody">
+                        <div class="temaVistaCard">
+                          <span class="temaVistaProducto">Producto de ejemplo</span>
+                          <span class="temaVistaPrecio">$25.00</span>
+                        </div>
+                        <div class="temaVistaVenta">
+                          <span class="temaVistaVentaFila">
+                            <span>Total</span>
+                            <strong>$125.00</strong>
+                          </span>
+                          <span class="temaVistaBotonCobrar">Cobrar</span>
+                        </div>
+                      </div>
+                      <div class="temaVistaEstados">
+                        <span class="temaVistaChip exito">Pagada</span>
+                        <span class="temaVistaChip aviso">Stock bajo</span>
+                        <span class="temaVistaChip peligro">Cancelada</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="configAyuda" id="temaDescripcion"></p>
+                  <div class="configMensaje" id="mensajeTema" role="status"></div>
+                  <div class="configAcciones">
+                    <button type="button" class="btnConfigPrimario" id="aplicarTema" disabled>
+                      Aplicar tema
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Pestaña Impresoras: solo la barra de opción -->
+              <section
+                class="configTarjeta configTarjetaImpresoras"
+                id="panelImpresoras"
+                role="tabpanel"
+                aria-labelledby="tabImpresoras"
+                hidden
+              >
+                <label class="configCampo" for="selectorImpresora">
+                  <span>Impresora predeterminada (tickets)</span>
+                  <select id="selectorImpresora" class="configSelect" disabled>
+                    <option value="">Cargando impresoras…</option>
+                  </select>
+                </label>
+                <div class="configMensaje" id="mensajeImpresora" role="status"></div>
+
+                <div class="configSeparador"></div>
+
+                <div class="configSeccionEtiquetas">
+                  <div class="configSeccionTitulo">Etiquetas adhesivas</div>
+                  <p class="configAyuda">
+                    Configura la impresora y el tamaño de las etiquetas para imprimir códigos de
+                    barras. Puedes usar una impresora instalada en esta PC o una estación remota
+                    con el agente de impresión.
+                  </p>
+
+                  <label class="configCampo" for="selectorImpresoraEtiquetas">
+                    <span>Impresora de etiquetas instalada en esta PC</span>
+                    <select id="selectorImpresoraEtiquetas" class="configSelect" disabled>
+                      <option value="">Cargando impresoras…</option>
+                    </select>
+                  </label>
+
+                  <label class="configCampo" for="impresoraEtiquetasRemota">
+                    <span>O estación remota (opcional)</span>
+                    <input
+                      type="text"
+                      id="impresoraEtiquetasRemota"
+                      maxlength="255"
+                      placeholder="AGENTE|192.168.1.122|3050|Nombre de la impresora"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                    <small class="configAyuda">
+                      Si escribes una estación remota aquí, tiene prioridad sobre la selección
+                      anterior. En la laptop debe estar instalado el agente de impresión
+                      actualizado.
+                    </small>
+                  </label>
+
+                  <div class="configCampos configCampos3 configCamposEtiquetas">
+                    <label class="configCampo" for="etiquetaAnchoMm">
+                      <span>Ancho de etiqueta (mm)</span>
+                      <input
+                        type="number"
+                        id="etiquetaAnchoMm"
+                        min="20"
+                        max="100"
+                        step="0.5"
+                        value="50"
+                        inputmode="decimal"
+                      />
+                    </label>
+                    <label class="configCampo" for="etiquetaAltoMm">
+                      <span>Alto de etiqueta (mm)</span>
+                      <input
+                        type="number"
+                        id="etiquetaAltoMm"
+                        min="10"
+                        max="100"
+                        step="0.5"
+                        value="30"
+                        inputmode="decimal"
+                      />
+                    </label>
+                    <label class="configCampo" for="etiquetaDpi">
+                      <span>Resolución</span>
+                      <select id="etiquetaDpi" class="configSelect">
+                        <option value="203">203 dpi</option>
+                        <option value="300">300 dpi</option>
+                      </select>
+                    </label>
+                    <label class="configCampo configCampoAncho" for="etiquetaModo">
+                      <span>Modo de impresión</span>
+                      <select id="etiquetaModo" class="configSelect">
+                        <option value="windows">
+                          Controlador de Windows (recomendado para impresora dedicada de etiquetas)
+                        </option>
+                        <option value="escp">
+                          ESC/POS (térmica genérica / POS-58 con papel de etiquetas)
+                        </option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="configAcciones configAccionesEtiquetas">
+                    <button type="button" class="btnConfigSecundario" id="imprimirEtiquetaPrueba">
+                      Imprimir etiqueta de prueba
+                    </button>
+                    <button type="button" class="btnConfigPrimario" id="guardarEtiquetas">
+                      Guardar etiquetas
+                    </button>
+                  </div>
+                  <div class="configMensaje" id="mensajeEtiquetas" role="status"></div>
+                </div>
+              </section>
+
+              <!-- Pestaña Mercado Pago: cobro con terminal Point -->
+              <section
+                class="configTarjeta"
+                id="panelMercadoPago"
+                role="tabpanel"
+                aria-labelledby="tabMercadoPago"
+                hidden
+              >
+                <form id="formMercadoPago" novalidate>
+                  <div class="configSeccion">
+                    <div class="configSeccionTitulo">Cobro con tarjeta (Mercado Pago Point)</div>
+                    <p class="configAyuda">
+                      Configura la terminal Point para enviar los cobros con tarjeta desde el punto
+                      de venta. Mientras no tengas terminal ni credenciales, puedes probar el flujo
+                      completo en modo simulación.
+                    </p>
+                    <div class="configCampos">
+                      <label class="configCampo configCampoAncho" for="mpModo">
+                        <span>Modo de operación</span>
+                        <select id="mpModo" class="configSelect">
+                          <option value="simulacion">Simulación (probar sin terminal)</option>
+                          <option value="produccion">Producción (terminal Mercado Pago Point)</option>
+                        </select>
+                      </label>
+                      <label class="configCampo configCampoAncho" for="mpAccessToken">
+                        <span>Access Token de Mercado Pago</span>
+                        <input
+                          type="password"
+                          id="mpAccessToken"
+                          maxlength="255"
+                          placeholder="Pega aquí tu Access Token"
+                          autocomplete="new-password"
+                          spellcheck="false"
+                        />
+                      </label>
+                      <p class="configAyuda configCampoAncho" id="mpTokenEstado">
+                        Sin token configurado.
+                      </p>
+                      <label class="configCampo configCampoAncho" for="mpTerminalId">
+                        <span>Terminal ID (Point)</span>
+                        <input
+                          type="text"
+                          id="mpTerminalId"
+                          maxlength="120"
+                          placeholder="Ej. NEWLAND_N950__N950NCB123456789"
+                          autocomplete="off"
+                          spellcheck="false"
+                        />
+                      </label>
+                    </div>
+                    <div class="mpTerminalesLista" id="mpTerminalesLista" hidden></div>
+                    <p class="configAyuda">
+                      El Access Token se guarda en el servidor y nunca se vuelve a mostrar completo.
+                      Para producción, vincula la terminal a tu cuenta de Mercado Pago en modo PDV,
+                      guarda el token y usa «Probar conexión» para ver los Terminal ID disponibles.
+                    </p>
+                  </div>
+                  <div class="configMensaje" id="mensajeMercadoPago" role="status"></div>
+                  <div class="configAcciones configAccionesMercadoPago">
+                    <button type="button" class="btnConfigSecundario" id="probarMercadoPago">
+                      Probar conexión
+                    </button>
+                    <button type="submit" class="btnConfigPrimario" id="guardarMercadoPago">
+                      Guardar cambios
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <!-- Pestaña Inventario: alertas de stock/caducidad y sugerencias de compra -->
+              <section
+                class="configTarjeta"
+                id="panelInventario"
+                role="tabpanel"
+                aria-labelledby="tabInventario"
+                hidden
+              >
+                <form id="formAlertas" novalidate>
+                  <div class="configSeccion">
+                    <div class="configSeccionTitulo">Alertas de inventario</div>
+                    <p class="configAyuda">
+                      Define cuándo avisar en Caja y en Gráficas sobre stock bajo y productos por
+                      caducar. Los valores en 0 usan el mínimo o los días configurados en cada
+                      producto.
+                    </p>
+                    <div class="configCampos">
+                      <label class="configCampo configCampoAncho configCampoCheck" for="alertasStockActivas">
+                        <input type="checkbox" id="alertasStockActivas" checked />
+                        <span>Avisar stock bajo (productos que manejan inventario)</span>
+                      </label>
+                      <label class="configCampo configCampoAncho configCampoCheck" for="alertasCaducidadActivas">
+                        <input type="checkbox" id="alertasCaducidadActivas" checked />
+                        <span>Avisar productos próximos a caducar</span>
+                      </label>
+                      <label class="configCampo" for="diasAlertaCaducidad">
+                        <span>Días de aviso de caducidad (0 = por producto)</span>
+                        <input
+                          type="number"
+                          id="diasAlertaCaducidad"
+                          min="0"
+                          max="365"
+                          step="1"
+                          inputmode="numeric"
+                          placeholder="0"
+                        />
+                      </label>
+                      <label class="configCampo" for="umbralStockGlobal">
+                        <span>Mínimo global de stock (0 = por producto)</span>
+                        <input
+                          type="number"
+                          id="umbralStockGlobal"
+                          min="0"
+                          max="1000000"
+                          step="0.001"
+                          inputmode="decimal"
+                          placeholder="0"
+                        />
+                      </label>
+                      <p class="configAyuda configCampoAncho">
+                        Días de aviso: si capturas un valor mayor a 0 se aplica a todos los
+                        productos; con 0 se usa el de cada producto. Mínimo global: se usa cuando
+                        es mayor que el mínimo de cada producto; con 0 se respeta el de cada
+                        producto.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="configSeccion">
+                    <div class="configSeccionTitulo">Sugerencias de compra</div>
+                    <p class="configAyuda">
+                      La sugerencia calcula el promedio diario de ventas y cuánto falta para cubrir
+                      los días de cobertura configurados, sin bajar del stock mínimo.
+                    </p>
+                    <div class="configCampos">
+                      <label class="configCampo" for="diasAnalisisVentas">
+                        <span>Días para calcular ventas promedio</span>
+                        <input
+                          type="number"
+                          id="diasAnalisisVentas"
+                          min="1"
+                          max="365"
+                          step="1"
+                          inputmode="numeric"
+                        />
+                      </label>
+                      <label class="configCampo" for="diasCoberturaCompra">
+                        <span>Días de cobertura para la compra</span>
+                        <input
+                          type="number"
+                          id="diasCoberturaCompra"
+                          min="1"
+                          max="365"
+                          step="1"
+                          inputmode="numeric"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div class="configMensaje" id="mensajeAlertas" role="status"></div>
+                  <div class="configAcciones">
+                    <button type="submit" class="btnConfigPrimario" id="guardarAlertas">
+                      Guardar alertas
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
+
+            <!-- Vista previa del ticket de 58 mm -->
+            <div class="vistaPreviaPanel">
+              <div class="vistaPreviaTitulo">
+                Vista previa del ticket <span>58 mm</span>
+              </div>
+              <div class="vistaPreviaMarco">
+                <iframe
+                  id="vistaPreviaTicket"
+                  title="Vista previa del ticket de 58 mm"
+                  scrolling="no"
+                ></iframe>
+              </div>
+              <p class="vistaPreviaNota" id="vistaPreviaNota">
+                Márgenes de impresión: 2 mm a la izquierda y 2 mm a la derecha.
+              </p>
+              <button type="button" class="btnConfigPrimario btnImprimirPrueba" id="imprimirPrueba">
+                Imprimir de prueba
+              </button>
+              <div class="configMensaje" id="mensajePrueba" role="status"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/ticket.js?v=20261224-hibrido"></script>
+    <script src="js/configuracion.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

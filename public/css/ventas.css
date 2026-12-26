@@ -1,0 +1,1087 @@
+/* ============================================================
+   Página de Ventas: historial, devoluciones y tickets
+   ============================================================ */
+
+.ventasPagina {
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--downColor);
+  letter-spacing: 0.35px;
+  word-spacing: 1px;
+}
+
+.ventasPagina [hidden] {
+  display: none !important;
+}
+
+.ventasPagina .upperInterface {
+  height: 100vh;
+}
+
+.ventasMain {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 26px 32px;
+  background-color: var(--secundary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.ventasContenedor {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.ventasHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ventasHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1;
+  color: var(--colorOscuro);
+}
+
+.ventasSubtitulo {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.7;
+}
+
+/* Botones generales de la página */
+.ventasBotonSecundario,
+.ventaBotonSecundario,
+.ventaBotonDevolver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.1;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, filter 0.12s ease, border-color 0.12s ease;
+}
+
+.ventasBotonSecundario,
+.ventaBotonSecundario {
+  border: 1px solid var(--lineas);
+  background-color: transparent;
+  color: var(--colorOscuro);
+}
+
+.ventasBotonSecundario:hover:not(:disabled),
+.ventaBotonSecundario:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.ventaBotonDevolver {
+  border: 2px solid var(--colorOscuro);
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.ventaBotonDevolver:hover:not(:disabled) {
+  filter: brightness(1.28);
+}
+
+.ventasBotonSecundario:disabled,
+.ventaBotonSecundario:disabled,
+.ventaBotonDevolver:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ventasBotonSecundario:focus-visible,
+.ventaBotonSecundario:focus-visible,
+.ventaBotonDevolver:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.ventasHeader .ventasBotonSecundario {
+  background-color: var(--primary);
+}
+
+/* Resumen */
+.ventasResumen {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ventasResumenItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 13px;
+  border: 1px solid rgba(var(--lineasRgb), 0.4);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.ventasResumenItem.resumenVentasDevuelto {
+  border-color: rgba(var(--avisoRgb), 0.55);
+  background-color: var(--avisoFondoSuave);
+}
+
+.ventasResumenItem.resumenVentasNeto {
+  border-color: rgba(var(--exitoRgb), 0.55);
+  background-color: var(--exitoFondo);
+}
+
+.ventasResumenEtiqueta {
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.76;
+}
+
+.ventasResumenValor {
+  overflow: hidden;
+  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  line-height: 1.15;
+  color: var(--colorOscuro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ventasResumenItem.resumenVentasDevuelto .ventasResumenValor {
+  color: var(--avisoTexto);
+}
+
+.ventasResumenItem.resumenVentasNeto .ventasResumenValor {
+  color: var(--exitoFuerte);
+}
+
+.ventasResumenNota {
+  overflow: hidden;
+  font-size: 0.67rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.68;
+}
+
+/* Filtros */
+.ventasFiltros {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+}
+
+.ventasFiltro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 130px;
+  color: var(--colorOscuro);
+  font-size: 0.82rem;
+}
+
+.ventasFiltro span {
+  opacity: 0.8;
+}
+
+.ventasFiltroBuscar {
+  flex: 1 1 220px;
+}
+
+.ventasFiltro input,
+.ventasFiltro select {
+  width: 100%;
+  height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--campoFondo);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  outline: none;
+}
+
+.ventasFiltro input:focus,
+.ventasFiltro select:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.ventasFiltroAcciones {
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Mensajes y estado */
+.ventasMensaje {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.ventasMensaje.visible.exito {
+  border: 1px solid var(--exitoBorde);
+  background-color: var(--exitoFondoSuave);
+  color: var(--exitoTexto);
+}
+
+.ventasMensaje.visible.error {
+  border: 1px solid var(--peligroBorde);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+.ventasEstado {
+  margin-top: 14px;
+  padding: 24px 16px;
+  border: 1px dashed var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 1rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.ventasEstado.error {
+  border-style: solid;
+  border-color: var(--peligroBorde);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+/* Lista de ventas y tarjetas */
+.listaVentas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.listaVentas[aria-busy="true"] {
+  opacity: 0.62;
+}
+
+.ventaCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 14px 15px;
+  border: 1px solid var(--lineas);
+  border-left: 7px solid var(--lineas);
+  border-radius: 13px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+/* Devolución parcial: tono ámbar */
+.ventaCard--parcial {
+  border-color: var(--avisoBorde);
+  border-left-color: var(--avisoBorde);
+  background-color: var(--avisoFondo);
+}
+
+/* Devuelta completamente: tono rojizo apagado */
+.ventaCard--total {
+  border-color: var(--peligroBorde);
+  border-left-color: var(--peligroBorde);
+  background-color: var(--peligroFondo);
+}
+
+.ventaCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ventaCardIdentidad {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ventaCardFolio {
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--colorOscuro);
+}
+
+.ventaCardMeta {
+  font-size: 0.82rem;
+  line-height: 1.25;
+  opacity: 0.8;
+}
+
+.ventaCard--total .ventaCardFolio {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.ventaCardChips {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ventaChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  line-height: 1.1;
+  letter-spacing: 0.25px;
+  word-spacing: 0;
+  white-space: nowrap;
+}
+
+.ventaChipPago {
+  border-color: rgba(var(--lineasRgb), 0.35);
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+}
+
+.ventaChipNormal {
+  border-color: var(--exitoBorde);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+.ventaChipParcial {
+  border-color: var(--avisoFuerte);
+  background-color: var(--avisoBorde);
+  color: var(--avisoTexto);
+}
+
+.ventaChipTotal {
+  border-color: var(--peligroFuerte);
+  background-color: var(--peligroBorde);
+  color: var(--peligroFondo);
+}
+
+.ventaCardPago {
+  font-size: 0.8rem;
+  line-height: 1.3;
+  opacity: 0.78;
+}
+
+/* Totales de la tarjeta */
+.ventaCardTotales {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--lineasRgb), 0.25);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.ventaCard--parcial .ventaCardTotales {
+  border-color: rgba(var(--avisoRgb), 0.45);
+  background-color: var(--avisoFondo);
+}
+
+.ventaCard--total .ventaCardTotales {
+  border-color: rgba(var(--peligroRgb), 0.45);
+  background-color: var(--peligroFondoSuave);
+}
+
+.ventaCardTotales--normal {
+  background-color: var(--superficieSuave);
+}
+
+.ventaTotalEtiqueta {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+  opacity: 0.74;
+}
+
+.ventaTotalNormal {
+  font-size: 1.45rem;
+  line-height: 1.1;
+  color: var(--colorOscuro);
+}
+
+.ventaTotalPar {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.95rem;
+}
+
+.ventaTotalPar s {
+  font-size: 1.05rem;
+  opacity: 0.68;
+}
+
+.ventaTotalCorregido {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+
+.ventaTotalCorregidoValor {
+  font-size: 1.6rem;
+  line-height: 1.05;
+}
+
+.ventaCard--parcial .ventaTotalCorregidoValor {
+  color: var(--avisoTexto);
+}
+
+.ventaCard--total .ventaTotalCorregidoValor {
+  color: var(--peligroFuerte);
+  text-decoration: line-through;
+}
+
+.ventaCard--total .ventaTotalCorregido .ventaTotalEtiqueta {
+  color: var(--peligroTexto);
+  opacity: 1;
+}
+
+/* Productos de la venta */
+.ventaCardItems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(var(--lineasRgb), 0.35);
+}
+
+.ventaCardItem {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 7px;
+  border-radius: 8px;
+}
+
+.ventaCardItem.itemDevueltoParcial {
+  background-color: rgba(var(--avisoRgb), 0.13);
+}
+
+.ventaCardItem.itemDevueltoTotal {
+  background-color: rgba(var(--peligroRgb), 0.1);
+  opacity: 0.78;
+}
+
+.ventaItemInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ventaItemNombre {
+  font-size: 0.98rem;
+  line-height: 1.2;
+  color: var(--colorOscuro);
+  overflow-wrap: anywhere;
+}
+
+.ventaItemMeta {
+  font-size: 0.8rem;
+  line-height: 1.3;
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+
+.ventaItemDevuelto {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: rgba(var(--lineasRgb), 0.14);
+  color: var(--colorOscuro);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  letter-spacing: 0.25px;
+  word-spacing: 0;
+}
+
+.ventaCardItem.itemDevueltoParcial .ventaItemDevuelto {
+  background-color: rgba(var(--avisoRgb), 0.22);
+  color: var(--avisoTexto);
+}
+
+.ventaCardItem.itemDevueltoTotal .ventaItemDevuelto {
+  background-color: rgba(var(--peligroRgb), 0.18);
+  color: var(--peligroTexto);
+}
+
+.ventaItemMonto {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ventaItemMonto strong {
+  font-size: 1rem;
+  line-height: 1.2;
+  color: var(--colorOscuro);
+}
+
+.ventaItemMonto s {
+  font-size: 0.76rem;
+  opacity: 0.62;
+}
+
+/* Devoluciones registradas de la venta */
+.ventaCardDevoluciones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(var(--lineasRgb), 0.35);
+}
+
+.ventaDevolucionesTitulo {
+  font-size: 0.74rem;
+  line-height: 1.2;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.devolucionEvento {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid rgba(var(--lineasRgb), 0.25);
+  border-radius: 9px;
+  background-color: rgba(255, 255, 255, 0.34);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.devolucionEventoHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.devolucionEventoIzquierda {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.devolucionEventoTipoParcial,
+.devolucionEventoTipoTotal {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  letter-spacing: 0.25px;
+  word-spacing: 0;
+  white-space: nowrap;
+}
+
+.devolucionEventoTipoParcial {
+  background-color: rgba(var(--avisoRgb), 0.25);
+  color: var(--avisoTexto);
+}
+
+.devolucionEventoTipoTotal {
+  background-color: rgba(var(--peligroRgb), 0.22);
+  color: var(--peligroTexto);
+}
+
+.devolucionEventoMonto {
+  color: var(--colorOscuro);
+  font-size: 0.9rem;
+}
+
+.devolucionEventoMeta {
+  font-size: 0.73rem;
+  opacity: 0.72;
+}
+
+.devolucionEventoItems {
+  opacity: 0.84;
+  overflow-wrap: anywhere;
+}
+
+.devolucionEventoObs {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+/* Acciones de la tarjeta */
+.ventaCardAcciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ventaCard--parcial .ventaBotonDevolver {
+  border-color: var(--avisoFuerte);
+  background-color: var(--avisoFuerte);
+}
+
+/* Paginación */
+.ventasPaginacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.ventasPaginaInfo {
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.85;
+}
+
+/* ============================================================
+   Modal de devolución
+   ============================================================ */
+.modalDevolucionFondo {
+  z-index: 70;
+}
+
+.modalDevolucionVentana {
+  width: min(720px, 100%);
+}
+
+.devolucionFolio {
+  font-size: 0.95em;
+  opacity: 0.82;
+}
+
+.devolucionPaso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 18px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.devolucionResumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.devolucionResumenItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid rgba(var(--lineasRgb), 0.4);
+  border-radius: 10px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+}
+
+.devolucionResumenItem.destacado {
+  border-color: var(--exitoBorde);
+  background-color: var(--exitoFondo);
+}
+
+.devolucionResumenItem span {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  opacity: 0.78;
+}
+
+.devolucionResumenItem strong {
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.devolucionResumenItem.destacado strong {
+  color: var(--exitoFuerte);
+}
+
+.devolucionModos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.devolucionModoBoton {
+  padding: 9px 10px;
+  border: none;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.devolucionModoBoton + .devolucionModoBoton {
+  border-left: 1px solid var(--lineas);
+}
+
+.devolucionModoBoton:hover:not(.activo):not(:disabled) {
+  background-color: var(--primary);
+}
+
+.devolucionModoBoton.activo {
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.devolucionModoBoton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.devolucionModoBoton:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: -3px;
+}
+
+.devolucionIndicacion {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  opacity: 0.8;
+}
+
+.devolucionItems {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.devolucionItemVacio {
+  padding: 14px;
+  border: 1px dashed var(--lineas);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  text-align: center;
+  opacity: 0.78;
+}
+
+.devolucionItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid rgba(var(--lineasRgb), 0.42);
+  border-radius: 10px;
+  background-color: var(--campoFondo);
+}
+
+.devolucionItem.soloLectura {
+  background-color: var(--superficieSuave);
+}
+
+.devolucionItemCuerpo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.devolucionItemInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.devolucionItemNombre {
+  font-size: 0.96rem;
+  line-height: 1.25;
+  color: var(--colorOscuro);
+  overflow-wrap: anywhere;
+}
+
+.devolucionItemMeta {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+
+.devolucionItemMonto {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.devolucionItemMontoEtiqueta {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  opacity: 0.7;
+}
+
+.devolucionItemMonto strong {
+  font-size: 1.05rem;
+  line-height: 1.15;
+  color: var(--colorOscuro);
+}
+
+.devolucionItemControles {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.devolucionCampo {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.76rem;
+  color: var(--colorOscuro);
+}
+
+.devolucionCampo span {
+  opacity: 0.8;
+}
+
+.devolucionInput {
+  width: 100%;
+  height: 36px;
+  padding: 5px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  outline: none;
+}
+
+.devolucionInput:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.devolucionInput.invalido {
+  border-color: var(--peligro);
+  background-color: var(--peligroFondo);
+}
+
+.devolucionInput:disabled {
+  opacity: 0.6;
+}
+
+.devolucionTodoBtn {
+  height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.devolucionTodoBtn:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.devolucionTodoBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.devolucionObservaciones {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--colorOscuro);
+  font-size: 0.8rem;
+}
+
+.devolucionObservaciones span {
+  opacity: 0.8;
+}
+
+.devolucionObservaciones input {
+  width: 100%;
+  height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.3px;
+  word-spacing: 0;
+  outline: none;
+}
+
+.devolucionObservaciones input:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.devolucionAviso {
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.32);
+  border-radius: 9px;
+  background-color: var(--secundary);
+  font-size: 0.77rem;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+
+.devolucionTotalFila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--colorOscuro);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 1rem;
+}
+
+.devolucionTotalFila strong {
+  font-size: 1.55rem;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.devolucionMensaje {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.devolucionMensaje.visible.error {
+  border: 1px solid var(--peligroBorde);
+  background-color: var(--peligroFondoSuave);
+  color: var(--peligroTexto);
+}
+
+.devolucionMensaje.visible.exito {
+  border: 1px solid var(--exitoBorde);
+  background-color: var(--exitoFondoSuave);
+  color: var(--exitoTexto);
+}
+
+.devolucionAcciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.modalDevolucionVentana.procesando .devolucionPaso {
+  opacity: 0.8;
+}
+
+/* ============================================================
+   Responsivo
+   ============================================================ */
+@media (max-width: 1020px) {
+  .ventasResumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .ventasMain {
+    padding: 14px 14px 24px;
+  }
+
+  .ventasResumen {
+    grid-template-columns: 1fr;
+  }
+
+  .devolucionResumen {
+    grid-template-columns: 1fr;
+  }
+
+  .ventaCardHeader {
+    align-items: flex-start;
+  }
+
+  .ventaCardChips {
+    justify-content: flex-start;
+  }
+
+  .ventaTotalCorregido {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .ventaCardTotales {
+    align-items: flex-start;
+  }
+}

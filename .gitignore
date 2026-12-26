@@ -1,2 +1,38 @@
+# Dependencias
 node_modules/
+
+# Credenciales y secretos locales
+.env
+*.env
 data-pass.env
+pos.env
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs y archivos temporales
+*.log
+*.tmp
+*.bak
+SHOW
+
+# Archivos de trabajo / datos de negocio que no son código
+trabajo_noah/
+openfoodfacts/
+*.xlsx
+*.lnk
+codigo_tablas_database.txt
+test-queries.js
+
+# Archivos subidos por usuarios (logos, fotos de productos/empleados)
+public/uploads/
+
+# Respaldos locales
+respaldos/
+backups/
+*.sql.gz
+
+# Documentacion interna y migraciones con datos del negocio (se conservan solo en disco local)
+docs/
+database/

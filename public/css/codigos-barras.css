@@ -1,0 +1,400 @@
+/* ============================================================
+   Administración de códigos de barras y etiquetas
+   ============================================================ */
+
+.codigosPanel {
+  padding-bottom: 0;
+}
+
+.codigosControles {
+  margin: 12px 0 8px;
+}
+
+.codigosFiltros {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.codigosFiltro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.codigosSelect {
+  height: 36px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.codigosResumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  color: var(--colorOscuro);
+}
+
+.codigoResumenChip {
+  padding: 3px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 999px;
+  background-color: var(--primary);
+  white-space: nowrap;
+}
+
+.codigosLista {
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.codigoItem {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.15fr) minmax(220px, 1.4fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid rgba(var(--lineasRgb), 0.55);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.codigoItemInactivo {
+  opacity: 0.7;
+}
+
+.codigoItemNombre {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.15;
+  color: var(--colorOscuro);
+}
+
+.codigoItemSku {
+  margin-left: 6px;
+  font-size: 0.78rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.codigoItemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+
+.codigoItemCodigos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.codigoChip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.codigoChip code {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.85rem;
+  font-weight: bold;
+  letter-spacing: 0.3px;
+  overflow-wrap: anywhere;
+}
+
+.codigoChip.sinCodigo {
+  border-style: dashed;
+  opacity: 0.82;
+}
+
+.codigoChip.principal.interno {
+  border-color: var(--exito);
+  background-color: var(--exitoFondoSuave);
+}
+
+.codigoChip.contenedorAlterno {
+  flex-wrap: wrap;
+}
+
+.codigoChipTipo {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: rgba(var(--colorOscuroRgb), 0.13);
+  font-size: 0.67rem;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.codigoChip.inactivo {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.codigoItemAcciones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 148px;
+}
+
+.codigoItemAcciones .botonSecundario,
+.codigoItemAcciones .botonPrimario {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.codigosVacio {
+  margin: 0;
+  padding: 26px 12px;
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--colorOscuro);
+  opacity: 0.75;
+}
+
+/* ------------- Modales ------------- */
+.modalCodigosVentana {
+  width: min(880px, 100%);
+}
+
+.modalEtiquetaVentana {
+  width: min(560px, 100%);
+}
+
+.campoEdicionCodigo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--colorOscuro);
+}
+
+.campoEdicionCodigo label {
+  font-size: 0.82rem;
+}
+
+.codigosOrigen {
+  font-size: 0.76rem;
+  opacity: 0.78;
+}
+
+.codigosAlternosLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.codigosAlternosVacio {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.codigoAlternoFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(130px, 0.7fr) minmax(0, 0.9fr) auto auto;
+  gap: 8px;
+  align-items: end;
+  padding: 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.codigoAlternoCampo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--colorOscuro);
+}
+
+.codigoAlternoCampo > span {
+  line-height: 1.2;
+}
+
+.codigoAlternoActivo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--colorOscuro);
+  white-space: nowrap;
+}
+
+.codigoAlternoActivo input {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px;
+  accent-color: var(--colorOscuro);
+  cursor: pointer;
+}
+
+.btnEliminarCodigoAlterno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+/* ------------- Vista previa de etiqueta ------------- */
+.vistaPreviaEtiqueta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.etiquetaMock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: min(270px, 100%);
+  min-height: 174px;
+  padding: 10px 12px;
+  border: 1px solid #222222;
+  border-radius: 3px;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: Arial, Helvetica, sans-serif;
+  text-align: center;
+}
+
+.etiquetaMockNombre {
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.etiquetaMockPres {
+  font-size: 0.68rem;
+  letter-spacing: 0.4px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.etiquetaMockPrecio {
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.etiquetaMockBarras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 64px;
+}
+
+.etiquetaMockBarras svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.etiquetaMockCodigo {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  line-height: 1;
+}
+
+.vistaPreviaEtiquetaError {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--peligroBorde);
+  border-radius: 8px;
+  background-color: var(--peligroFondo);
+  color: var(--peligroTexto);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .codigoItem {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .codigoItemAcciones {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .codigoItemAcciones .botonSecundario,
+  .codigoItemAcciones .botonPrimario {
+    width: auto;
+    flex: 1 1 140px;
+  }
+}
+
+@media (max-width: 760px) {
+  .codigoAlternoFila {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
+  .codigoAlternoFila .campo-codigo {
+    grid-column: 1 / -1;
+  }
+
+  .codigoAlternoActivo {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    padding-bottom: 8px;
+  }
+}
+
+@media (max-width: 460px) {
+  .codigoAlternoFila {
+    grid-template-columns: 1fr;
+  }
+
+  .codigosFiltros {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

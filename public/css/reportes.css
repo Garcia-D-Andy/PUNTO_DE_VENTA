@@ -1,0 +1,803 @@
+/* ============================================================
+   Página de gráficas / reportes
+   ============================================================ */
+
+.reportesPagina {
+  min-height: 100vh;
+  background-color: var(--downColor);
+}
+
+.reportesPagina .upperInterface {
+  height: 100vh;
+}
+
+.reportesMain {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.reportesPanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 26px 0 26px;
+  background-color: var(--secundary);
+}
+
+.reportesHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reportesHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1;
+  color: var(--colorOscuro);
+}
+
+.reportesSubtitulo {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.7;
+}
+
+/* Zona con las dos columnas y el panel retráctil */
+.reportesContenido {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  overflow: hidden;
+}
+
+.reportesColumnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+  height: 100%;
+  padding: 0 2px 18px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.graficaCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 16px;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.graficaCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.graficaCardHeader h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  line-height: 1.15;
+  color: var(--colorOscuro);
+}
+
+.graficaSubtitulo {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  opacity: 0.72;
+}
+
+.graficaControles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.botonMes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.botonMes:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.botonMes:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.selectorMes {
+  height: 30px;
+  max-width: 180px;
+  padding: 3px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--campoFondo);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.88rem;
+  letter-spacing: 0.4px;
+  word-spacing: 0;
+  cursor: pointer;
+  outline: none;
+}
+
+.selectorMes:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.selectorProducto {
+  width: 200px;
+  max-width: 200px;
+}
+
+/* Tarjetas de resumen */
+.graficaResumen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.resumenItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.35);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.resumenItem.destacado {
+  border-color: rgba(var(--exitoRgb), 0.55);
+  background-color: var(--exitoFondo);
+}
+
+.resumenEtiqueta {
+  overflow: hidden;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.78;
+}
+
+.resumenValor {
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
+  line-height: 1.15;
+  color: var(--colorOscuro);
+  white-space: nowrap;
+}
+
+.resumenItem.destacado .resumenValor {
+  color: var(--exitoFuerte);
+}
+
+.resumenItem.alerta {
+  border-color: rgba(var(--peligroRgb), 0.55);
+  background-color: var(--peligroFondo);
+}
+
+.resumenItem.alerta .resumenValor {
+  color: var(--peligroFuerte);
+}
+
+.resumenNota {
+  overflow: hidden;
+  font-size: 0.64rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.68;
+}
+
+/* Leyenda y lienzo de la gráfica */
+.graficaArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.graficaLeyenda {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-height: 18px;
+  font-size: 0.74rem;
+}
+
+.leyendaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.85;
+}
+
+.leyendaMuestra {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top: 2.5px solid var(--colorOscuro);
+}
+
+.leyendaMuestra.proyectada {
+  border-top: 2.5px dashed var(--exito);
+}
+
+.leyendaMuestraCuadro {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background-color: var(--lineas);
+}
+
+.leyendaMuestraCuadro.kit {
+  background-color: var(--exito);
+}
+
+.leyendaMuestraCuadro.desperdicio {
+  background-color: var(--peligro);
+}
+
+.selectorProductoGranel {
+  width: 220px;
+  max-width: 220px;
+}
+
+/* Captura manual de merma por producto y mes */
+.mermaForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--lineasRgb), 0.35);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.mermaFormCampos {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mermaFormCampos > label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.72rem;
+  color: var(--colorOscuro);
+}
+
+.mermaSelectorMes {
+  width: 200px;
+  max-width: 200px;
+}
+
+.mermaInputKg {
+  width: 120px;
+  height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.mermaInputKg:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.mermaInputKg:disabled,
+.mermaSelectorMes:disabled,
+.botonGuardarMerma:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.botonGuardarMerma {
+  height: 30px;
+  padding: 0 14px;
+  border: 1.5px solid var(--colorOscuro);
+  border-radius: 8px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+
+.botonGuardarMerma:hover:not(:disabled) {
+  filter: brightness(1.25);
+}
+
+.mermaFormEstado {
+  min-height: 0;
+  text-align: left;
+  font-size: 0.76rem;
+}
+
+.mermaFormEstado:empty {
+  display: none;
+}
+
+/* Comparativa del precio actual contra el precio mínimo para no perder */
+.comparativaMerma {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--lineasRgb), 0.35);
+  border-left: 4px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.comparativaMerma:empty {
+  display: none;
+}
+
+.comparativaMermaTitulo {
+  font-size: 0.82rem;
+  font-weight: bold;
+  letter-spacing: 0.3px;
+}
+
+.comparativaMermaFormula {
+  margin: 0;
+  font-size: 0.72rem;
+  opacity: 0.78;
+}
+
+.comparativaMermaFilas {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.comparativaMermaFila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  border: 1px solid rgba(var(--lineasRgb), 0.25);
+  border-radius: 8px;
+  background-color: var(--secundary);
+}
+
+.comparativaMermaFila.ok {
+  border-color: rgba(var(--exitoRgb), 0.55);
+  background-color: var(--exitoFondo);
+}
+
+.comparativaMermaFila.bajo {
+  border-color: rgba(var(--peligroRgb), 0.55);
+  background-color: var(--peligroFondo);
+}
+
+.comparativaMermaFila strong {
+  white-space: nowrap;
+}
+
+.comparativaMermaFila .comparativaEstado {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.comparativaMermaFila.ok .comparativaEstado {
+  color: var(--exitoFuerte);
+  opacity: 1;
+}
+
+.comparativaMermaFila.bajo .comparativaEstado {
+  color: var(--peligroFuerte);
+  opacity: 1;
+}
+
+.graficaLienzo {
+  position: relative;
+  width: 100%;
+  height: 330px;
+  min-height: 260px;
+}
+
+.graficaLienzo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.graficaTooltip {
+  position: absolute;
+  z-index: 5;
+  min-width: 140px;
+  max-width: 220px;
+  padding: 7px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(var(--sombraRgb), 0.24);
+}
+
+.graficaTooltip[hidden] {
+  display: none !important;
+}
+
+.tooltipTitulo {
+  margin-bottom: 2px;
+  font-size: 0.8rem;
+}
+
+.tooltipFila {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tooltipFila strong {
+  white-space: nowrap;
+}
+
+.graficaEstado {
+  min-height: 1.15em;
+  font-size: 0.82rem;
+  line-height: 1.25;
+  color: var(--colorOscuro);
+  opacity: 0.78;
+  text-align: center;
+}
+
+.graficaEstado.error {
+  color: var(--peligroFuerte);
+  opacity: 1;
+}
+
+/* Tarjeta reservada para la siguiente gráfica */
+.graficaPlaceholder {
+  border-style: dashed;
+  background-color: var(--superficieSuave);
+}
+
+.graficaPlaceholderContenido {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  color: var(--colorOscuro);
+  opacity: 0.55;
+}
+
+.graficaPlaceholderIcono {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.graficaPlaceholderContenido h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.graficaPlaceholderContenido p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+/* Panel retráctil derecho: flota por encima del contenido, a toda la altura */
+.panelRetractil {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: 0;
+  height: 100vh;
+  background-color: transparent;
+  transition: width 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.panelRetractil.abierto {
+  width: min(360px, 78vw);
+  border-left: 1px solid var(--lineas);
+  background-color: var(--primary);
+  box-shadow: -8px 0 24px rgba(var(--sombraRgb), 0.22);
+}
+
+/* Pestaña "Datos": siempre por fuera del panel */
+.pestanaPanel {
+  position: absolute;
+  top: 50%;
+  left: -38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 38px;
+  height: 118px;
+  padding: 0;
+  border: 1px solid var(--lineas);
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-family: inherit;
+  letter-spacing: 1px;
+  word-spacing: 0;
+  cursor: pointer;
+  transform: translateY(-50%);
+  box-shadow: -3px 2px 8px rgba(var(--sombraRgb), 0.22);
+  transition: filter 0.12s ease;
+}
+
+.pestanaPanel:hover {
+  filter: brightness(1.25);
+}
+
+.pestanaPanel:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.pestanaPanelFlecha {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.pestanaPanelTexto {
+  font-size: 0.82rem;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.panelRetractilContenido {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease;
+}
+
+.panelRetractil.abierto .panelRetractilContenido {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Ranking de productos dentro del panel */
+.panelRanking {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 16px 14px 20px;
+}
+
+.panelRankingHeader h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--colorOscuro);
+}
+
+.panelRankingHeader p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  opacity: 0.72;
+}
+
+.panelRankingEstado {
+  padding: 14px 8px;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.75;
+}
+
+.panelRankingEstado:empty {
+  display: none;
+}
+
+.panelRankingEstado.error {
+  color: var(--peligroFuerte);
+  opacity: 1;
+}
+
+.panelRankingLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankingItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px 10px 9px 9px;
+  border: 1px solid rgba(var(--lineasRgb), 0.35);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.rankingPosicion {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.rankingItem:nth-child(1) .rankingPosicion {
+  background-color: var(--extraNaranja);
+}
+
+.rankingItem:nth-child(2) .rankingPosicion {
+  background-color: var(--lineas);
+}
+
+.rankingItem:nth-child(3) .rankingPosicion {
+  background-color: var(--lineas);
+}
+
+.rankingInfo {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rankingNombre {
+  overflow-wrap: anywhere;
+  font-size: 0.96rem;
+  line-height: 1.15;
+  color: var(--colorOscuro);
+}
+
+.rankingMetricas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+}
+
+.rankingMetrica {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--lineasRgb), 0.3);
+  border-radius: 6px;
+  background-color: var(--campoFondo);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.rankingMetrica strong {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.rankingGanancia {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin-top: 1px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(var(--lineasRgb), 0.4);
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.rankingGanancia > span:first-child {
+  flex: 1 1 auto;
+  opacity: 0.78;
+}
+
+.rankingGanancia strong {
+  font-size: 0.98rem;
+  line-height: 1;
+  color: var(--exitoFuerte);
+  white-space: nowrap;
+}
+
+.rankingMargen {
+  padding: 1px 5px;
+  border: 1px solid rgba(var(--exitoRgb), 0.55);
+  border-radius: 6px;
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+  font-size: 0.68rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .reportesColumnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graficaPlaceholder {
+    min-height: 180px;
+  }
+}

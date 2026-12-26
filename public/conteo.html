@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Conteo físico de inventario | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/ventas.css" />
+    <link rel="stylesheet" href="css/conteo.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="ventasPagina conteoPagina">
+    <div class="upperInterface">
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="ventasMain">
+        <div class="ventasContenedor">
+          <header class="ventasHeader">
+            <div>
+              <h1>Conteo físico de inventario</h1>
+              <p class="ventasSubtitulo">
+                Cuenta existencias por producto o área, compáralas contra el sistema y aplica
+                ajustes con respaldo en auditoría
+              </p>
+            </div>
+            <div class="conteoHeaderAcciones">
+              <button type="button" class="ventasBotonSecundario" id="btnRecargarConteo">
+                Actualizar
+              </button>
+              <button type="button" class="ventasBotonSecundario" id="btnConteoCiclico">
+                Conteo cíclico
+              </button>
+              <button type="button" class="conteoBotonPrimario" id="btnNuevoConteo">
+                + Iniciar conteo
+              </button>
+            </div>
+          </header>
+
+          <div class="conteoAviso">
+            <strong>Cómo funciona:</strong> al iniciar se guarda una foto del stock actual del
+            sistema. Captura la cantidad física contada de cada producto; la diferencia se calcula
+            automáticamente. Antes de ajustar el inventario verás el resumen de sobrantes y
+            faltantes y confirmarás el ajuste. Solo puede haber un conteo en proceso a la vez.
+          </div>
+
+          <div
+            class="ventasMensaje"
+            id="mensajeConteo"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div
+            class="ventasEstado"
+            id="estadoConteo"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <!-- Panel cuando no hay conteo activo: historial -->
+          <section id="panelInicioConteo" hidden>
+            <div class="conteoPanelInicio">
+              <div>
+                <h2>No hay un conteo físico en proceso</h2>
+                <p>
+                  Inicia un conteo para revisar las existencias físicas contra el stock del sistema.
+                  Se incluirán los productos activos que manejan control de stock.
+                </p>
+              </div>
+              <div class="conteoPanelInicioAcciones">
+                <button type="button" class="ventasBotonSecundario" id="btnIniciarCiclico">
+                  Conteo cíclico
+                </button>
+                <button type="button" class="conteoBotonPrimario" id="btnIniciarConteo">
+                  Iniciar conteo físico
+                </button>
+              </div>
+            </div>
+
+            <h2 class="conteoSeccionTitulo">Historial de conteos cerrados</h2>
+            <div class="conteoHistorial" id="historialConteos"></div>
+          </section>
+
+          <!-- Panel cuando hay conteo activo -->
+          <section id="panelConteoActivo" hidden>
+            <div class="conteoPanelCabecera">
+              <div>
+                <h2 id="tituloConteoActivo">Conteo físico</h2>
+                <p class="conteoSubtitulo" id="subtituloConteoActivo"></p>
+              </div>
+              <div class="conteoResumenChips" id="resumenConteoActivo"></div>
+            </div>
+
+            <div class="conteoObservaciones">
+              <label for="observacionesConteo">
+                <span>Observaciones del conteo (opcional)</span>
+                <textarea
+                  id="observacionesConteo"
+                  maxlength="500"
+                  rows="2"
+                  placeholder="Ej. Conteo de área de bebidas, turno matutino, incidencias..."
+                ></textarea>
+              </label>
+              <div class="conteoAccionesPrincipales">
+                <button type="button" class="ventasBotonSecundario" id="btnGuardarConteo">
+                  Guardar avance
+                </button>
+                <button type="button" class="conteoBotonPrimario" id="btnAplicarConteo">
+                  Revisar y aplicar ajuste
+                </button>
+                <button type="button" class="conteoBotonPeligro" id="btnCancelarConteo">
+                  Cancelar conteo
+                </button>
+              </div>
+            </div>
+
+            <div class="conteoControles">
+              <label class="conteoFiltro conteoFiltroBuscar" for="buscarProductoConteo">
+                <span>Buscar producto o SKU</span>
+                <input
+                  type="search"
+                  id="buscarProductoConteo"
+                  placeholder="Ej. Volt, Maruchan, SKU-0001..."
+                  maxlength="100"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="conteoFiltro" for="filtroCategoriaConteo">
+                <span>Área / Categoría</span>
+                <select id="filtroCategoriaConteo">
+                  <option value="todas">Todas</option>
+                </select>
+              </label>
+              <label class="conteoCheckFiltro" for="soloDiferenciasConteo">
+                <input type="checkbox" id="soloDiferenciasConteo" />
+                <span>Mostrar solo diferencias</span>
+              </label>
+              <button type="button" class="conteoBotonSiguiente" id="btnSiguientePendienteConteo">
+                Siguiente pendiente
+              </button>
+            </div>
+
+            <div class="conteoLista" id="listaConteo"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal: iniciar conteo cíclico (por categoría y/o solo con existencia) -->
+    <div class="conteoModalFondo" id="modalConteoCiclico" hidden>
+      <div
+        class="conteoModalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloConteoCiclico"
+        tabindex="-1"
+      >
+        <div class="conteoModalHeader">
+          <h2 id="tituloConteoCiclico">Nuevo conteo cíclico</h2>
+          <button
+            type="button"
+            class="conteoModalCerrar"
+            id="cerrarConteoCiclico"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="conteoModalBody">
+          <p class="conteoSubtitulo">
+            Cuenta solo una parte del inventario para revisarla más rápido. Se guarda una foto del
+            stock actual de los productos incluidos y la diferencia se calcula automáticamente.
+          </p>
+          <section class="formSeccion">
+            <label class="conteoFiltro" for="conteoCiclicoCategoria">
+              <span>Categoría o área</span>
+              <select id="conteoCiclicoCategoria">
+                <option value="todas">Todas las categorías</option>
+              </select>
+            </label>
+            <label class="conteoCheckFiltro" for="conteoCiclicoSoloStock">
+              <input type="checkbox" id="conteoCiclicoSoloStock" checked />
+              <span>Solo productos con existencia</span>
+            </label>
+            <p class="conteoSubtitulo" id="conteoCiclicoAyuda">
+              Elige una categoría o filtra solo los productos con existencia. Solo se incluyen
+              productos activos que manejan control de stock.
+            </p>
+          </section>
+          <div class="cobroMensaje" id="mensajeConteoCiclico" role="alert"></div>
+        </div>
+        <div class="conteoModalAcciones">
+          <button type="button" class="ventasBotonSecundario" id="cancelarConteoCiclico">
+            Cancelar
+          </button>
+          <button type="button" class="conteoBotonPrimario" id="confirmarConteoCiclico">
+            Iniciar conteo cíclico
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: confirmar y ver diferencias antes de aplicar el ajuste -->
+    <div class="conteoModalFondo" id="modalAplicarConteo" hidden>
+      <div
+        class="conteoModalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalAplicarConteo"
+        tabindex="-1"
+      >
+        <div class="conteoModalHeader">
+          <h2 id="tituloModalAplicarConteo">Aplicar ajuste de inventario</h2>
+          <button
+            type="button"
+            class="conteoModalCerrar"
+            id="cerrarModalAplicarConteo"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="conteoModalBody">
+          <p class="conteoModalResumen" id="modalAplicarResumen"></p>
+          <div class="conteoModalLista" id="modalAplicarDiferencias"></div>
+          <div class="conteoModalAviso">
+            Al confirmar, el stock del sistema de los productos con diferencia se ajustará a la
+            cantidad contada, se cerrará el conteo y el ajuste quedará registrado en la bitácora de
+            auditoría. Esta acción no se puede deshacer.
+          </div>
+          <div
+            class="cobroMensaje"
+            id="mensajeModalAplicar"
+            role="alert"
+          ></div>
+        </div>
+        <div class="conteoModalAcciones">
+          <button type="button" class="ventasBotonSecundario" id="cancelarAplicarConteo">
+            Cancelar
+          </button>
+          <button type="button" class="conteoBotonPrimario" id="confirmarAplicarConteo">
+            Sí, aplicar ajuste y cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: detalle de un conteo cerrado -->
+    <div class="conteoModalFondo" id="modalDetalleConteo" hidden>
+      <div
+        class="conteoModalVentana conteoModalVentanaGrande"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalDetalleConteo"
+        tabindex="-1"
+      >
+        <div class="conteoModalHeader">
+          <h2 id="tituloModalDetalleConteo">Detalle del conteo</h2>
+          <button
+            type="button"
+            class="conteoModalCerrar"
+            id="cerrarModalDetalleConteo"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="conteoModalBody">
+          <p class="conteoSubtitulo" id="subtituloDetalleConteo"></p>
+          <div class="conteoResumenChips" id="resumenDetalleConteo"></div>
+          <div class="conteoModalLista" id="listaDetalleConteo"></div>
+        </div>
+        <div class="conteoModalAcciones">
+          <button type="button" class="conteoBotonPrimario" id="cerrarDetalleConteoBtn">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/conteo.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

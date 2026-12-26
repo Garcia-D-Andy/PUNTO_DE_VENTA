@@ -1,0 +1,302 @@
+@font-face {
+  font-family: "Ranchers";
+  src: url("/fonts/Ranchers-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--downColor);
+}
+
+body.clientePantalla {
+  color: var(--colorOscuro);
+  font-family: "Ranchers", "Comic Sans MS", cursive;
+  letter-spacing: 0.5px;
+  word-spacing: 0;
+  cursor: default;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.clienteMarco {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.5vh, 18px);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(14px, 2vw, 30px);
+  background: linear-gradient(145deg, var(--downColor) 0%, var(--secundary) 100%);
+}
+
+/* Marca dentro de la barra de total (lado izquierdo) */
+.clienteMarca {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 50%;
+}
+
+.clienteLogo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: clamp(80px, 11.2vh, 132px);
+  padding: 0;
+  border-radius: clamp(10px, 1vw, 16px);
+  background-color: var(--blanco);
+  box-shadow: 0 2px 10px rgba(var(--sombraRgb), 0.18);
+  object-fit: contain;
+}
+/* El logo de Popeye es PNG transparente: se muestra sin fondo ni marco */
+html[data-negocio="popeye"] .clienteLogo {
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.clienteNombre {
+  overflow: hidden;
+  color: var(--primary);
+  font-size: clamp(1.65rem, 2.8vw, 3.2rem);
+  line-height: 1.05;
+  letter-spacing: 1px;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Contenedor de productos / bienvenida */
+.clienteContenido {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 2px solid var(--lineas);
+  border-radius: clamp(16px, 2vw, 26px);
+  background-color: var(--primary);
+  box-shadow: 0 10px 30px rgba(var(--sombraRgb), 0.12);
+}
+
+.clienteVacio {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vh, 20px);
+  padding: clamp(18px, 3vw, 40px);
+  text-align: center;
+}
+
+.clienteVacioTitulo {
+  color: var(--colorOscuro);
+  font-size: clamp(2.4rem, 5.6vw, 5.4rem);
+  line-height: 1;
+}
+
+.clienteVacioTexto {
+  max-width: 720px;
+  color: var(--colorOscuro);
+  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+  font-size: clamp(1.05rem, 1.9vw, 1.7rem);
+  line-height: 1.35;
+  letter-spacing: 0.2px;
+  word-spacing: 0;
+  opacity: 0.68;
+}
+
+/* Lista adaptable: sin scroll, centrada y con columnas automaticas */
+.clienteLista {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(var(--columnas, 1), minmax(0, 1fr));
+  align-content: center;
+  align-items: stretch;
+  gap: calc(clamp(6px, 1vh, 12px) * var(--escala, 1));
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(8px, 1.1vh, 16px) clamp(10px, 1.4vw, 20px);
+  overflow: hidden;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.clienteLista::-webkit-scrollbar {
+  display: none;
+}
+
+.clienteItem {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(clamp(8px, 1.1vw, 18px) * var(--escala, 1));
+  min-width: 0;
+  padding: calc(clamp(8px, 1.2vh, 15px) * var(--escala, 1))
+    calc(clamp(10px, 1.5vw, 22px) * var(--escala, 1));
+  border: 1.5px solid var(--lineas);
+  border-radius: clamp(12px, 1.4vw, 18px);
+  background-color: var(--downColor);
+}
+
+/* Miniatura del producto: fondo blanco para que la foto no tenga franjas */
+.clienteItemImagen {
+  flex: 0 0 auto;
+  width: calc(clamp(2.9rem, 4.8vw, 4.8rem) * var(--escala, 1));
+  height: calc(clamp(2.9rem, 4.8vw, 4.8rem) * var(--escala, 1));
+  min-width: calc(2.1rem * var(--escala, 1));
+  min-height: calc(2.1rem * var(--escala, 1));
+  overflow: hidden;
+  border: 1.5px solid var(--lineas);
+  border-radius: clamp(8px, 1vw, 14px);
+  background-color: #ffffff;
+}
+
+.clienteItemImagen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  object-fit: contain;
+  background-color: #ffffff;
+}
+
+.clienteItemCantidad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(clamp(2.1rem, 3vw, 3rem) * var(--escala, 1));
+  height: calc(clamp(2.1rem, 3vw, 3rem) * var(--escala, 1));
+  padding: 0 calc(0.55rem * var(--escala, 1));
+  border-radius: 999px;
+  background-color: var(--lineas);
+  color: var(--primary);
+  font-size: calc(clamp(1.05rem, 1.75vw, 1.75rem) * var(--escala, 1));
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.clienteItemInfo {
+  min-width: 0;
+}
+
+.clienteItemProducto {
+  color: var(--colorOscuro);
+  font-size: calc(clamp(1.45rem, 2.5vw, 2.55rem) * var(--escala, 1));
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.clienteItemDetalle {
+  margin-top: 2px;
+  color: var(--colorOscuro);
+  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+  font-size: calc(clamp(0.95rem, 1.5vw, 1.45rem) * var(--escala, 1));
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
+  word-spacing: 0;
+  opacity: 0.68;
+}
+
+.clienteItemPrecio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  text-align: right;
+}
+
+.clienteItemImporte {
+  color: var(--colorOscuro);
+  font-size: calc(clamp(1.65rem, 2.9vw, 2.9rem) * var(--escala, 1));
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.clienteItemUnitario {
+  color: var(--colorOscuro);
+  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+  font-size: calc(clamp(0.82rem, 1.2vw, 1.15rem) * var(--escala, 1));
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  word-spacing: 0;
+  opacity: 0.66;
+  white-space: nowrap;
+}
+
+/* Barra de total al pie: logo/nombre a la izquierda y TOTAL a la derecha */
+.clienteTotal {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(14px, 2vw, 30px);
+  min-height: clamp(96px, 14vh, 156px);
+  padding: clamp(8px, 1.2vh, 14px) clamp(18px, 2.4vw, 36px);
+  border: 2px solid var(--lineas);
+  border-radius: clamp(16px, 2vw, 26px);
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  box-shadow: 0 10px 30px rgba(var(--sombraRgb), 0.22);
+}
+
+.clienteTotalResumen {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(10px, 1.6vw, 24px);
+  margin-left: auto;
+}
+
+.clienteTotalEtiqueta {
+  font-size: clamp(1.45rem, 2.5vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.clienteTotalValor {
+  font-size: clamp(2.6rem, 5.4vw, 5.4rem);
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (min-width: 1800px) {
+  .clienteMarco {
+    padding: 32px 44px;
+  }
+}

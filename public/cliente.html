@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Pantalla del cliente</title>
+    <link rel="stylesheet" href="css/cliente.css?v=20261224-cliente" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="clientePantalla">
+    <div class="clienteMarco">
+      <main class="clienteContenido">
+        <div class="clienteVacio" id="clienteVacio">
+          <div class="clienteVacioTitulo">Bienvenido</div>
+          <div class="clienteVacioTexto">Los productos de su compra se mostrarán aquí.</div>
+        </div>
+        <ul class="clienteLista" id="clienteLista" aria-live="polite"></ul>
+      </main>
+
+      <footer class="clienteTotal">
+        <div class="clienteMarca" id="clienteMarca">
+          <img id="clienteLogo" class="clienteLogo" alt="" hidden />
+          <div id="clienteNombre" class="clienteNombre">Punto de venta</div>
+        </div>
+        <div class="clienteTotalResumen">
+          <span class="clienteTotalEtiqueta">TOTAL</span>
+          <span class="clienteTotalValor" id="clienteTotal">$0.00</span>
+        </div>
+      </footer>
+    </div>
+
+    <script src="/js/pantalla-cliente.js"></script>
+    <script src="/js/cliente.js?v=20261224-cliente"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Compras y gastos | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/compras.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="comprasPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el cajero -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton activo" href="compras.html" title="Compras y gastos" aria-current="page">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="comprasMain">
+        <section class="comprasPanel">
+          <div class="comprasHeader">
+            <div>
+              <h1>Compras y gastos</h1>
+              <p class="comprasSubtitulo">Entradas de mercancía y gastos operativos</p>
+            </div>
+            <div class="comprasHeaderAcciones">
+              <div class="resumenChips" aria-live="polite">
+                <span class="resumenChip" id="resumenCompras">Compras: $0.00</span>
+                <span class="resumenChip" id="resumenGastos">Gastos: $0.00</span>
+              </div>
+              <button type="button" class="botonAgregarMovimiento" id="abrirAgregarMovimiento">
+                <span class="masIcono" aria-hidden="true">+</span> Agregar gasto o compra
+              </button>
+            </div>
+          </div>
+
+          <div class="mensajePagina" id="mensajePagina" role="status" aria-live="polite"></div>
+
+          <section class="sugerenciasCompra" id="panelSugerenciasCompra" aria-label="Sugerencias de compra">
+            <div class="sugerenciasCompraHeader">
+              <div>
+                <h2>Sugerencias de compra</h2>
+                <p id="subtituloSugerenciasCompra">
+                  Calculadas con ventas recientes, stock actual y stock mínimo.
+                </p>
+              </div>
+              <div class="sugerenciasCompraAcciones">
+                <span class="sugerenciasCompraContador" id="contadorSugerenciasCompra">0 sugerencias</span>
+                <button type="button" class="ventasBotonSecundario" id="recargarSugerenciasCompra">
+                  Actualizar
+                </button>
+              </div>
+            </div>
+            <div class="sugerenciasCompraEstado" id="estadoSugerenciasCompra" role="status" aria-live="polite"></div>
+            <div class="sugerenciasCompraLista" id="listaSugerenciasCompra"></div>
+          </section>
+
+          <div class="tablaMovimientosContenedor">
+            <table class="tablaMovimientos">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Registrado Por</th>
+                  <th>Proveedor / Concepto</th>
+                  <th>Estado</th>
+                  <th class="columnaNumero">Total</th>
+                  <th class="columnaNumero">Deuda</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpoMovimientos"></tbody>
+            </table>
+            <div class="avisoVacioTabla" id="avisoVacioTabla" hidden>
+              Todavía no hay compras ni gastos registrados.
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: agregar compra o gasto
+         ============================================================ -->
+    <div class="modalFondo" id="modalMovimiento" hidden>
+      <div
+        class="modalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloMovimiento"
+      >
+        <div class="movimientoScroll">
+          <div class="modalHeaderFila">
+            <div>
+              <h2 id="tituloMovimiento">Agregar gasto o compra</h2>
+              <p id="subtituloMovimiento">Elige qué vas a registrar. Por defecto es una compra.</p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalMovimiento"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="selectorTipo" role="tablist" aria-label="Tipo de registro">
+            <button
+              type="button"
+              class="tipoOpcion activo"
+              id="opcionCompra"
+              data-tipo="compra"
+              role="tab"
+              aria-selected="true"
+            >
+              Compra
+            </button>
+            <button
+              type="button"
+              class="tipoOpcion"
+              id="opcionGasto"
+              data-tipo="gasto"
+              role="tab"
+              aria-selected="false"
+            >
+              Gasto
+            </button>
+          </div>
+
+          <form id="formMovimiento" class="formMovimiento" novalidate>
+            <!-- ---------- Compra ---------- -->
+            <section id="seccionCompra" class="formSeccionMovimiento">
+              <label>
+                Producto *
+                <select id="compraProducto" name="producto">
+                  <option value="">Elige un producto</option>
+                </select>
+              </label>
+
+              <div class="referenciaProducto" id="referenciaProducto" hidden></div>
+
+              <p class="avisoCompraSinStock" id="avisoCompraSinStock" role="note" hidden></p>
+
+              <div class="filaCampos">
+                <label>
+                  <span id="labelCantidadCompra">Cantidad comprada (piezas) *</span>
+                  <input
+                    type="number"
+                    id="compraCantidad"
+                    min="0.001"
+                    step="0.001"
+                    inputmode="decimal"
+                    placeholder="Ej. 60"
+                  />
+                </label>
+                <label>
+                  Costo unitario por pieza *
+                  <input
+                    type="number"
+                    id="compraCosto"
+                    min="0"
+                    step="0.0001"
+                    inputmode="decimal"
+                    placeholder="0.0000"
+                  />
+                </label>
+              </div>
+
+              <div class="filaCampos">
+                <label>
+                  Proveedor
+                  <input type="text" id="compraProveedor" maxlength="255" placeholder="Ej. AJEMEX" />
+                </label>
+                <label>
+                  Fecha de caducidad
+                  <input type="date" id="compraCaducidad" />
+                </label>
+              </div>
+
+              <label class="checkMismo">
+                <input type="checkbox" id="mismoCostoPrecio" checked />
+                <span>
+                  <strong>Mismo costo y precio de venta</strong>
+                  <small id="ayudaMismo">
+                    Rellena el costo anterior y conserva los precios actuales.
+                  </small>
+                </span>
+              </label>
+
+              <div class="bloquePrecios" id="bloquePrecios" hidden>
+                <div class="bloquePreciosTitulo">Nuevos precios de venta</div>
+                <p class="bloquePreciosAyuda">
+                  Deja igual los precios que no cambien. Los cambios se guardan junto con la compra.
+                </p>
+                <div class="preciosLista" id="preciosPresentaciones"></div>
+              </div>
+
+              <div class="totalPreview" id="compraTotalPreview">Total de la compra: $0.00</div>
+            </section>
+
+            <!-- ---------- Gasto ---------- -->
+            <section id="seccionGasto" class="formSeccionMovimiento" hidden>
+              <div class="filaCampos">
+                <label>
+                  Categoría *
+                  <select id="gastoCategoria" name="categoria">
+                    <option value="">Elige categoría</option>
+                    <option value="sueldos">Sueldos</option>
+                    <option value="gasolina">Gasolina</option>
+                    <option value="otro">Otro</option>
+                  </select>
+                </label>
+                <label>
+                  Monto *
+                  <input
+                    type="number"
+                    id="gastoMonto"
+                    min="0.01"
+                    step="0.01"
+                    inputmode="decimal"
+                    placeholder="0.00"
+                  />
+                </label>
+              </div>
+
+              <label>
+                Descripción / justificación *
+                <input
+                  type="text"
+                  id="gastoDescripcion"
+                  maxlength="255"
+                  placeholder="Ej. Sueldo de la semana de Juan Pérez, gasolina para reparto..."
+                />
+              </label>
+            </section>
+
+            <label class="usuarioRegistra">
+              Registrado por
+              <select id="movimientoUsuario" name="usuario"></select>
+            </label>
+
+            <div class="formMensaje" id="formMovimientoMensaje" role="status" aria-live="polite"></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarMovimiento">Cancelar</button>
+              <button type="submit" class="botonPrimario" id="guardarMovimiento">Guardar compra</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/compras.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

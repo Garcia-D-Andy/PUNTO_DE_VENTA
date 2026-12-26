@@ -1,0 +1,782 @@
+/* ============================================================
+   Página de empleados y accesos (solo Administrador)
+   ============================================================ */
+.usuariosPagina {
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--downColor);
+}
+
+.usuariosPagina [hidden] {
+  display: none !important;
+}
+
+.usuariosPagina .upperInterface {
+  height: 100vh;
+}
+
+.usuariosMain {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.usuariosPanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 26px 18px 26px;
+  background-color: var(--secundary);
+}
+
+.usuariosHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.usuariosHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: normal;
+  line-height: 1;
+  color: var(--colorOscuro);
+}
+
+.usuariosSubtitulo {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--colorOscuro);
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+  opacity: 0.75;
+}
+
+.usuariosBotonPrimario,
+.usuariosBotonSecundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 0.98rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease, transform 0.08s ease, opacity 0.12s ease;
+}
+
+.usuariosBotonPrimario {
+  border: 2px solid var(--colorOscuro);
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.usuariosBotonPrimario:hover:not(:disabled) {
+  background-color: var(--oscuroProfundo);
+}
+
+.usuariosBotonSecundario {
+  border: 2px solid var(--lineas);
+  background-color: transparent;
+  color: var(--colorOscuro);
+}
+
+.usuariosBotonSecundario:hover:not(:disabled) {
+  background-color: var(--secundary);
+}
+
+.usuariosBotonPrimario:disabled,
+.usuariosBotonSecundario:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.usuariosBotonPrimario:focus-visible,
+.usuariosBotonSecundario:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.usuariosAviso {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px dashed var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+}
+
+.usuariosMensaje {
+  display: none;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+}
+
+.usuariosMensaje.visible {
+  display: block;
+}
+
+.usuariosMensaje.exito {
+  border: 1px solid var(--exito);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+.usuariosMensaje.error {
+  border: 1px solid var(--peligro);
+  background-color: var(--peligroFondo);
+  color: var(--peligroFuerte);
+}
+
+.usuariosMensaje.info {
+  border: 1px solid var(--lineas);
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.usuariosResumen {
+  margin: 12px 0 8px;
+  font-size: 0.9rem;
+  color: var(--colorOscuro);
+  opacity: 0.75;
+}
+
+.usuariosLista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  padding: 2px 4px 8px 2px;
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--secundary);
+}
+
+.usuariosVacio {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  text-align: center;
+  font-size: 1rem;
+}
+
+.empleadoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--lineas);
+  border-radius: 14px;
+  background-color: var(--downColor);
+  box-shadow: 0 4px 10px rgba(var(--colorOscuroRgb), 0.08);
+}
+
+.empleadoCard.inactivo {
+  background-color: var(--primary);
+  opacity: 0.78;
+}
+
+.empleadoCardCabecera {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.empleadoAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 0.92rem;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.empleadoAvatar {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+button.empleadoAvatar {
+  padding: 0;
+  border: none;
+  font: inherit;
+}
+
+.empleadoAvatarBoton {
+  cursor: zoom-in;
+}
+
+.empleadoAvatarBoton:hover {
+  transform: scale(1.07);
+  box-shadow: 0 4px 14px rgba(var(--sombraRgb), 0.35);
+}
+
+.empleadoAvatarBoton:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.empleadoAvatarImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.empleadoAvatarImg[hidden],
+.empleadoAvatar span[hidden] {
+  display: none !important;
+}
+
+.empleadoCard.inactivo .empleadoAvatar {
+  background-color: var(--lineas);
+}
+
+.empleadoDatos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.empleadoNombre {
+  overflow: hidden;
+  color: var(--colorOscuro);
+  font-size: 1.18rem;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empleadoUsuario {
+  color: var(--colorOscuro);
+  font-size: 0.82rem;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+  opacity: 0.7;
+}
+
+.empleadoBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.empleadoBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid var(--lineas);
+  border-radius: 999px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.76rem;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+  white-space: nowrap;
+}
+
+.empleadoBadge.admin {
+  border-color: var(--colorOscuro);
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.empleadoBadge.activo {
+  border-color: var(--exito);
+  background-color: var(--exitoFondo);
+  color: var(--exitoFuerte);
+}
+
+.empleadoBadge.inactivo {
+  border-color: var(--peligro);
+  background-color: var(--peligroFondo);
+  color: var(--peligroFuerte);
+}
+
+.empleadoAccesos {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--lineasRgb), 0.25);
+}
+
+.empleadoAccesosTitulo {
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.empleadoAccesosLista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.accesoTag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 6px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.8rem;
+  letter-spacing: 0.3px;
+  word-spacing: 1px;
+}
+
+.accesoTag.todos {
+  border-color: var(--colorOscuro);
+  background-color: var(--secundary);
+}
+
+.empleadoAcciones {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.empleadoAcciones .usuariosBotonSecundario,
+.empleadoAcciones .usuariosBotonPrimario {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 0.88rem;
+}
+
+.empleadoBotonPeligro {
+  border-color: var(--peligro);
+  color: var(--peligroFuerte);
+}
+
+.empleadoBotonPeligro:hover:not(:disabled) {
+  background-color: var(--peligroFondo);
+}
+
+.empleadoBotonExito {
+  border-color: var(--exito);
+  color: var(--exitoFuerte);
+}
+
+.empleadoBotonExito:hover:not(:disabled) {
+  background-color: var(--exitoFondo);
+}
+
+/* Ventana flotante */
+.usuariosModalFondo {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background-color: rgba(var(--sombraRgb), 0.62);
+}
+
+.usuariosModalVentana {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: 94vh;
+  overflow: hidden;
+  border: 2px solid var(--lineas);
+  border-radius: 16px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  box-shadow: 0 18px 50px rgba(var(--sombraRgb), 0.4);
+}
+
+.usuariosModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 2px solid var(--lineas);
+  background-color: var(--secundary);
+}
+
+.usuariosModalHeader h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: normal;
+  line-height: 1.05;
+  color: var(--colorOscuro);
+}
+
+.usuariosModalCerrar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.usuariosModalCerrar:hover {
+  background-color: var(--secundary);
+}
+
+.usuariosForm {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.usuariosModalScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px 18px 14px;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.usuariosFormFila {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Editor de foto del empleado */
+.empleadoImagenEditor {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--lineasRgb), 0.4);
+  border-radius: 11px;
+  background-color: var(--downColor);
+}
+
+.empleadoImagenPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 78px;
+  width: 78px;
+  height: 78px;
+  overflow: hidden;
+  border: 2px solid var(--lineas);
+  border-radius: 50%;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.empleadoImagenPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.empleadoImagenPreview img[hidden] {
+  display: none !important;
+}
+
+.empleadoImagenIniciales {
+  font-size: 1.25rem;
+  line-height: 1;
+  letter-spacing: 0.4px;
+}
+
+.empleadoImagenIniciales[hidden] {
+  display: none !important;
+}
+
+.empleadoImagenControles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.empleadoImagenTitulo {
+  color: var(--colorOscuro);
+  font-size: 0.95rem;
+  line-height: 1.1;
+}
+
+.empleadoImagenAyuda {
+  margin: 0;
+}
+
+.empleadoImagenBotones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.empleadoImagenBotones .usuariosBotonSecundario {
+  padding: 6px 11px;
+  font-size: 0.84rem;
+}
+
+.empleadoImagenEstado {
+  min-height: 14px;
+  color: var(--exitoFuerte);
+  font-size: 0.76rem;
+  line-height: 1.25;
+}
+
+.empleadoImagenEstado.error {
+  color: var(--peligroFuerte);
+}
+
+.usuariosForm label,
+.usuariosAccesos legend {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--colorOscuro);
+  font-size: 0.9rem;
+  letter-spacing: 0.4px;
+  word-spacing: 1px;
+}
+
+.usuariosForm input[type="text"],
+.usuariosForm input[type="password"],
+.usuariosForm select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 2px solid var(--lineas);
+  border-radius: 9px;
+  background-color: var(--downColor);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.6px;
+  word-spacing: 2px;
+  outline: none;
+}
+
+.usuariosForm input[type="text"]:focus,
+.usuariosForm input[type="password"]:focus,
+.usuariosForm select:focus {
+  border-color: var(--colorOscuro);
+  box-shadow: 0 0 0 2px rgba(var(--colorOscuroRgb), 0.14);
+}
+
+.usuariosForm input:disabled,
+.usuariosForm select:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+  background-color: var(--secundary);
+}
+
+.usuariosAyuda {
+  margin: -4px 0 2px;
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+  word-spacing: 1px;
+  opacity: 0.72;
+}
+
+/* Interruptor activo */
+.usuariosSwitch {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 9px !important;
+  align-self: flex-start;
+  cursor: pointer;
+  user-select: none;
+}
+
+.usuariosSwitch input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.usuariosSwitchPista {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 23px;
+  border: 1px solid var(--lineas);
+  border-radius: 999px;
+  background-color: var(--secundary);
+  transition: background-color 0.15s ease;
+}
+
+.usuariosSwitchPerilla {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background-color: var(--primary);
+  box-shadow: 0 1px 2px rgba(var(--sombraRgb), 0.4);
+  transition: transform 0.15s ease;
+}
+
+.usuariosSwitch input:checked + .usuariosSwitchPista {
+  background-color: var(--colorOscuro);
+}
+
+.usuariosSwitch input:checked + .usuariosSwitchPista .usuariosSwitchPerilla {
+  transform: translateX(19px);
+}
+
+.usuariosSwitch input:disabled + .usuariosSwitchPista {
+  opacity: 0.5;
+}
+
+.usuariosSwitch input:disabled ~ .usuariosSwitchTexto {
+  opacity: 0.65;
+}
+
+.usuariosSwitch input:focus-visible + .usuariosSwitchPista {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.usuariosAccesos {
+  margin: 2px 0 0;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--lineas);
+  border-radius: 11px;
+  background-color: var(--downColor);
+}
+
+.usuariosAccesos legend {
+  padding: 0 6px;
+  font-weight: normal;
+}
+
+.usuariosAccesosGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.usuariosAccesoOpcion {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px !important;
+  padding: 8px 9px;
+  border: 1px solid rgba(var(--lineasRgb), 0.4);
+  border-radius: 9px;
+  background-color: var(--primary);
+  cursor: pointer;
+}
+
+.usuariosAccesoOpcion input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: var(--colorOscuro);
+  cursor: pointer;
+}
+
+.usuariosAccesoOpcion.deshabilitada {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.usuariosAccesoTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.usuariosAccesoNombre {
+  color: var(--colorOscuro);
+  font-size: 0.9rem;
+  line-height: 1.15;
+}
+
+.usuariosAccesoDescripcion {
+  color: var(--colorOscuro);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
+  word-spacing: 0.5px;
+  opacity: 0.7;
+}
+
+.usuariosAvisoAdmin {
+  padding: 9px 11px;
+  border: 1px solid var(--colorOscuro);
+  border-radius: 9px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+  word-spacing: 1px;
+}
+
+.usuariosModalAcciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 2px solid var(--lineas);
+  background-color: var(--secundary);
+}
+
+@media (max-width: 760px) {
+  .usuariosFormFila,
+  .usuariosAccesosGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .usuariosPanel {
+    padding: 14px;
+  }
+}

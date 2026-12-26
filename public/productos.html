@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Productos | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/productos.css?v=20261224-imagenes" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="productosPagina">
+    <div class="upperInterface">
+      <!-- Barra lateral: los mismos iconos que en el cajero -->
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton activo" href="productos.html" title="Productos" aria-current="page">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="productosMain">
+        <!-- Panel de la lista de productos (ahora ocupa todo el ancho) -->
+        <section class="productosListaPanel">
+          <div class="productosHeader">
+            <div>
+              <h1>Productos</h1>
+              <p class="productosSubtitulo">Catálogo e inventario</p>
+            </div>
+            <div class="productosHeaderAcciones">
+              <div class="productosContador" id="contadorProductos">0 productos</div>
+              <button
+                type="button"
+                class="botonAgregarProducto botonCodigosBarras"
+                id="abrirEtiquetasMasivas"
+                title="Imprimir etiquetas adhesivas por producto, categoría o lote"
+              >
+                Etiquetas masivas
+              </button>
+              <a
+                class="botonAgregarProducto botonCodigosBarras"
+                href="codigos-barras.html"
+                title="Administrar códigos de barras y etiquetas"
+              >
+                Códigos de barras
+              </a>
+              <button
+                type="button"
+                class="botonAgregarProducto botonImportarProductos"
+                id="abrirImportarProductos"
+                hidden
+              >
+                Importar desde Excel
+              </button>
+              <button type="button" class="botonAgregarProducto botonAgregarGranel" id="abrirAgregarGranel">
+                <span class="masIcono" aria-hidden="true">+</span> Agregar a granel
+              </button>
+              <button type="button" class="botonAgregarProducto" id="abrirAgregarProducto">
+                <span class="masIcono" aria-hidden="true">+</span> Agregar producto
+              </button>
+            </div>
+          </div>
+
+          <div class="mensajePagina" id="mensajePagina" role="status" aria-live="polite"></div>
+
+          <div class="productosControles">
+            <div class="buscador">
+              <button class="formatoBuscar" type="button" tabindex="-1" aria-hidden="true">
+                <img src="aseets/search.svg" alt="" class="buscadorFormatoSvg" />
+              </button>
+              <input
+                type="text"
+                class="inputBuscar"
+                id="buscarProducto"
+                placeholder="Buscar por nombre, marca, categoría o SKU..."
+              />
+            </div>
+
+            <div class="ordenControles" role="group" aria-label="Ordenar productos">
+              <span class="ordenEtiqueta">Ordenar:</span>
+              <button class="ordenBoton activo" type="button" data-orden="alfabetico">Alfabético (A-Z)</button>
+              <button class="ordenBoton" type="button" data-orden="sku">Número de SKU</button>
+              <button class="ordenBoton" type="button" data-orden="populares">Populares (ventas)</button>
+              <label class="checkMostrarInactivos" title="Mostrar solo los productos dados de baja (desactivados)">
+                <input type="checkbox" id="mostrarInactivos" />
+                <span>Mostrar dados de baja</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- La lista se genera desde productos.js -->
+          <div class="productosLista" id="listaProductos"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: agregar / editar producto
+         ============================================================ -->
+    <div class="modalFondo" id="modalProducto" hidden>
+      <div
+        class="modalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloFormProducto"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloFormProducto">Agregar producto</h2>
+              <p id="subtituloFormProducto">Los campos marcados con * son obligatorios.</p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalProducto"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formProducto" class="formProducto" novalidate>
+            <div
+              class="formMensaje formMensajeFormulario"
+              id="formMensaje"
+              role="alert"
+              aria-live="assertive"
+            ></div>
+            <section class="formSeccion">
+              <h3>Datos del producto</h3>
+
+              <label>
+                Nombre *
+                <input type="text" name="nombre" maxlength="255" placeholder="Ej. Volt" required />
+              </label>
+
+              <div class="filaDos">
+                <label>
+                  Sabor (opcional)
+                  <input type="text" name="sabor" maxlength="100" placeholder="Ej. Guarana" />
+                </label>
+                <label>
+                  Marca
+                  <select name="id_marca" id="selectMarca">
+                    <option value="">Sin marca</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="filaDos">
+                <label>
+                  Categoría *
+                  <select name="id_categoria" id="selectCategoria" required></select>
+                </label>
+                <label>
+                  Unidad base *
+                  <select name="id_unidad_base" id="selectUnidadBase" required></select>
+                </label>
+              </div>
+
+              <div class="filaTres">
+                <label>
+                  Contenido
+                  <input type="number" name="contenido" min="0" step="0.001" placeholder="Ej. 473" />
+                </label>
+                <label>
+                  Unidad del contenido
+                  <select name="id_unidad_contenido" id="selectUnidadContenido"></select>
+                </label>
+                <label>
+                  Stock mínimo
+                  <input type="number" name="stock_minimo" min="0" step="1" value="0" />
+                </label>
+              </div>
+
+              <div class="filaDos">
+                <label>
+                  Aviso de caducidad (días antes de vencer) *
+                  <input
+                    type="number"
+                    name="dias_alerta_caducidad"
+                    min="1"
+                    max="3650"
+                    step="1"
+                    value="30"
+                    required
+                    title="Días antes de la fecha de caducidad en que se avisará que el lote está por vencer"
+                  />
+                </label>
+                <div class="campoImagenProducto">
+                  <span class="campoImagenEtiqueta">Imagen del producto</span>
+                  <input type="hidden" name="imagen_url" value="" />
+                  <div class="imagenUploader">
+                    <div class="imagenUploadPreview" id="productoImagenPreview">
+                      <img id="productoImagenImg" alt="Vista previa del producto" hidden />
+                      <span class="imagenUploadVacio" id="productoImagenVacia">Sin imagen</span>
+                    </div>
+                    <div class="imagenUploadControles">
+                      <input
+                        type="file"
+                        id="productoImagenArchivo"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        hidden
+                      />
+                      <button
+                        type="button"
+                        class="botonSecundario botonChico"
+                        id="productoImagenSubir"
+                      >
+                        Subir imagen
+                      </button>
+                      <button
+                        type="button"
+                        class="botonSecundario botonChico"
+                        id="productoImagenQuitar"
+                        hidden
+                      >
+                        Quitar
+                      </button>
+                      <span class="imagenUploadEstado" id="productoImagenEstado"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="filaOpcionesProducto">
+                <label class="controlSwitch" for="manejaStock">
+                  <input type="checkbox" name="maneja_stock" id="manejaStock" />
+                  <span class="controlSwitchPista" aria-hidden="true">
+                    <span class="controlSwitchPerilla"></span>
+                  </span>
+                  <span class="controlSwitchTexto">
+                    Manejar stock: <strong id="textoManejaStock">No</strong>
+                  </span>
+                </label>
+                <label class="controlSwitch" for="esGranel">
+                  <input type="checkbox" name="es_granel" id="esGranel" />
+                  <span class="controlSwitchPista" aria-hidden="true">
+                    <span class="controlSwitchPerilla"></span>
+                  </span>
+                  <span class="controlSwitchTexto">Venta a granel (por peso)</span>
+                </label>
+              </div>
+            </section>
+
+            <section class="formSeccion" id="seccionPresentaciones">
+              <div class="seccionTituloFila">
+                <h3>Presentaciones *</h3>
+                <button type="button" class="botonSecundario botonChico" id="agregarPresentacion">
+                  + Agregar presentación
+                </button>
+              </div>
+              <div id="presentacionesContenedor" class="presentacionesContenedor"></div>
+            </section>
+
+            <section class="formSeccion" id="seccionGranel" hidden>
+              <h3>Venta a granel (por peso)</h3>
+              <p class="ayuda">
+                Este producto se venderá por gramos en el punto de venta. El precio se captura por
+                kilo y el inventario se maneja en kilogramos (kg); la unidad base será Kilogramo.
+              </p>
+              <div class="filaDos">
+                <label for="precioKilo">
+                  Precio de venta por kilo (menudeo) ($) *
+                  <input
+                    type="number"
+                    name="precio_kilo"
+                    id="precioKilo"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                  />
+                </label>
+                <label for="precioMayoristaKilo">
+                  Precio de mayoreo por kilo ($) (opcional)
+                  <input
+                    type="number"
+                    name="precio_mayorista_kilo"
+                    id="precioMayoristaKilo"
+                    min="0"
+                    step="0.0001"
+                    placeholder="0.0000"
+                  />
+                </label>
+              </div>
+              <div class="campoEdicionCodigo">
+                <label for="codigoBarrasGranel">Código de barras (opcional)</label>
+                <div class="campoConBoton">
+                  <input
+                    type="text"
+                    name="codigo_barras_granel"
+                    id="codigoBarrasGranel"
+                    maxlength="64"
+                    placeholder="Ej. 2010000000014"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="button"
+                    class="botonSecundario botonChico"
+                    id="generarCodigoGranel"
+                    title="Generar un código de barras interno único"
+                  >
+                    Generar código
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="formSeccion" id="seccionInventario" hidden>
+              <h3 id="tituloInventario">Inventario inicial</h3>
+              <p class="ayuda" id="ayudaInventario">
+                Se crea un lote con este stock. Si lo dejas en 0, el producto se guarda agotado.
+              </p>
+              <p class="ayuda avisoSinStock" id="avisoSinStock" hidden>
+                Este producto no maneja stock: no se descuentan existencias ni se piden datos de
+                inventario. Si todavía tiene stock disponible, primero ajusta el stock a 0 con
+                «Manejar stock = Sí» y guarda; después podrás cambiarlo a «No». No se puede
+                mezclar inventario con y sin control de stock.
+              </p>
+
+              <div class="filaDos">
+                <label>
+                  <span id="labelStock">Stock inicial (unidades base)</span>
+                  <input type="number" name="stock_inicial" min="0" step="0.001" value="0" />
+                </label>
+                <label>
+                  <span id="labelCosto">Costo por unidad base</span>
+                  <input type="number" name="costo_unitario" min="0" step="0.0001" value="0" />
+                </label>
+              </div>
+
+              <div class="filaDos">
+                <label>
+                  Proveedor (opcional)
+                  <input type="text" name="proveedor" maxlength="255" />
+                </label>
+                <label>
+                  Código de lote (opcional)
+                  <input type="text" name="codigo_lote" maxlength="64" />
+                </label>
+              </div>
+
+              <label>
+                Fecha de caducidad (opcional)
+                <input type="date" name="fecha_caducidad" />
+              </label>
+            </section>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="botonSecundarioForm">Limpiar</button>
+              <button type="submit" class="botonPrimario" id="guardarProducto">Guardar producto</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: confirmar cambios antes de guardar
+         ============================================================ -->
+    <div class="modalFondo modalConfirmacionFondo" id="modalConfirmarCambios" hidden>
+      <div
+        class="modalConfirmacion"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tituloConfirmarCambios"
+      >
+        <h2 id="tituloConfirmarCambios">Confirmar cambios</h2>
+        <p class="confirmacionTexto">
+          Se harán los siguientes cambios en
+          <strong id="confirmarProductoNombre"></strong>:
+        </p>
+        <ul class="listaCambios" id="listaCambios"></ul>
+        <p class="confirmacionPregunta">¿Estás seguro de confirmar estos cambios?</p>
+        <div class="confirmacionBotones">
+          <button type="button" class="botonSecundario" id="cancelarConfirmacion">Cancelar</button>
+          <button type="button" class="botonPrimario" id="confirmarCambios">Sí, estoy seguro</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: alta rápida de producto a granel
+         ============================================================ -->
+    <div class="modalFondo modalGranelRapidoFondo" id="modalGranelRapido" hidden>
+      <div
+        class="modalVentana modalGranelRapidoVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloGranelRapido"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloGranelRapido">Agregar producto a granel</h2>
+              <p>Chile, verdura o productos que se venden por peso. Solo lo esencial.</p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalGranelRapido"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formGranelRapido" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <label for="granelRapidoNombre">
+                ¿Qué es? / Nombre *
+                <input
+                  type="text"
+                  id="granelRapidoNombre"
+                  maxlength="255"
+                  placeholder="Ej. Chile jalapeño, Jitomate, Cebolla"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+
+              <div class="filaDos">
+                <label for="granelRapidoCosto">
+                  Costo de compra por kilo ($) *
+                  <input
+                    type="number"
+                    id="granelRapidoCosto"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                  />
+                </label>
+                <label for="granelRapidoPrecio">
+                  Precio de venta por kilo (menudeo) ($) *
+                  <input
+                    type="number"
+                    id="granelRapidoPrecio"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                  />
+                </label>
+              </div>
+
+              <label for="granelRapidoMayorista">
+                Precio de mayoreo por kilo ($) (opcional)
+                <input
+                  type="number"
+                  id="granelRapidoMayorista"
+                  min="0"
+                  step="0.01"
+                  placeholder="Ej. 18.00"
+                  inputmode="decimal"
+                />
+              </label>
+
+              <div class="campoEdicionCodigo">
+                <label for="granelRapidoCodigo">Código de barras (opcional)</label>
+                <div class="campoConBoton">
+                  <input
+                    type="text"
+                    id="granelRapidoCodigo"
+                    maxlength="64"
+                    placeholder="Ej. 2020000000013"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="button"
+                    class="botonSecundario botonChico"
+                    id="generarCodigoGranelRapido"
+                    title="Generar un código de barras interno único"
+                  >
+                    Generar código
+                  </button>
+                </div>
+              </div>
+
+              <p class="ayuda" id="ayudaGranelRapido">
+                Se crea como producto a granel (venta por gramos), sin control de stock para
+                venderlo siempre. El precio de mayoreo no puede ser menor al costo por kilo.
+              </p>
+            </section>
+
+            <div class="formMensaje" id="mensajeGranelRapido" role="status" aria-live="polite"></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarGranelRapido">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="guardarGranelRapido">
+                Guardar producto
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: edición rápida de precios y costos
+         ============================================================ -->
+    <div class="modalFondo modalPreciosFondo" id="modalPrecios" hidden>
+      <div
+        class="modalVentana modalPreciosVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalPrecios"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloModalPrecios">Editar precios</h2>
+              <p id="subtituloModalPrecios"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalPrecios"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formPrecios" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <h3>Costos de compra</h3>
+              <div class="filaPreciosCostos" id="filaPreciosCostos">
+                <label id="campoCostoCaja" for="precioCostoCaja">
+                  <span id="labelCostoCaja">Costo de compra de la caja/paquete ($)</span>
+                  <input
+                    type="number"
+                    id="precioCostoCaja"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                  />
+                  <span class="ayudaCampoPrecio" id="ayudaCostoCaja"></span>
+                </label>
+                <label for="precioCostoPieza" id="campoCostoPieza">
+                  <span id="labelCostoPieza">Costo de la pz ($)</span>
+                  <input
+                    type="number"
+                    id="precioCostoPieza"
+                    min="0"
+                    step="0.0001"
+                    placeholder="0.0000"
+                    inputmode="decimal"
+                  />
+                  <span class="ayudaCampoPrecio" id="ayudaCostoPieza"></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="formSeccion">
+              <h3>Precios al público</h3>
+              <div class="filaPreciosPublicos" id="filaPreciosPublicos"></div>
+              <p class="ayuda" id="ayudaPreciosMayorista"></p>
+            </section>
+
+            <div class="formMensaje" id="mensajePrecios" role="status" aria-live="polite"></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarPrecios">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="guardarPrecios">
+                Guardar precios
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: confirmar baja, reactivación o eliminación
+         ============================================================ -->
+    <div class="modalFondo modalConfirmacionFondo" id="modalAccionProducto" hidden>
+      <div
+        class="modalConfirmacion"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tituloAccionProducto"
+        aria-describedby="textoAccionProducto"
+      >
+        <h2 id="tituloAccionProducto">Confirmar acción</h2>
+        <p class="confirmacionTexto" id="textoAccionProducto"></p>
+        <p class="confirmacionTexto" id="detalleAccionProducto"></p>
+        <div class="formMensaje" id="mensajeAccionProducto" role="alert" aria-live="assertive"></div>
+        <div class="confirmacionBotones">
+          <button type="button" class="botonSecundario" id="cancelarAccionProducto">
+            Cancelar
+          </button>
+          <button type="button" class="botonPrimario" id="confirmarAccionProducto">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: confirmar cambio de "Manejar stock"
+         ============================================================ -->
+    <div class="modalFondo modalConfirmacionFondo modalConfirmarStockFondo" id="modalConfirmarStock" hidden>
+      <div
+        class="modalConfirmacion"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tituloConfirmarStock"
+        aria-describedby="textoConfirmarStock"
+      >
+        <h2 id="tituloConfirmarStock">Confirmar cambio de Manejar stock</h2>
+        <p class="confirmacionTexto" id="textoConfirmarStock"></p>
+        <p class="confirmacionTexto" id="detalleConfirmarStock"></p>
+        <div class="confirmacionBotones">
+          <button type="button" class="botonSecundario" id="cancelarConfirmarStock">
+            Cancelar
+          </button>
+          <button type="button" class="botonPrimario" id="aceptarConfirmarStock">
+            Sí, cambiar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: registrar merma de un producto a granel
+         ============================================================ -->
+    <div class="modalFondo modalMermaFondo" id="modalMermaProducto" hidden>
+      <div
+        class="modalVentana modalMermaVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloMermaProducto"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloMermaProducto">Registrar merma</h2>
+              <p id="subtituloMermaProducto"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalMermaProducto"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formMermaProducto" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <div class="mermaProductoResumen" id="mermaProductoResumen"></div>
+
+              <div class="filaDos">
+                <label for="mermaProductoMes">
+                  Mes *
+                  <select id="mermaProductoMes" name="mes"></select>
+                </label>
+                <label for="mermaProductoKg">
+                  Kilos de merma (kg) *
+                  <input
+                    type="number"
+                    id="mermaProductoKg"
+                    name="kg_merma"
+                    min="0"
+                    step="0.001"
+                    inputmode="decimal"
+                    placeholder="0.000"
+                    autocomplete="off"
+                  />
+                </label>
+              </div>
+
+              <p class="ayuda" id="ayudaMermaProducto"></p>
+            </section>
+
+            <div
+              class="formMensaje"
+              id="mensajeMermaProducto"
+              role="status"
+              aria-live="polite"
+            ></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarMermaProducto">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="guardarMermaProducto">
+                Guardar merma
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: impresión masiva de etiquetas
+         (por producto, categoría o lote)
+         ============================================================ -->
+    <div class="modalFondo" id="modalEtiquetasMasivas" hidden>
+      <div
+        class="modalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloEtiquetasMasivas"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloEtiquetasMasivas">Imprimir etiquetas en masa</h2>
+              <p id="subtituloEtiquetasMasivas">
+                Elige producto, categoría o lote; se usarán las presentaciones activas con código de barras principal.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarEtiquetasMasivas"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formEtiquetasMasivas" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <div class="filaDos etiquetasMasivasFila">
+                <label for="etiquetasAlcance">
+                  Imprimir por *
+                  <select id="etiquetasAlcance">
+                    <option value="producto">Producto</option>
+                    <option value="categoria">Categoría</option>
+                    <option value="lote">Lote</option>
+                  </select>
+                </label>
+                <label for="etiquetasCopias">
+                  Copias por presentación *
+                  <input
+                    type="number"
+                    id="etiquetasCopias"
+                    min="1"
+                    max="100"
+                    step="1"
+                    inputmode="numeric"
+                    value="1"
+                    autocomplete="off"
+                  />
+                </label>
+              </div>
+              <label for="etiquetasObjetivo" id="etiquetasObjetivoLabel">
+                Producto *
+                <select id="etiquetasObjetivo">
+                  <option value="">Cargando opciones…</option>
+                </select>
+              </label>
+              <div class="etiquetasMasivasResumen" id="resumenEtiquetasMasivas" aria-live="polite"></div>
+              <p class="ayuda" id="ayudaEtiquetasMasivas">
+                Se imprime una etiqueta por cada presentación seleccionada multiplicada por las copias.
+                El máximo por impresión es de 200 etiquetas.
+              </p>
+            </section>
+
+            <div
+              class="formMensaje"
+              id="mensajeEtiquetasMasivas"
+              role="status"
+              aria-live="polite"
+            ></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarEtiquetasMasivas">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="imprimirEtiquetasMasivas" disabled>
+                Imprimir etiquetas
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: importar productos desde Excel
+         (exclusiva del administrador general)
+         ============================================================ -->
+    <div class="modalFondo modalImportarFondo" id="modalImportarProductos" hidden>
+      <div
+        class="modalVentana modalImportarVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloImportarProductos"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloImportarProductos">Importar productos desde Excel</h2>
+              <p>
+                Descarga la plantilla, llena una fila por producto en la hoja "Productos" y súbela
+                aquí. Los productos que ya existen y los códigos de barras repetidos se omiten.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalImportarProductos"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              &times;
+            </button>
+          </div>
+
+          <section class="formSeccion">
+            <h3>1. Descarga la plantilla y selecciona el archivo</h3>
+            <div class="importarPlantillaFila">
+              <div>
+                <strong>Plantilla de productos</strong>
+                <p class="ayuda">
+                  Incluye las columnas que pide el sistema, un ejemplo, instrucciones y los
+                  catálogos actuales.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="botonSecundario"
+                id="descargarPlantillaImportarProductos"
+              >
+                Descargar plantilla de Excel
+              </button>
+            </div>
+            <label for="archivoImportarProductos">
+              Archivo de Excel (.xlsx) *
+              <input
+                type="file"
+                id="archivoImportarProductos"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              />
+            </label>
+            <p class="ayuda">
+              Máximo 15 MB. Al revisar el archivo todavía no se guarda nada: primero
+              verás cuántos productos se importarán, cuáles se omitirán y si hay filas
+              con errores.
+            </p>
+            <div class="importarAccionesRevision">
+              <button type="button" class="botonSecundario" id="revisarImportarProductos">
+                Revisar archivo
+              </button>
+            </div>
+          </section>
+
+          <section class="formSeccion importarResultadoSeccion" id="importarResultadoSeccion" hidden>
+            <h3>2. Revisión del archivo</h3>
+            <div class="importarResumen" id="importarResumen"></div>
+            <div class="importarLista importarListaErrores" id="importarErrores" hidden></div>
+            <div class="importarLista" id="importarOmitidas" hidden></div>
+            <div class="importarLista" id="importarMarcas" hidden></div>
+          </section>
+
+          <div
+            class="formMensaje"
+            id="mensajeImportarProductos"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <div class="formBotones">
+            <button type="button" class="botonSecundario" id="cancelarImportarProductos">
+              Cerrar
+            </button>
+            <button type="button" class="botonPrimario" id="confirmarImportarProductos" hidden disabled>
+              Importar productos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
+    <script src="js/productos.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1007 @@
+// ------------------------------------------------------------
+// Página de compras y gastos
+// ------------------------------------------------------------
+// Consume:
+//   GET  /api/productos       -> productos con stock, precios y último costo
+//   GET  /api/catalogos       -> usuarios (para "Registrado por")
+//   GET  /api/compras-gastos  -> lista unificada de compras y gastos
+//   POST /api/compras         -> registra compra (lote + entrada + precios)
+//   POST /api/gastos          -> registra gasto operativo
+// ------------------------------------------------------------
+
+const IMAGEN_RESPALDO =
+  (window.TEMAS_POS || {})[document.documentElement.dataset.tema]?.respaldo ||
+  "/img/productos/sin-imagen.svg";
+
+// Elementos de la lista
+const cuerpoMovimientos = document.querySelector("#cuerpoMovimientos");
+const avisoVacioTabla = document.querySelector("#avisoVacioTabla");
+const resumenCompras = document.querySelector("#resumenCompras");
+const resumenGastos = document.querySelector("#resumenGastos");
+const mensajePagina = document.querySelector("#mensajePagina");
+const contadorSugerenciasCompra = document.querySelector("#contadorSugerenciasCompra");
+const subtituloSugerenciasCompra = document.querySelector("#subtituloSugerenciasCompra");
+const estadoSugerenciasCompra = document.querySelector("#estadoSugerenciasCompra");
+const listaSugerenciasCompra = document.querySelector("#listaSugerenciasCompra");
+const recargarSugerenciasCompraBtn = document.querySelector("#recargarSugerenciasCompra");
+const btnAbrirModal = document.querySelector("#abrirAgregarMovimiento");
+
+// Elementos de la ventana flotante
+const modal = document.querySelector("#modalMovimiento");
+const modalScroll = modal.querySelector(".movimientoScroll");
+const btnCerrarModal = document.querySelector("#cerrarModalMovimiento");
+const opcionesTipo = [...document.querySelectorAll(".tipoOpcion")];
+const subtituloModal = document.querySelector("#subtituloMovimiento");
+
+// Compra
+const seccionCompra = document.querySelector("#seccionCompra");
+const selectProducto = document.querySelector("#compraProducto");
+const referenciaProducto = document.querySelector("#referenciaProducto");
+const avisoCompraSinStock = document.querySelector("#avisoCompraSinStock");
+const inputCantidad = document.querySelector("#compraCantidad");
+const labelCantidadCompra = document.querySelector("#labelCantidadCompra");
+const inputCosto = document.querySelector("#compraCosto");
+const inputProveedor = document.querySelector("#compraProveedor");
+const inputCaducidad = document.querySelector("#compraCaducidad");
+const checkMismo = document.querySelector("#mismoCostoPrecio");
+const ayudaMismo = document.querySelector("#ayudaMismo");
+const bloquePrecios = document.querySelector("#bloquePrecios");
+const preciosLista = document.querySelector("#preciosPresentaciones");
+const totalPreview = document.querySelector("#compraTotalPreview");
+
+// Gasto
+const seccionGasto = document.querySelector("#seccionGasto");
+const selectCategoria = document.querySelector("#gastoCategoria");
+const inputMonto = document.querySelector("#gastoMonto");
+const inputDescripcion = document.querySelector("#gastoDescripcion");
+
+// Comunes
+const selectUsuario = document.querySelector("#movimientoUsuario");
+const formMovimiento = document.querySelector("#formMovimiento");
+const formMensaje = document.querySelector("#formMovimientoMensaje");
+const btnGuardar = document.querySelector("#guardarMovimiento");
+const btnCancelar = document.querySelector("#cancelarMovimiento");
+
+// Estado
+let productos = [];
+let usuarios = [];
+let registros = [];
+let tipoMovimiento = "compra";
+let productoActual = null;
+let costoAnterior = 0;
+let temporizadorMensajePagina = null;
+
+// ------------------------------------------------------------
+// Utilidades
+// ------------------------------------------------------------
+function formatearUnidades(valor) {
+  const numero = Number(valor) || 0;
+  return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 3 }).format(numero);
+}
+
+function formatearMoneda(valor) {
+  return `$${(Number(valor) || 0).toFixed(2)}`;
+}
+
+function formatearCosto(valor) {
+  return `$${(Number(valor) || 0).toFixed(4)}`;
+}
+
+function redondear(valor, decimales) {
+  const factor = 10 ** decimales;
+  return Math.round((Number(valor) + Number.EPSILON) * factor) / factor;
+}
+
+function formatearFechaHora(texto) {
+  if (!texto) return "—";
+  const partes = String(texto).split(/[- :]/);
+  if (partes.length < 3) return String(texto);
+  const [anio, mes, dia, hora = "00", minuto = "00"] = partes;
+  return `${dia}/${mes}/${anio} ${hora}:${minuto}`;
+}
+
+function formatearFechaCorta(texto) {
+  if (!texto) return "—";
+  const [anio, mes, dia] = String(texto).split("-");
+  if (!anio || !mes || !dia) return String(texto);
+  return `${dia}/${mes}/${anio}`;
+}
+
+function fechaHoyLocal() {
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+function mostrarMensajePagina(texto, tipo = "info") {
+  mensajePagina.textContent = texto;
+  mensajePagina.className = `mensajePagina ${tipo}`;
+  if (temporizadorMensajePagina) clearTimeout(temporizadorMensajePagina);
+  temporizadorMensajePagina = setTimeout(() => {
+    mensajePagina.textContent = "";
+    mensajePagina.className = "mensajePagina";
+  }, 7000);
+}
+
+function mostrarMensajeForm(texto, tipo = "info") {
+  formMensaje.textContent = texto;
+  formMensaje.className = `formMensaje ${tipo}`;
+}
+
+function limpiarMensajeForm() {
+  formMensaje.textContent = "";
+  formMensaje.className = "formMensaje";
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 1: tabla de compras y gastos
+// ------------------------------------------------------------
+function renderizarTabla() {
+  cuerpoMovimientos.replaceChildren();
+
+  if (registros.length === 0) {
+    avisoVacioTabla.hidden = false;
+    return;
+  }
+  avisoVacioTabla.hidden = true;
+
+  const fragmento = document.createDocumentFragment();
+
+  registros.forEach((registro) => {
+    const fila = document.createElement("tr");
+
+    // Folio
+    const tdFolio = document.createElement("td");
+    const folio = document.createElement("span");
+    folio.className = "folioLink";
+    folio.textContent = registro.folio;
+    tdFolio.appendChild(folio);
+
+    // Fecha
+    const tdFecha = document.createElement("td");
+    tdFecha.className = "celdaFecha";
+    tdFecha.textContent = formatearFechaHora(registro.fecha);
+
+    // Tipo
+    const tdTipo = document.createElement("td");
+    tdTipo.className = "tipoMovimiento";
+    tdTipo.textContent = registro.tipo === "compra" ? "Compra" : "Gasto";
+
+    // Registrado por
+    const tdUsuario = document.createElement("td");
+    tdUsuario.textContent = registro.usuario_nombre || "—";
+
+    // Proveedor / Concepto + detalle
+    const tdConcepto = document.createElement("td");
+    const cajaConcepto = document.createElement("div");
+    cajaConcepto.className = "celdaPrincipal";
+
+    const concepto = document.createElement("strong");
+    const detalle = document.createElement("span");
+    detalle.className = "detalleSecundario";
+
+    if (registro.tipo === "compra") {
+      concepto.textContent = registro.proveedor || "Sin proveedor";
+      const unidad = registro.unidad || "Pz";
+      let textoDetalle = `${registro.producto} · ${formatearUnidades(registro.cantidad)} ${unidad} × ${formatearCosto(
+        registro.costo_unitario
+      )}`;
+      if (registro.fecha_caducidad) {
+        textoDetalle += ` · Caduca ${formatearFechaCorta(registro.fecha_caducidad)}`;
+      }
+      detalle.textContent = textoDetalle;
+    } else {
+      concepto.textContent = registro.categoria_etiqueta || "Gasto";
+      detalle.textContent = registro.descripcion || "";
+    }
+
+    cajaConcepto.append(concepto, detalle);
+    tdConcepto.appendChild(cajaConcepto);
+
+    // Estado
+    const tdEstado = document.createElement("td");
+    const estado = document.createElement("span");
+    estado.className = "estadoPagada";
+    estado.textContent = registro.estado === "pagada" ? "Pagada" : registro.estado;
+    tdEstado.appendChild(estado);
+
+    // Total
+    const tdTotal = document.createElement("td");
+    tdTotal.className = "columnaNumero celdaTotal";
+    tdTotal.textContent = formatearMoneda(registro.total);
+
+    // Deuda
+    const tdDeuda = document.createElement("td");
+    tdDeuda.className = "columnaNumero celdaDeuda";
+    tdDeuda.textContent = formatearMoneda(registro.deuda ?? 0);
+
+    fila.append(tdFolio, tdFecha, tdTipo, tdUsuario, tdConcepto, tdEstado, tdTotal, tdDeuda);
+    fragmento.appendChild(fila);
+  });
+
+  cuerpoMovimientos.appendChild(fragmento);
+}
+
+function renderizarResumen(resumen) {
+  const totalCompras = Number(resumen.total_compras) || 0;
+  const totalGastos = Number(resumen.total_gastos) || 0;
+  resumenCompras.textContent = `Compras: ${formatearMoneda(totalCompras)}`;
+  resumenGastos.textContent = `Gastos: ${formatearMoneda(totalGastos)}`;
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 1B: sugerencias automáticas de compra
+// ------------------------------------------------------------
+let datosSugerenciasCompra = null;
+
+function prioridadSugerenciaEtiqueta(prioridad) {
+  if (prioridad === "agotado") return "Agotado";
+  if (prioridad === "bajo") return "Stock bajo";
+  return "Preventivo";
+}
+
+function mostrarEstadoSugerencias(texto, esError = false) {
+  if (!estadoSugerenciasCompra) return;
+  estadoSugerenciasCompra.textContent = texto || "";
+  estadoSugerenciasCompra.className = `sugerenciasCompraEstado${esError ? " error" : ""}`;
+}
+
+function actualizarSubtituloSugerencias(config = {}) {
+  if (!subtituloSugerenciasCompra) return;
+  const analisis = Number(config.dias_analisis_ventas) || 30;
+  const cobertura = Number(config.dias_cobertura_compra) || 14;
+  subtituloSugerenciasCompra.textContent =
+    `Calculadas con ventas de los últimos ${analisis} días, stock actual y cobertura de ${cobertura} días.`;
+}
+
+function abrirCompraSugerida(idProducto, cantidadSugerida) {
+  if (!idProducto || !productos.some((p) => Number(p.id) === Number(idProducto))) {
+    mostrarMensajePagina(
+      "El producto de la sugerencia ya no está disponible en el catálogo. Actualiza las sugerencias.",
+      "error"
+    );
+    return;
+  }
+  abrirModal();
+  selectProducto.value = String(idProducto);
+  seleccionarProducto(selectProducto.value);
+  if (inputCantidad) inputCantidad.value = String(cantidadSugerida);
+  actualizarTotalPreview();
+  window.enfocarCampoAutomatico?.(inputCantidad, { seleccionar: true });
+}
+
+function renderizarSugerenciasCompra() {
+  if (!listaSugerenciasCompra) return;
+  const sugerencias = Array.isArray(datosSugerenciasCompra?.sugerencias)
+    ? datosSugerenciasCompra.sugerencias
+    : [];
+  if (contadorSugerenciasCompra) {
+    contadorSugerenciasCompra.textContent = `${sugerencias.length} sugerencia${sugerencias.length === 1 ? "" : "s"}`;
+  }
+  actualizarSubtituloSugerencias(datosSugerenciasCompra?.config ?? {});
+  listaSugerenciasCompra.replaceChildren();
+  if (sugerencias.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "sugerenciasCompraVacio";
+    vacio.textContent =
+      "Todo el inventario con control de stock está cubierto según las ventas recientes. No hay compras sugeridas por ahora.";
+    listaSugerenciasCompra.appendChild(vacio);
+    return;
+  }
+
+  const tabla = document.createElement("table");
+  tabla.className = "tablaSugerenciasCompra";
+  const thead = document.createElement("thead");
+  const filaEncabezado = document.createElement("tr");
+  [
+    "Producto",
+    "Prioridad",
+    "Stock actual",
+    "Mínimo",
+    "Vendidos",
+    "Promedio diario",
+    "Sugerido",
+    "Costo estimado",
+    "Acción",
+  ].forEach((texto) => {
+    const th = document.createElement("th");
+    th.textContent = texto;
+    if (["Stock actual", "Mínimo", "Vendidos", "Promedio diario", "Sugerido", "Costo estimado"].includes(texto)) {
+      th.className = "columnaNumero";
+    }
+    filaEncabezado.appendChild(th);
+  });
+  thead.appendChild(filaEncabezado);
+  tabla.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  sugerencias.forEach((item) => {
+    const fila = document.createElement("tr");
+    const unidad = item.unidad ? ` ${item.unidad}` : "";
+    const diasTexto =
+      item.dias_cobertura_actual === null || item.dias_cobertura_actual === undefined
+        ? "Sin ventas recientes"
+        : `Cobertura actual: ${item.dias_cobertura_actual} días`;
+
+    const tdProducto = document.createElement("td");
+    const nombre = document.createElement("strong");
+    nombre.textContent = item.producto || "Producto";
+    const detalle = document.createElement("span");
+    detalle.className = "detalleSecundario";
+    detalle.textContent = `${item.es_granel ? "Granel" : "Pieza / kit"} · ${diasTexto}`;
+    tdProducto.append(nombre, detalle);
+
+    const tdPrioridad = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `sugerenciaPrioridad prioridad-${item.prioridad || "preventivo"}`;
+    badge.textContent = prioridadSugerenciaEtiqueta(item.prioridad);
+    tdPrioridad.appendChild(badge);
+
+    const crearCeldaNumero = (texto) => {
+      const td = document.createElement("td");
+      td.className = "columnaNumero";
+      td.textContent = texto;
+      return td;
+    };
+
+    const tdAccion = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "botonComprarSugerencia";
+    btn.textContent = "Registrar compra";
+    btn.title = `Registrar compra sugerida de ${item.producto}`;
+    btn.addEventListener("click", () => abrirCompraSugerida(item.id_producto, item.cantidad_sugerida));
+    tdAccion.appendChild(btn);
+
+    fila.append(
+      tdProducto,
+      tdPrioridad,
+      crearCeldaNumero(`${formatearUnidades(item.stock_actual)}${unidad}`),
+      crearCeldaNumero(`${formatearUnidades(item.minimo_efectivo ?? item.stock_minimo)}${unidad}`),
+      crearCeldaNumero(`${formatearUnidades(item.ventas_periodo)}${unidad}`),
+      crearCeldaNumero(`${formatearUnidades(item.promedio_diario)}${unidad}/día`),
+      crearCeldaNumero(`${formatearUnidades(item.cantidad_sugerida)}${unidad}`),
+      crearCeldaNumero(
+        item.costo_estimado === null || item.costo_estimado === undefined
+          ? "Sin costo"
+          : formatearMoneda(item.costo_estimado)
+      ),
+      tdAccion
+    );
+    tbody.appendChild(fila);
+  });
+  tabla.appendChild(tbody);
+  listaSugerenciasCompra.appendChild(tabla);
+}
+
+async function cargarSugerenciasCompra({ silencioso = false } = {}) {
+  if (!listaSugerenciasCompra) return;
+  if (!silencioso) mostrarEstadoSugerencias("Calculando sugerencias de compra...");
+  if (recargarSugerenciasCompraBtn) recargarSugerenciasCompraBtn.disabled = true;
+  try {
+    const respuesta = await fetch("/api/inventario/sugerencias-compra", { cache: "no-store" });
+    const cuerpo = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudieron calcular las sugerencias (HTTP ${respuesta.status}).`
+      );
+    }
+    datosSugerenciasCompra = cuerpo;
+    mostrarEstadoSugerencias("");
+    renderizarSugerenciasCompra();
+  } catch (error) {
+    console.error("Error al cargar sugerencias de compra:", error);
+    datosSugerenciasCompra = null;
+    if (contadorSugerenciasCompra) contadorSugerenciasCompra.textContent = "Sin datos";
+    listaSugerenciasCompra.replaceChildren();
+    mostrarEstadoSugerencias(
+      error.message || "No se pudieron calcular las sugerencias de compra.",
+      true
+    );
+  } finally {
+    if (recargarSugerenciasCompraBtn) recargarSugerenciasCompraBtn.disabled = false;
+  }
+}
+
+async function cargarRegistros() {
+  try {
+    const respuesta = await fetch("/api/compras-gastos");
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    const datos = await respuesta.json();
+    registros = datos.registros ?? [];
+    renderizarTabla();
+    renderizarResumen(datos.resumen ?? {});
+  } catch (error) {
+    console.error("Error al cargar compras y gastos:", error);
+    registros = [];
+    renderizarTabla();
+    renderizarResumen({});
+    mostrarMensajePagina(
+      "No se pudieron cargar las compras y gastos. Revisa que el servidor esté encendido.",
+      "error"
+    );
+  }
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 2: catálogos para el formulario (productos y usuarios)
+// ------------------------------------------------------------
+function llenarUsuarios() {
+  const valorPrevio = selectUsuario.value;
+  selectUsuario.replaceChildren();
+
+  if (usuarios.length === 0) {
+    const opcion = document.createElement("option");
+    opcion.value = "";
+    opcion.textContent = "Sin usuario";
+    selectUsuario.appendChild(opcion);
+    return;
+  }
+
+  usuarios.forEach((usuario) => {
+    const opcion = document.createElement("option");
+    opcion.value = String(usuario.id);
+    opcion.textContent = usuario.nombre;
+    selectUsuario.appendChild(opcion);
+  });
+
+  if (valorPrevio && usuarios.some((u) => String(u.id) === valorPrevio)) {
+    selectUsuario.value = valorPrevio;
+  } else {
+    selectUsuario.value = String(usuarios[0].id);
+  }
+}
+
+function llenarProductos() {
+  selectProducto.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Elige un producto";
+  selectProducto.appendChild(placeholder);
+
+  // Solo productos activos: los dados de baja no se pueden comprar.
+  const ordenados = productos
+    .filter((producto) => Number(producto.activo) !== 0)
+    .sort((a, b) =>
+      String(a.nombre_completo ?? a.nombre ?? "").localeCompare(
+        String(b.nombre_completo ?? b.nombre ?? ""),
+        "es",
+        { sensitivity: "base", numeric: true }
+      )
+    );
+
+  ordenados.forEach((producto) => {
+    const opcion = document.createElement("option");
+    opcion.value = String(producto.id);
+    const sinStock = Number(producto.maneja_stock) === 0;
+    opcion.textContent = `${producto.nombre_completo ?? producto.nombre} · ${producto.sku}${
+      sinStock ? " · Sin control de stock (no afecta inventario)" : ""
+    }`;
+    selectProducto.appendChild(opcion);
+  });
+}
+
+async function cargarDatosFormulario() {
+  try {
+    const respuestaProductos = await fetch("/api/productos");
+    if (!respuestaProductos.ok) throw new Error(`HTTP ${respuestaProductos.status} (productos)`);
+    productos = await respuestaProductos.json();
+
+    let usuarioSesion = window.sesionUsuario || null;
+    if (!usuarioSesion && window.sesionLista) usuarioSesion = await window.sesionLista;
+    if (!usuarioSesion && !window.sesionLista) {
+      const respuestaSesion = await fetch("/api/auth/sesion", { cache: "no-store" });
+      const datosSesion = await respuestaSesion.json().catch(() => ({}));
+      usuarioSesion = datosSesion.autenticado ? datosSesion.usuario : null;
+    }
+    usuarios = usuarioSesion
+      ? [{ id: usuarioSesion.id, nombre: usuarioSesion.nombre }]
+      : [];
+
+    llenarUsuarios();
+    selectUsuario.disabled = true;
+    selectUsuario.title = "El usuario que registra es el de la sesión activa.";
+    llenarProductos();
+  } catch (error) {
+    console.error("Error al cargar productos:", error);
+    mostrarMensajePagina(
+      "No se pudieron cargar los productos. Revisa que el servidor esté encendido y recarga.",
+      "error"
+    );
+  }
+}
+
+async function recargarProductos() {
+  try {
+    const respuesta = await fetch("/api/productos");
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    productos = await respuesta.json();
+    llenarProductos();
+  } catch (error) {
+    console.error("Error al recargar productos:", error);
+  }
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 3: ventana flotante y selector Compra / Gasto
+// ------------------------------------------------------------
+function mostrarModal() {
+  modal.hidden = false;
+  document.body.classList.add("modalAbierto");
+  modalScroll.scrollTop = 0;
+}
+
+function restablecerBotonGuardar() {
+  btnGuardar.disabled = false;
+  btnGuardar.textContent = tipoMovimiento === "compra" ? "Guardar compra" : "Guardar gasto";
+}
+
+function cerrarModal() {
+  modal.hidden = true;
+  document.body.classList.remove("modalAbierto");
+  productoActual = null;
+  limpiarMensajeForm();
+  restablecerBotonGuardar();
+}
+
+function cambiarTipo(tipo) {
+  tipoMovimiento = tipo === "gasto" ? "gasto" : "compra";
+
+  opcionesTipo.forEach((boton) => {
+    const activo = boton.dataset.tipo === tipoMovimiento;
+    boton.classList.toggle("activo", activo);
+    boton.setAttribute("aria-selected", activo ? "true" : "false");
+  });
+
+  seccionCompra.hidden = tipoMovimiento !== "compra";
+  seccionGasto.hidden = tipoMovimiento !== "gasto";
+  subtituloModal.textContent =
+    tipoMovimiento === "compra"
+      ? "Registra la mercancía comprada: se suma al inventario y se guarda el costo."
+      : "Registra un gasto operativo indicando el monto y su justificación.";
+
+  limpiarMensajeForm();
+  restablecerBotonGuardar();
+}
+
+function reiniciarFormulario() {
+  formMovimiento.reset();
+
+  // Compra
+  selectProducto.value = "";
+  productoActual = null;
+  costoAnterior = 0;
+  referenciaProducto.hidden = true;
+  referenciaProducto.replaceChildren();
+  avisoCompraSinStock.hidden = true;
+  avisoCompraSinStock.textContent = "";
+  inputCaducidad.disabled = false;
+  inputCantidad.value = "";
+  inputCosto.value = "";
+  inputCosto.readOnly = true;
+  inputProveedor.value = "";
+  inputCaducidad.value = "";
+  checkMismo.checked = true;
+  preciosLista.replaceChildren();
+  bloquePrecios.hidden = true;
+  labelCantidadCompra.textContent = "Cantidad comprada (piezas) *";
+  totalPreview.textContent = "Total de la compra: $0.00";
+  ayudaMismo.textContent = "Rellena el costo anterior y conserva los precios actuales.";
+
+  // Gasto
+  selectCategoria.value = "";
+  inputMonto.value = "";
+  inputDescripcion.value = "";
+
+  // Usuario: primer usuario activo
+  if (usuarios.length > 0) selectUsuario.value = String(usuarios[0].id);
+}
+
+function abrirModal() {
+  reiniciarFormulario();
+  cambiarTipo("compra");
+  limpiarMensajeForm();
+  mostrarModal();
+  window.enfocarCampoAutomatico?.(selectProducto);
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 4: referencia del producto y precios
+// ------------------------------------------------------------
+function agregarLineaReferencia(etiqueta, valor) {
+  const linea = document.createElement("div");
+  linea.className = "referenciaLinea";
+  const strong = document.createElement("strong");
+  strong.textContent = `${etiqueta} `;
+  linea.append(strong, document.createTextNode(valor));
+  return linea;
+}
+
+function renderizarReferencia(producto, abreviatura) {
+  referenciaProducto.replaceChildren();
+
+  const titulo = document.createElement("span");
+  titulo.className = "referenciaTitulo";
+  titulo.textContent = `Referencia: ${producto.nombre_completo ?? producto.nombre}`;
+  referenciaProducto.appendChild(titulo);
+
+  const costoTexto =
+    producto.ultimo_costo !== null && producto.ultimo_costo !== undefined
+      ? `${formatearCosto(producto.ultimo_costo)} por ${abreviatura}`
+      : "sin costo registrado";
+
+  const presentaciones = [...(producto.presentaciones ?? [])].sort(
+    (a, b) => Number(a.factor) - Number(b.factor) || a.id - b.id
+  );
+  const preciosTexto = presentaciones.length
+    ? presentaciones.map((pr) => `${pr.nombre} ${formatearMoneda(pr.precio_venta)}`).join(" · ")
+    : "sin presentaciones";
+
+  referenciaProducto.append(
+    agregarLineaReferencia("Último costo:", costoTexto),
+    agregarLineaReferencia("Stock actual:", `${formatearUnidades(producto.stock_base ?? 0)} ${abreviatura}`),
+    agregarLineaReferencia("Precios actuales:", preciosTexto),
+    agregarLineaReferencia(
+      "Aviso de caducidad:",
+      `${producto.dias_alerta_caducidad ?? 30} días antes`
+    )
+  );
+}
+
+function renderizarPreciosPresentaciones(producto) {
+  preciosLista.replaceChildren();
+
+  const presentaciones = [...(producto.presentaciones ?? [])].sort(
+    (a, b) => Number(a.factor) - Number(b.factor) || a.id - b.id
+  );
+
+  if (presentaciones.length === 0) {
+    const aviso = document.createElement("span");
+    aviso.className = "precioFilaActual";
+    aviso.textContent = "Este producto no tiene presentaciones activas.";
+    preciosLista.appendChild(aviso);
+    return;
+  }
+
+  presentaciones.forEach((pr) => {
+    const fila = document.createElement("div");
+    fila.className = "precioFila";
+
+    const info = document.createElement("div");
+    info.className = "precioFilaInfo";
+
+    const nombre = document.createElement("span");
+    nombre.textContent =
+      Number(pr.factor) > 1
+        ? `${pr.nombre} (factor ${formatearUnidades(pr.factor)})`
+        : pr.nombre;
+
+    const actual = document.createElement("span");
+    actual.className = "precioFilaActual";
+    actual.textContent = `Precio actual: ${formatearMoneda(pr.precio_venta)}`;
+
+    info.append(nombre, actual);
+
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "precioNuevoInput";
+    input.min = "0";
+    input.step = "0.01";
+    input.inputMode = "decimal";
+    input.value = Number(pr.precio_venta).toFixed(2);
+    input.dataset.idPresentacion = String(pr.id);
+    input.dataset.precioActual = String(Number(pr.precio_venta));
+    input.setAttribute("aria-label", `Nuevo precio de venta de ${pr.nombre}`);
+
+    fila.append(info, input);
+    preciosLista.appendChild(fila);
+  });
+}
+
+function actualizarTotalPreview() {
+  const cantidad = Number(inputCantidad.value);
+  const costo = Number(inputCosto.value);
+  const valido =
+    inputCantidad.value.trim() !== "" &&
+    inputCosto.value.trim() !== "" &&
+    Number.isFinite(cantidad) &&
+    Number.isFinite(costo) &&
+    cantidad > 0 &&
+    costo >= 0;
+  const total = valido ? redondear(cantidad * costo, 2) : 0;
+  totalPreview.textContent = `Total de la compra: ${formatearMoneda(total)}`;
+}
+
+function aplicarModoMismo() {
+  const mismo = checkMismo.checked;
+
+  if (mismo && productoActual) {
+    inputCosto.value = String(costoAnterior);
+  }
+  inputCosto.readOnly = mismo;
+  bloquePrecios.hidden = mismo;
+  ayudaMismo.textContent = mismo
+    ? "Se usa el último costo y se conservan los precios de venta actuales."
+    : "Puedes cambiar el costo y los precios de venta de las presentaciones.";
+  actualizarTotalPreview();
+}
+
+function seleccionarProducto(idProducto) {
+  limpiarMensajeForm();
+  productoActual =
+    productos.find((producto) => String(producto.id) === String(idProducto)) ?? null;
+
+  if (!productoActual) {
+    costoAnterior = 0;
+    referenciaProducto.hidden = true;
+    referenciaProducto.replaceChildren();
+    avisoCompraSinStock.hidden = true;
+    avisoCompraSinStock.textContent = "";
+    inputCaducidad.disabled = false;
+    inputCosto.value = "";
+    preciosLista.replaceChildren();
+    labelCantidadCompra.textContent = "Cantidad comprada (piezas) *";
+    checkMismo.checked = true;
+    aplicarModoMismo();
+    return;
+  }
+
+  const producto = productoActual;
+  const abreviatura = producto.unidad_base_abreviatura || producto.unidad_base || "Pz";
+  const manejaStock = Number(producto.maneja_stock) !== 0;
+  costoAnterior = Number(producto.ultimo_costo ?? producto.lote?.costo_unitario ?? 0) || 0;
+
+  renderizarReferencia(producto, abreviatura);
+  referenciaProducto.hidden = false;
+
+  avisoCompraSinStock.hidden = manejaStock;
+  if (manejaStock) {
+    avisoCompraSinStock.textContent = "";
+  } else {
+    avisoCompraSinStock.textContent =
+      "Este producto tiene «Manejar stock = No»: la compra NO suma inventario ni genera movimientos de stock. Solo registra la compra, actualiza el costo de referencia y los precios de venta que cambies.";
+  }
+  inputCaducidad.disabled = !manejaStock;
+  if (!manejaStock) inputCaducidad.value = "";
+
+  renderizarPreciosPresentaciones(producto);
+
+  labelCantidadCompra.textContent = `Cantidad comprada (${abreviatura}) *`;
+  checkMismo.checked = true;
+  inputCosto.value = String(costoAnterior);
+  aplicarModoMismo();
+}
+
+// ------------------------------------------------------------
+// SECCIÓN 5: validar y enviar
+// ------------------------------------------------------------
+function usuarioSeleccionado() {
+  return selectUsuario.value ? Number(selectUsuario.value) : null;
+}
+
+function construirPayloadCompra() {
+  if (!productoActual) {
+    return { error: "Elige el producto que compraste." };
+  }
+
+  const cantidadTexto = inputCantidad.value.trim();
+  const cantidad = Number(cantidadTexto);
+  if (cantidadTexto === "" || !Number.isFinite(cantidad) || cantidad <= 0) {
+    return { error: "La cantidad comprada debe ser un número mayor a 0." };
+  }
+  const cantidadRedondeada = redondear(cantidad, 3);
+  if (cantidadRedondeada <= 0) {
+    return { error: "La cantidad comprada debe ser mayor a 0." };
+  }
+
+  const costoTexto = inputCosto.value.trim();
+  const costo = Number(costoTexto);
+  if (costoTexto === "" || !Number.isFinite(costo) || costo < 0) {
+    return { error: "El costo unitario debe ser un número mayor o igual a 0." };
+  }
+
+  const caducidad = inputCaducidad.value.trim();
+  if (caducidad) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(caducidad)) {
+      return { error: "La fecha de caducidad no es válida." };
+    }
+    if (caducidad < fechaHoyLocal()) {
+      return { error: "La fecha de caducidad no puede ser anterior a hoy." };
+    }
+  }
+
+  // Solo se envían precios que realmente cambiaron (si se desmarcó "mismo precio")
+  const precios = [];
+  if (!checkMismo.checked) {
+    const inputs = [...preciosLista.querySelectorAll(".precioNuevoInput")];
+    for (const input of inputs) {
+      const texto = input.value.trim();
+      const precio = Number(texto);
+      if (texto === "" || !Number.isFinite(precio) || precio < 0) {
+        return { error: "Escribe un precio de venta válido (mayor o igual a 0)." };
+      }
+      const idPresentacion = Number(input.dataset.idPresentacion);
+      const precioActual = Number(input.dataset.precioActual);
+      if (redondear(precio, 2) !== redondear(precioActual, 2)) {
+        precios.push({ id_presentacion: idPresentacion, precio_venta: redondear(precio, 2) });
+      }
+    }
+  }
+
+  const nombre = productoActual.nombre_completo ?? productoActual.nombre;
+  const abreviatura = productoActual.unidad_base_abreviatura || productoActual.unidad_base || "Pz";
+
+  return {
+    payload: {
+      id_producto: productoActual.id,
+      cantidad: cantidadRedondeada,
+      costo_unitario: redondear(costo, 4),
+      proveedor: inputProveedor.value.trim() || null,
+      fecha_caducidad: caducidad || null,
+      id_usuario: usuarioSeleccionado(),
+      precios,
+    },
+    resumen: {
+      nombre,
+      abreviatura,
+      cantidad: cantidadRedondeada,
+      total: redondear(cantidadRedondeada * redondear(costo, 4), 2),
+      preciosCambiados: precios.length,
+    },
+  };
+}
+
+function construirPayloadGasto() {
+  const categoria = selectCategoria.value;
+  if (!categoria) {
+    return { error: "Selecciona una categoría de gasto." };
+  }
+
+  const montoTexto = inputMonto.value.trim();
+  const monto = Number(montoTexto);
+  if (montoTexto === "" || !Number.isFinite(monto) || monto <= 0) {
+    return { error: "El monto del gasto debe ser un número mayor a 0." };
+  }
+  const montoRedondeado = redondear(monto, 2);
+  if (montoRedondeado <= 0) {
+    return { error: "El monto del gasto debe ser un número mayor a 0." };
+  }
+
+  const descripcion = inputDescripcion.value.trim();
+  if (!descripcion) {
+    return { error: "Escribe una breve descripción que justifique el gasto." };
+  }
+  if (descripcion.length > 255) {
+    return { error: "La descripción del gasto no puede superar 255 caracteres." };
+  }
+
+  return {
+    payload: {
+      categoria,
+      descripcion,
+      monto: montoRedondeado,
+      id_usuario: usuarioSeleccionado(),
+    },
+    resumen: {
+      categoria,
+      descripcion,
+      total: montoRedondeado,
+    },
+  };
+}
+
+formMovimiento.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  limpiarMensajeForm();
+
+  const esCompra = tipoMovimiento === "compra";
+  const resultado = esCompra ? construirPayloadCompra() : construirPayloadGasto();
+
+  if (resultado.error) {
+    mostrarMensajeForm(resultado.error, "error");
+    return;
+  }
+
+  btnGuardar.disabled = true;
+  btnGuardar.textContent = "Guardando...";
+
+  try {
+    const respuesta = await fetch(esCompra ? "/api/compras" : "/api/gastos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(resultado.payload),
+    });
+
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo registrar (HTTP ${respuesta.status}).`
+      );
+    }
+
+    cerrarModal();
+
+    if (esCompra) {
+      const { resumen } = resultado;
+      let texto = `Compra ${cuerpo.folio ?? ""} registrada: ${formatearUnidades(
+        resumen.cantidad
+      )} ${resumen.abreviatura} de ${resumen.nombre} por ${formatearMoneda(
+        cuerpo.total ?? resumen.total
+      )}.`;
+      if (resumen.preciosCambiados > 0) {
+        texto += ` Se actualizaron ${resumen.preciosCambiados} ${
+          resumen.preciosCambiados === 1 ? "precio" : "precios"
+        } de venta.`;
+      }
+      if (cuerpo.afecta_inventario === false) {
+        texto += " Producto sin control de stock: no se modificó el inventario.";
+      }
+      mostrarMensajePagina(texto, "exito");
+      // El stock, el último costo y los precios pueden haber cambiado
+      await Promise.all([recargarProductos(), cargarSugerenciasCompra({ silencioso: true })]);
+    } else {
+      mostrarMensajePagina(
+        `Gasto ${cuerpo.folio ?? ""} registrado: ${formatearMoneda(
+          cuerpo.total ?? resultado.resumen.total
+        )}.`,
+        "exito"
+      );
+    }
+
+    await cargarRegistros();
+  } catch (error) {
+    console.error("Error al registrar movimiento:", error);
+    mostrarMensajeForm(error.message || "No se pudo registrar. Intenta de nuevo.", "error");
+  } finally {
+    restablecerBotonGuardar();
+  }
+});
+
+// ------------------------------------------------------------
+// Eventos
+// ------------------------------------------------------------
+btnAbrirModal.addEventListener("click", abrirModal);
+recargarSugerenciasCompraBtn?.addEventListener("click", () => {
+  cargarSugerenciasCompra();
+});
+btnCerrarModal.addEventListener("click", cerrarModal);
+btnCancelar.addEventListener("click", cerrarModal);
+
+modal.addEventListener("click", (evento) => {
+  if (evento.target === modal) cerrarModal();
+});
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.key === "Escape" && !modal.hidden) cerrarModal();
+});
+
+opcionesTipo.forEach((boton) => {
+  boton.addEventListener("click", () => cambiarTipo(boton.dataset.tipo));
+});
+
+selectProducto.addEventListener("change", () => seleccionarProducto(selectProducto.value));
+checkMismo.addEventListener("change", aplicarModoMismo);
+inputCantidad.addEventListener("input", actualizarTotalPreview);
+inputCosto.addEventListener("input", actualizarTotalPreview);
+
+// ------------------------------------------------------------
+// Arranque
+// ------------------------------------------------------------
+async function inicializar() {
+  await Promise.all([
+    cargarDatosFormulario(),
+    cargarRegistros(),
+    cargarSugerenciasCompra(),
+  ]);
+}
+
+inicializar();

@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Caja | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+  </head>
+  <body class="cajeroPagina">
+    <div class="upperInterface">
+      <div class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton activo" href="cajero.html" title="Caja / Punto de venta" aria-current="page">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="panelLeft">
+        <div class="startPosition">
+          <div class="startPositionTitulo">
+            <h1>Buscar Producto</h1>
+            <div class="posLogoPopeye" id="posLogoPopeye" hidden>
+              <img class="posLogoPopeyeImg" id="posLogoPopeyeImg" alt="" />
+            </div>
+          </div>
+          <div class="buscadorFila">
+            <div class="buscador" id="contenedorBuscador">
+              <button
+                type="button"
+                class="formatoBuscar"
+                id="botonBuscar"
+                title="Buscar productos"
+                aria-label="Buscar productos"
+              >
+                <img src="aseets/search.svg" alt="" class="buscadorFormatoSvg" />
+              </button>
+              <input
+                type="text"
+                id="inputBuscar"
+                class="inputBuscar"
+                placeholder="Buscar productos o escanear código"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Buscar productos o escanear código de barras"
+              />
+              <button
+                type="button"
+                class="formatoBarCode"
+                id="botonEscanear"
+                title="Escanear código de barras"
+                aria-label="Escanear código de barras"
+              >
+                <img
+                  src="aseets/barCode.svg"
+                  alt="Escanear código de barras"
+                  class="buscadorFormatoSvg"
+                />
+              </button>
+            </div>
+            <div class="filtrosCaja" id="filtrosCaja">
+              <button
+                type="button"
+                class="botonFiltrosCaja"
+                id="botonFiltrosCaja"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="panelFiltrosCaja"
+                aria-label="Filtros y orden de productos"
+                title="Filtros y orden de productos"
+              >
+                <svg
+                  class="filtrosCajaIcono"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M3 5h18l-7 8v5l-4 2v-7L3 5z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span class="filtrosCajaTexto">Filtros</span>
+                <span class="filtrosCajaBadge" id="filtrosCajaBadge" hidden>0</span>
+                <svg
+                  class="filtrosCajaFlecha"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M6 9l6 6 6-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <div
+                class="panelFiltrosCaja"
+                id="panelFiltrosCaja"
+                role="dialog"
+                aria-label="Filtros y orden de productos"
+                hidden
+              >
+                <div class="filtrosCajaSeccion">
+                  <div class="filtrosCajaTitulo">Ordenar por</div>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="nombre" checked />
+                    <span>Nombre (A-Z)</span>
+                  </label>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="populares" />
+                    <span>Popularidad (más vendidos)</span>
+                  </label>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="sku" />
+                    <span>SKU (menor a mayor)</span>
+                  </label>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="precio-asc" />
+                    <span>Precio (menor a mayor)</span>
+                  </label>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="precio-desc" />
+                    <span>Precio (mayor a menor)</span>
+                  </label>
+                  <label class="filtroOpcion">
+                    <input type="radio" name="ordenCaja" value="stock-desc" />
+                    <span>Stock (mayor a menor)</span>
+                  </label>
+                </div>
+                <div class="filtrosCajaSeccion">
+                  <div class="filtrosCajaTitulo">Filtros</div>
+                  <label class="filtroCheck">
+                    <input type="checkbox" id="filtroSoloStock" />
+                    <span>Solo con existencia</span>
+                  </label>
+                  <label class="filtroCheck">
+                    <input type="checkbox" id="filtroSoloGranel" />
+                    <span>Solo granel</span>
+                  </label>
+                </div>
+                <div class="filtrosCajaAcciones">
+                  <button type="button" class="filtrosCajaLimpiar" id="filtrosCajaLimpiar">
+                    Limpiar
+                  </button>
+                  <button type="button" class="filtrosCajaListo" id="filtrosCajaListo">
+                    Listo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          class="avisoEscaneo"
+          id="avisoEscaneo"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div class="productsGridContainer">
+          <div class="productsGrid"></div>
+        </div>
+      </div>
+
+      <div class="panelRight" id="panelCarrito">
+        <button
+          type="button"
+          class="cerrarCarritoMovil"
+          id="cerrarCarritoMovil"
+          aria-label="Volver al catálogo"
+        >
+          ← Volver al catálogo
+        </button>
+        <div class="panelRightContainer">
+          <div class="barraPestaña">
+            <!-- Hojas de venta: se generan desde cajero.js y se guardan en el navegador -->
+            <div
+              class="pestañasVenta"
+              id="pestañasVenta"
+              role="tablist"
+              aria-label="Hojas de venta"
+            ></div>
+            <button
+              type="button"
+              class="botonAgregarHoja"
+              id="agregarHojaVenta"
+              title="Agregar hoja de venta"
+              aria-label="Agregar hoja de venta"
+            >
+              + Hoja
+            </button>
+            <button
+              type="button"
+              class="botonPantallaCliente"
+              id="botonPantallaCliente"
+              title="Abrir la pantalla del cliente en el otro monitor"
+              aria-label="Abrir la pantalla del cliente"
+            >
+              Pantalla cliente
+            </button>
+          </div>
+          <!-- Aquí se agregan las tarjetas de venta (cuadroVenta) desde cajero.js -->
+          <div class="venta"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="statusBarStyle">
+      <div class="statusBar">
+        <div class="statusBarData">
+          <div class="statusData">
+            <div class="dataInfo">PRODUCTOS STOCK</div>
+            <div class="dataPantalla" id="alertaStockBajo">Cargando...</div>
+          </div>
+          <div class="statusData">
+            <div class="dataInfo">POR CADUCAR</div>
+            <div class="dataPantalla" id="productosPorCaducar">Cargando...</div>
+          </div>
+          <div class="statusData" id="statusDineroEnCaja">
+            <div class="dataInfo">DINERO EN CAJA</div>
+            <div class="dineroCajaFila">
+              <div class="dataPantalla ajusteDeNumero" id="dineroEnCaja">3500.00</div>
+              <button
+                type="button"
+                class="botonCorteCaja"
+                id="abrirCorteCaja"
+                title="Realizar corte de caja"
+              >
+                Corte
+              </button>
+            </div>
+            <div class="dataDetalle" id="dineroEnCajaDetalle">Incluye inicial $3500.00</div>
+          </div>
+        </div>
+
+        <div class="statusBarTotal">
+          <div class="numeroProductosContainer">
+            <div class="productos">
+              <div class="formatLeft">Productos:</div>
+              <div class="formatRight">(0)</div>
+            </div>
+            <div class="total totalTarjetaUnico">
+              <span class="totalTarjetaEtiqueta">Total con tarjeta:</span>
+              <span class="totalTarjetaValor" id="totalTarjeta">0.00</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="botonCarritoMovil"
+            id="btnCarritoMovil"
+            aria-controls="panelCarrito"
+            aria-expanded="false"
+          >
+            Ver carrito
+          </button>
+          <button type="button" class="buttonCobrar">
+            <div class="cobrarText">Cobrar $ </div>
+            <div class="cobrarNumber">0.00</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aviso visible de lotes próximos a caducar (se muestra solo si hay alertas) -->
+    <aside class="bannerCaducidad" id="bannerCaducidad" role="alert" aria-live="assertive" hidden>
+      <div class="bannerCaducidadHeader">
+        <div class="bannerCaducidadTitulo">Productos por caducar</div>
+        <button
+          type="button"
+          class="bannerCaducidadCerrar"
+          id="cerrarBannerCaducidad"
+          aria-label="Cerrar aviso de caducidad"
+          title="Cerrar aviso"
+        >
+          ×
+        </button>
+      </div>
+      <p class="bannerCaducidadAyuda">
+        Estos lotes están dentro de su periodo de aviso y tienen más stock del que alcanzarías a
+        vender antes de que caduquen.
+      </p>
+      <ul class="bannerCaducidadLista" id="listaCaducidad"></ul>
+      <div class="bannerCaducidadAcciones">
+        <button type="button" class="bannerCaducidadEntendido" id="entendidoBannerCaducidad">
+          Entendido
+        </button>
+      </div>
+    </aside>
+
+    <!-- Ventana flotante para vender productos a granel (por peso) -->
+    <div class="modalCobroFondo modalGranelFondo" id="modalGranel" hidden>
+      <div
+        class="modalCobroVentana modalGranelVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloGranel"
+        tabindex="-1"
+      >
+        <div class="modalCobroHeader">
+          <h2 id="tituloGranel">Venta a granel</h2>
+          <button
+            type="button"
+            class="modalCobroCerrar"
+            id="cerrarModalGranel"
+            aria-label="Cerrar ventana de venta a granel"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="cobroPaso">
+          <div class="granelProducto">
+            <img id="granelImagen" alt="Producto a granel" />
+            <div class="granelProductoDatos">
+              <div class="granelProductoNombre" id="granelNombre"></div>
+              <div class="granelProductoPrecio" id="granelPrecioKilo"></div>
+            </div>
+          </div>
+
+          <div class="granelPrecioTipo">
+            <span class="granelPrecioTipoEtiqueta">Tipo de precio:</span>
+            <div
+              class="switchPrecioVenta"
+              id="granelSwitchPrecio"
+              role="group"
+              aria-label="Tipo de precio para la venta a granel"
+            >
+              <button
+                type="button"
+                class="switchPrecioBoton activo"
+                id="granelPrecioMenudeo"
+                aria-pressed="true"
+              >
+                Menudeo
+              </button>
+              <button
+                type="button"
+                class="switchPrecioBoton"
+                id="granelPrecioMayoreo"
+                aria-pressed="false"
+              >
+                Mayoreo
+              </button>
+            </div>
+          </div>
+
+          <div class="granelModo" role="tablist" aria-label="Forma de captura">
+            <button
+              type="button"
+              class="granelModoBoton activo"
+              id="granelModoMonto"
+              role="tab"
+              aria-selected="true"
+            >
+              Monto ($)
+            </button>
+            <button
+              type="button"
+              class="granelModoBoton"
+              id="granelModoGramos"
+              role="tab"
+              aria-selected="false"
+            >
+              Gramos (g)
+            </button>
+          </div>
+
+          <label class="granelCampo" for="granelValor">
+            <span id="granelEtiquetaValor">Monto de la venta ($) *</span>
+            <input
+              type="number"
+              id="granelValor"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              placeholder="0.00"
+              autocomplete="off"
+            />
+          </label>
+
+          <div class="granelResultadoBox">
+            <div class="granelResultadoFila">
+              <span id="granelEtiquetaEquivalente">Equivale a</span>
+              <strong id="granelEquivalente">0 g</strong>
+            </div>
+            <div class="granelResultadoFila granelResultadoTotal">
+              <span>Total de la línea</span>
+              <strong id="granelTotalLinea">$0.00</strong>
+            </div>
+          </div>
+
+          <div class="granelStock" id="granelStock"></div>
+          <div class="cobroMensaje" id="granelMensaje" role="alert"></div>
+
+          <div class="cobroAcciones">
+            <button type="button" class="btnSecundarioCobro" id="cancelarGranel">Cancelar</button>
+            <button type="button" class="btnCobrarConfirmar" id="agregarGranelVenta">
+              Agregar a la venta
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ventana flotante para elegir cuántos productos agregar (pulsación larga en celular) -->
+    <div class="modalCantidadFondo" id="modalCantidadProducto" hidden>
+      <div
+        class="modalCantidadVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalCantidad"
+        aria-describedby="infoStockCantidad"
+        tabindex="-1"
+      >
+        <div class="modalCantidadHeader">
+          <div>
+            <h2 id="tituloModalCantidad">¿Cuántos agregar?</h2>
+            <p class="modalCantidadProducto" id="nombreProductoCantidad"></p>
+          </div>
+          <button
+            type="button"
+            class="modalCantidadCerrar"
+            id="cerrarModalCantidadProducto"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modalCantidadBody">
+          <span class="modalCantidadBadge" id="presentacionProductoCantidad"></span>
+          <p class="modalCantidadInfo" id="infoStockCantidad"></p>
+          <div class="modalCantidadStepper">
+            <button
+              type="button"
+              class="modalCantidadPaso"
+              id="restarCantidadProducto"
+              aria-label="Quitar uno"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              class="modalCantidadInput"
+              id="inputCantidadProducto"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="off"
+              value="1"
+              aria-label="Cantidad de productos a agregar"
+            />
+            <button
+              type="button"
+              class="modalCantidadPaso"
+              id="sumarCantidadProducto"
+              aria-label="Agregar uno"
+            >
+              +
+            </button>
+          </div>
+          <div
+            class="modalCantidadTotal"
+            id="totalCantidadProducto"
+            aria-live="polite"
+          ></div>
+          <div class="cobroMensaje" id="mensajeCantidadProducto" role="alert"></div>
+        </div>
+        <div class="modalCantidadAcciones">
+          <button
+            type="button"
+            class="modalCantidadCancelar"
+            id="cancelarCantidadProducto"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="modalCantidadAgregar"
+            id="confirmarCantidadProducto"
+          >
+            Agregar al carrito
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ventana flotante para escanear código de barras con la cámara -->
+    <div class="modalCobroFondo modalEscanerFondo" id="modalEscaner" hidden>
+      <div
+        class="modalCobroVentana modalEscanerVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloEscaner"
+        tabindex="-1"
+      >
+        <div class="modalCobroHeader">
+          <h2 id="tituloEscaner">Escanear código de barras</h2>
+          <button
+            type="button"
+            class="modalCobroCerrar"
+            id="cerrarModalEscaner"
+            aria-label="Cerrar escáner de cámara"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="cobroPaso escanerContenido">
+          <div class="escanerMarco" id="escanerMarco">
+            <video
+              id="escanerVideo"
+              class="escanerVideo"
+              playsinline
+              muted
+              autoplay
+              aria-label="Vista de la cámara para escanear códigos"
+            ></video>
+            <div class="escanerGuia" id="escanerGuia" aria-hidden="true"></div>
+            <div class="escanerEstado" id="escanerEstado" role="status" aria-live="polite">
+              Preparando cámara...
+            </div>
+          </div>
+
+          <p class="escanerAyuda" id="escanerAyuda">
+            Apunta la cámara trasera al código de barras del producto. La lectura se hace en este
+            dispositivo, sin internet.
+          </p>
+          <div class="cobroMensaje" id="escanerMensaje" role="alert"></div>
+
+          <div class="cobroAcciones">
+            <button type="button" class="btnSecundarioCobro" id="cancelarEscaner">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ventana flotante para cobrar la hoja de venta activa -->
+    <div class="modalCobroFondo" id="modalCobro" hidden>
+      <div
+        class="modalCobroVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloCobro"
+        tabindex="-1"
+      >
+        <div class="modalCobroHeader">
+          <h2 id="tituloCobro">Cobrar venta</h2>
+          <button
+            type="button"
+            class="modalCobroCerrar"
+            id="cerrarModalCobro"
+            aria-label="Cerrar ventana de cobro"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+
+        <!-- Paso 1: elegir cómo paga el cliente -->
+        <div class="cobroPaso" id="cobroPasoPago">
+          <div class="cobroTotalFila" id="cobroTotalFila">
+            <div class="cobroTotalBox">
+              <div class="cobroTotalEtiqueta" id="cobroTotalEtiqueta">Total a cobrar</div>
+              <div class="cobroTotalValor" id="cobroTotal">$0.00</div>
+              <div class="cobroCajero">Atiende: <span id="cobroCajero">—</span></div>
+            </div>
+            <label class="cobroRecibidoBox" id="cobroRecibidoBox" for="cobroMontoRecibido">
+              <span class="cobroTotalEtiqueta" id="cobroEtiquetaRecibido">Dinero recibido</span>
+              <span class="cobroRecibidoCampo">
+                <span class="cobroRecibidoSigno">$</span>
+                <input
+                  type="number"
+                  id="cobroMontoRecibido"
+                  class="cobroRecibidoInput"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                  placeholder="0.00"
+                  autocomplete="off"
+                  aria-label="Dinero recibido"
+                />
+              </span>
+            </label>
+          </div>
+
+          <div class="cobroMetodoSelector" role="group" aria-label="Forma de pago">
+            <button
+              type="button"
+              class="cobroMetodoBoton activo"
+              id="cobroMetodoEfectivo"
+              data-metodo="efectivo"
+              aria-pressed="true"
+            >
+              Efectivo
+            </button>
+            <button
+              type="button"
+              class="cobroMetodoBoton"
+              id="cobroMetodoTarjeta"
+              data-metodo="tarjeta"
+              aria-pressed="false"
+            >
+              Tarjeta
+            </button>
+            <button
+              type="button"
+              class="cobroMetodoBoton"
+              id="cobroMetodoMixto"
+              data-metodo="mixto"
+              aria-pressed="false"
+            >
+              Tarjeta + Efectivo
+            </button>
+          </div>
+
+          <div class="cobroTarjetaInfo" id="cobroTarjetaCompleto" hidden>
+            <strong>Cobro completo con tarjeta</strong>
+            <span>
+              Se enviará el total a la terminal de Mercado Pago Point y la venta se registrará al
+              aprobarse el pago.
+            </span>
+          </div>
+
+          <div class="cobroTarjetaParcial" id="cobroTarjetaParcial" hidden>
+            <label class="cobroTarjetaCampo" for="cobroMontoTarjeta">
+              <span>Monto a cobrar en terminal ($) *</span>
+              <span class="cobroRecibidoCampo">
+                <span class="cobroRecibidoSigno">$</span>
+                <input
+                  type="number"
+                  id="cobroMontoTarjeta"
+                  class="cobroRecibidoInput"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                  placeholder="0.00"
+                  autocomplete="off"
+                />
+              </span>
+            </label>
+            <div class="cobroTarjetaResto">
+              Resto en efectivo: <strong id="cobroRestoEfectivo">$0.00</strong>
+            </div>
+            <p class="cobroAyuda">
+              Escribe cuánto se cobrará en la terminal; el resto se paga en efectivo.
+            </p>
+          </div>
+
+          <div class="cobroOpcionTicket">
+            <label class="switchTicket" for="imprimirTicketSwitch">
+              <input type="checkbox" id="imprimirTicketSwitch" checked />
+              <span class="switchTicketPista" aria-hidden="true">
+                <span class="switchTicketPerilla"></span>
+              </span>
+              <span class="switchTicketTexto">Imprimir ticket</span>
+            </label>
+            <span class="switchTicketEstado" id="estadoImpresion">Sí se imprimirá el ticket</span>
+          </div>
+
+          <div class="cobroSeccion" id="cobroSeccionOpciones">
+            <div class="cobroSeccionTitulo" id="cobroTituloOpciones">
+              ¿Con cuánto te van a pagar?
+            </div>
+            <div
+              class="cobroOpciones"
+              id="cobroOpciones"
+              role="radiogroup"
+              aria-label="Monto con el que paga el cliente"
+            ></div>
+          </div>
+
+          <div class="cobroMensaje" id="cobroMensaje" role="alert"></div>
+
+          <div class="cobroAcciones">
+            <button type="button" class="btnSecundarioCobro" id="cancelarCobro">Cancelar</button>
+            <button type="button" class="btnCobrarConfirmar" id="confirmarCobro" disabled>
+              Cobrar
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso para cobro con terminal Mercado Pago -->
+        <div class="cobroPaso cobroTerminal" id="cobroPasoTerminal" hidden>
+          <div class="cobroTerminalIcono" aria-hidden="true">MP</div>
+          <div class="cobroTerminalTitulo" id="cobroTerminalTitulo">
+            Enviando cobro a la terminal...
+          </div>
+          <div class="cobroTerminalMonto" id="cobroTerminalMonto">$0.00</div>
+          <div class="cobroTerminalResumen" id="cobroTerminalResumen"></div>
+          <div class="cobroTerminalEstado" id="cobroTerminalEstado" role="status" aria-live="polite">
+            Conectando con Mercado Pago...
+          </div>
+          <div class="cobroTerminalSimulacion" id="cobroTerminalSimulacion" hidden>
+            <div class="cobroTerminalSimTitulo">Modo simulación</div>
+            <p>
+              No hay terminal conectada. Elige el resultado que quieres probar para continuar:
+            </p>
+            <div class="cobroTerminalSimBotones">
+              <button type="button" class="btnCobrarConfirmar" id="simularPagoAprobado">
+                Simular pago aprobado
+              </button>
+              <button type="button" class="btnSecundarioCobro" id="simularPagoRechazado">
+                Simular pago rechazado
+              </button>
+            </div>
+          </div>
+          <div class="cobroMensaje" id="cobroTerminalMensaje" role="alert"></div>
+          <div class="cobroAcciones">
+            <button type="button" class="btnSecundarioCobro" id="reintentarCobroTerminal" hidden>
+              Reintentar cobro
+            </button>
+            <button type="button" class="btnSecundarioCobro" id="cancelarCobroTerminal">
+              Cancelar cobro
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 2: resultado del cobro y cambio -->
+        <div class="cobroPaso cobroExito" id="cobroPasoExito" hidden>
+          <div class="cobroExitoIcono" aria-hidden="true">✓</div>
+          <div class="cobroExitoTitulo">Venta cobrada</div>
+          <div class="cobroExitoFolio">Folio <strong id="exitoFolio"></strong></div>
+
+          <div class="cobroResumen">
+            <div class="cobroResumenFila">
+              <span>Total</span>
+              <strong id="exitoTotal">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila" id="exitoFilaTarjeta" hidden>
+              <span>Tarjeta</span>
+              <strong id="exitoTarjeta">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila" id="exitoFilaEfectivo" hidden>
+              <span>Efectivo</span>
+              <strong id="exitoEfectivo">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila" id="exitoFilaRecibido">
+              <span id="exitoEtiquetaRecibido">Recibido</span>
+              <strong id="exitoRecibido">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila cobroCambioFila" id="exitoFilaCambio">
+              <span>Cambio</span>
+              <strong id="exitoCambio">$0.00</strong>
+            </div>
+          </div>
+
+          <div class="cobroTicketEstado" id="exitoTicketEstado"></div>
+
+          <div class="cobroAcciones cobroAccionesExito">
+            <button type="button" class="btnSecundarioCobro" id="cerrarExitoCobro">Cerrar</button>
+            <button type="button" class="btnReimprimirTicket" id="reimprimirTicket">
+              Imprimir ticket de nuevo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ventana flotante para el corte de caja -->
+    <div class="modalCobroFondo modalCorteFondo" id="modalCorteCaja" hidden>
+      <div
+        class="modalCobroVentana modalCorteVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloCorteCaja"
+        tabindex="-1"
+      >
+        <div class="modalCobroHeader">
+          <h2 id="tituloCorteCaja">Corte de caja</h2>
+          <button
+            type="button"
+            class="modalCobroCerrar"
+            id="cerrarModalCorteCaja"
+            aria-label="Cerrar ventana de corte de caja"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="cobroPaso" id="cortePasoFormulario">
+          <div class="corteResumen">
+            <div class="cobroTotalEtiqueta">Dinero total en caja</div>
+            <div class="cobroTotalValor" id="corteDineroTotal">$0.00</div>
+            <div class="corteDesglose" id="corteDesglose"></div>
+          </div>
+
+          <label class="corteCampo" for="corteDineroInicial">
+            <span class="corteCampoEtiqueta">Dinero inicial (queda en caja) *</span>
+            <span class="corteCampoInputWrap">
+              <span class="cobroRecibidoSigno">$</span>
+              <input
+                type="number"
+                id="corteDineroInicial"
+                class="corteCampoInput"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                placeholder="0.00"
+                autocomplete="off"
+              />
+            </span>
+          </label>
+
+          <div class="corteRecolectadoBox">
+            <span class="corteCampoEtiqueta">Vaciado del resto de dinero (recolectado)</span>
+            <strong id="corteDineroRecolectado">$0.00</strong>
+          </div>
+
+          <div class="cobroMensaje" id="corteMensaje" role="alert"></div>
+
+          <div class="cobroAcciones">
+            <button type="button" class="btnSecundarioCobro" id="cancelarCorteCaja">
+              Cancelar
+            </button>
+            <button type="button" class="btnCobrarConfirmar" id="confirmarCorteCaja" disabled>
+              Corte de caja
+            </button>
+          </div>
+        </div>
+
+        <div class="cobroPaso cobroExito" id="cortePasoExito" hidden>
+          <div class="cobroExitoIcono" aria-hidden="true">✓</div>
+          <div class="cobroExitoTitulo">Corte de caja registrado</div>
+          <div class="cobroExitoFolio"><strong id="corteExitoFolio"></strong></div>
+          <div class="cobroExitoFolio" id="corteExitoFecha"></div>
+
+          <div class="cobroResumen">
+            <div class="cobroResumenFila">
+              <span>Dinero total</span>
+              <strong id="corteExitoTotal">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila">
+              <span>Dinero dejado en caja</span>
+              <strong id="corteExitoDejado">$0.00</strong>
+            </div>
+            <div class="cobroResumenFila cobroCambioFila">
+              <span>Dinero recolectado</span>
+              <strong id="corteExitoRecolectado">$0.00</strong>
+            </div>
+          </div>
+
+          <div class="cobroTicketEstado">
+            Ticket de corte impreso. Puedes imprimirlo de nuevo si lo necesitas.
+          </div>
+
+          <div class="cobroAcciones cobroAccionesExito">
+            <button type="button" class="btnSecundarioCobro" id="cerrarExitoCorte">Cerrar</button>
+            <button type="button" class="btnReimprimirTicket" id="reimprimirCorte">
+              Imprimir corte de nuevo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirmación antes de realizar el corte de caja -->
+    <div class="modalConfirmarCorteFondo" id="modalConfirmarCorte" hidden>
+      <div
+        class="modalConfirmarCorte"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tituloConfirmarCorte"
+        aria-describedby="detalleConfirmarCorte"
+        tabindex="-1"
+      >
+        <h3 id="tituloConfirmarCorte">¿Estás seguro de realizar el corte de caja?</h3>
+        <p id="detalleConfirmarCorte"></p>
+        <div class="cobroAcciones">
+          <button type="button" class="btnSecundarioCobro" id="cancelarConfirmarCorte">
+            Cancelar
+          </button>
+          <button type="button" class="btnCobrarConfirmar" id="aceptarConfirmarCorte">
+            Sí, estoy seguro
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/ticket.js?v=20261224-hibrido"></script>
+    <script src="js/pantalla-cliente.js"></script>
+    <script src="vendor/zxing-browser.min.js"></script>
+    <script src="js/cajero.js?v=20261224-filtros2"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>
+

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <script src="/js/temas-pos.js?v=20261224-galaxia"></script>
+    <script src="/js/tema-inicial.js" data-ocultar="1"></script>
+    <link rel="stylesheet" href="/css/tema-base.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#131b2b" />
+    <link rel="icon" type="image/png" href="/icons/pos-32.png" />
+    <link rel="apple-touch-icon" href="/icons/pos-apple-touch.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="POS" />
+    <title>Auditoría | Expendio Popeye</title>
+    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
+    <link rel="stylesheet" href="css/ventas.css" />
+    <link rel="stylesheet" href="css/auditoria.css" />
+    <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
+      <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
+      <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
+      <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+</head>
+  <body class="ventasPagina auditoriaPagina">
+    <div class="upperInterface">
+      <aside class="sidebar">
+        <div>
+          <div>
+            <a class="colorButton" href="cajero.html" title="Caja / Punto de venta">
+              <img src="aseets/add_plus.svg" alt="Caja" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="ventas.html" title="Ventas e historial">
+              <img src="aseets/ventas.svg" alt="Ventas e historial" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="reportes.html" title="Gráficas">
+              <img src="aseets/bar_graph.svg" alt="Gráficas" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="productos.html" title="Productos">
+              <img src="aseets/bi_tag-fill.svg" alt="Productos" class="svg" />
+            </a>
+          </div>
+          <div>
+            <a class="colorButton" href="compras.html" title="Compras y gastos">
+              <img src="aseets/shopping-bag.svg" alt="Compras y gastos" class="svg" />
+            </a>
+          </div>
+        </div>
+        <div class="downSvgSidebar">
+          <div>
+            <a class="colorButton" href="configuracion.html" title="Configuración">
+              <img src="aseets/setting-filled.svg" alt="Configuración" class="svg setting_end" />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="ventasMain">
+        <div class="ventasContenedor">
+          <header class="ventasHeader">
+            <div>
+              <h1>Bitácora de auditoría</h1>
+              <p class="ventasSubtitulo">
+                Registro de cambios sensibles del punto de venta · solo administradores
+              </p>
+            </div>
+            <button type="button" class="ventasBotonSecundario" id="recargarAuditoria">
+              Actualizar
+            </button>
+          </header>
+
+          <div class="auditoriaAviso">
+            <strong>Sección exclusiva de administradores.</strong> Aquí se registra quién cambió
+            precios, dio de baja o eliminó productos, registró mermas o ajustes de stock, hizo
+            devoluciones o descuentos, autorizó o revocó dispositivos, realizó cortes de caja y
+            otros movimientos sensibles. Los empleados sin rol de administrador no pueden ver esta
+            bitácora.
+          </div>
+
+          <section
+            class="ventasResumen"
+            id="resumenAuditoria"
+            aria-label="Resumen de la bitácora"
+          ></section>
+
+          <div class="auditoriaPeriodos" id="auditoriaPeriodos" role="group" aria-label="Periodos rápidos">
+            <span class="auditoriaPeriodosEtiqueta">Ver:</span>
+            <button type="button" class="auditoriaPeriodo activo" data-periodo="todo">Todo</button>
+            <button type="button" class="auditoriaPeriodo" data-periodo="hoy">Hoy</button>
+            <button type="button" class="auditoriaPeriodo" data-periodo="ayer">Ayer</button>
+            <button type="button" class="auditoriaPeriodo" data-periodo="semana">Últimos 7 días</button>
+            <button type="button" class="auditoriaPeriodo" data-periodo="mes">Este mes</button>
+          </div>
+
+          <form class="ventasFiltros" id="formFiltrosAuditoria" novalidate>
+            <label class="ventasFiltro ventasFiltroBuscar" for="filtroAuditoriaBuscar">
+              <span>Buscar</span>
+              <input
+                type="search"
+                id="filtroAuditoriaBuscar"
+                placeholder="Usuario, nombre, producto, folio, descripción..."
+                maxlength="100"
+                autocomplete="off"
+              />
+            </label>
+            <label class="ventasFiltro" for="filtroAuditoriaAccion">
+              <span>Acción</span>
+              <select id="filtroAuditoriaAccion">
+                <option value="todas">Todas</option>
+              </select>
+            </label>
+            <label class="ventasFiltro" for="filtroAuditoriaDesde">
+              <span>Desde</span>
+              <input type="date" id="filtroAuditoriaDesde" />
+            </label>
+            <label class="ventasFiltro" for="filtroAuditoriaHasta">
+              <span>Hasta</span>
+              <input type="date" id="filtroAuditoriaHasta" />
+            </label>
+            <div class="ventasFiltroAcciones">
+              <button
+                type="button"
+                class="ventasBotonSecundario"
+                id="limpiarFiltrosAuditoria"
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </form>
+
+          <div
+            class="ventasMensaje"
+            id="mensajeAuditoria"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div
+            class="ventasEstado"
+            id="estadoAuditoria"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+
+          <section
+            class="auditoriaLista"
+            id="listaAuditoria"
+            aria-label="Movimientos de auditoría"
+          ></section>
+
+          <nav
+            class="ventasPaginacion"
+            id="paginacionAuditoria"
+            aria-label="Paginación de la bitácora"
+            hidden
+          >
+            <button
+              type="button"
+              class="ventasBotonSecundario"
+              id="paginaAnteriorAuditoria"
+            >
+              Anterior
+            </button>
+            <span class="ventasPaginaInfo" id="paginaInfoAuditoria">Página 1 de 1</span>
+            <button
+              type="button"
+              class="ventasBotonSecundario"
+              id="paginaSiguienteAuditoria"
+            >
+              Siguiente
+            </button>
+          </nav>
+        </div>
+      </main>
+    </div>
+
+    <script src="js/retroceso.js"></script>
+    <script src="js/sesion.js?v=20261224-logo"></script>
+    <script src="js/auditoria.js?v=20261224-inventario"></script>
+      <script src="/js/pwa.js"></script>
+  </body>
+</html>
