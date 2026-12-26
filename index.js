@@ -2167,6 +2167,19 @@ app.delete('/api/dispositivos/:id', async (req, res) => {
 // Estado del respaldo automático (para avisar a administradores)
 // ============================================================
 app.get('/api/estado-respaldo', (req, res) => {
+  // En desarrollo no hay respaldo automático programado; se oculta el aviso
+  // para administradores sin afectar el aviso real de producción.
+  if (ES_ENTORNO_DESARROLLO) {
+    return res.json({
+      disponible: false,
+      alerta: false,
+      estado: 'desarrollo',
+      mensaje: '',
+      ultimo_exito: null,
+      ultimo_intento: null,
+      archivo: '',
+    });
+  }
   try {
     if (!existsSync(RUTA_ESTADO_RESPALDO)) {
       return res.json({
