@@ -1,0 +1,33 @@
+{
+  "name": "POS Desarrollo",
+  "short_name": "POS Desarrollo",
+  "description": "Punto de venta local (desarrollo)",
+  "lang": "es-MX",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#8c8b82",
+  "theme_color": "#131b2b",
+  "icons": [
+    {
+      "src": "/icons/desarrollo/pos-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/desarrollo/pos-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/desarrollo/pos-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

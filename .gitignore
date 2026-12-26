@@ -25,6 +25,9 @@ openfoodfacts/
 codigo_tablas_database.txt
 test-queries.js
 
+# Marcador local de la copia de trabajo de desarrollo (no se versiona)
+.entorno-desarrollo
+
 # Archivos subidos por usuarios (logos, fotos de productos/empleados)
 public/uploads/
 

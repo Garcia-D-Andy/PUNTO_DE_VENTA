@@ -2432,11 +2432,35 @@ app.get(['/', '/index.html'], async (req, res) => {
 });
 
 // PWA: manifest y service worker desde la raiz
+// Con POS_PWA_VARIANTE=desarrollo se usa el manifiesto y los iconos propios
+// de la PWA de desarrollo; produccion no define la variable y no cambia.
+const PWA_VARIANTE = String(process.env.POS_PWA_VARIANTE || "").trim().toLowerCase();
+const ES_PWA_DESARROLLO = PWA_VARIANTE === "desarrollo";
 app.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json');
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.resolve('public', 'manifest.webmanifest'));
+  res.sendFile(
+    path.resolve('public', ES_PWA_DESARROLLO ? 'manifest-desarrollo.webmanifest' : 'manifest.webmanifest')
+  );
 });
+if (ES_PWA_DESARROLLO) {
+  const ICONOS_PWA_DESARROLLO = {
+    '/favicon.ico': 'favicon.ico',
+    '/icons/pos-32.png': 'pos-32.png',
+    '/icons/pos-48.png': 'pos-48.png',
+    '/icons/pos-192.png': 'pos-192.png',
+    '/icons/pos-512.png': 'pos-512.png',
+    '/icons/pos-maskable-512.png': 'pos-maskable-512.png',
+    '/icons/pos-apple-touch.png': 'pos-apple-touch.png',
+  };
+  for (const [rutaIcono, archivoIcono] of Object.entries(ICONOS_PWA_DESARROLLO)) {
+    app.get(rutaIcono, (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type(archivoIcono.endsWith('.ico') ? 'image/x-icon' : 'image/png');
+      res.sendFile(path.resolve('public', 'icons', 'desarrollo', archivoIcono));
+    });
+  }
+}
 app.get('/sw.js', (req, res) => {
   res.type('application/javascript');
   res.setHeader('Service-Worker-Allowed', '/');

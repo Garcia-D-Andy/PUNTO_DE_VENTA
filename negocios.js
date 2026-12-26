@@ -9,16 +9,11 @@
 // ============================================================
 
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import dotenv from "dotenv";
+import { RUTA_ENV_PDV } from "./entorno.js";
 
 // Cargar credenciales locales antes de leer los nombres de base de datos
-const carpetaLocalNegocios = path.join(
-  process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"),
-  "PuntoDeVenta"
-);
-const rutaEnvNegocios = process.env.POS_ENV_FILE || path.join(carpetaLocalNegocios, "pos.env");
+const rutaEnvNegocios = RUTA_ENV_PDV;
 if (fs.existsSync(rutaEnvNegocios)) dotenv.config({ path: rutaEnvNegocios });
 
 const DB_POPEYE = process.env.POS_DB_POPEYE || process.env.DB_NAME || 'punto_de_venta';
