@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import pool, { contextoNegocio, obtenerPoolNegocio } from './db.js';
+import { ES_ENTORNO_DESARROLLO } from './entorno.js';
 import { obtenerPoolCentral } from './central.js';
 import {
   NEGOCIOS,
@@ -220,10 +221,14 @@ const PUERTO_CERT_HTTP = Number(process.env.HTTP_CERT_PORT || 3080) || 3080;
 // ============================================================
 // Sesiones, usuarios y permisos
 // ============================================================
-const COOKIE_SESION = 'popeye_sesion';
-const COOKIE_DISPOSITIVO = 'popeye_dispositivo';
-const COOKIE_NEGOCIO = 'pos_negocio';
-const COOKIE_TEMA = 'pos_tema';
+// Las cookies del navegador se comparten entre todos los puertos del mismo
+// host; en desarrollo se usa un prefijo propio para no leer ni sobrescribir
+// las cookies de la sesion/dispositivo de produccion.
+const PREFIJO_COOKIES = ES_ENTORNO_DESARROLLO ? 'dev_' : '';
+const COOKIE_SESION = `${PREFIJO_COOKIES}popeye_sesion`;
+const COOKIE_DISPOSITIVO = `${PREFIJO_COOKIES}popeye_dispositivo`;
+const COOKIE_NEGOCIO = `${PREFIJO_COOKIES}pos_negocio`;
+const COOKIE_TEMA = `${PREFIJO_COOKIES}pos_tema`;
 const DURACION_COOKIE_NEGOCIO = 365 * 24 * 60 * 60;
 const DURACION_COOKIE_DISPOSITIVO = 365 * 24 * 60 * 60;
 const DURACION_SESION_HORAS = 12;
@@ -2460,6 +2465,20 @@ if (ES_PWA_DESARROLLO) {
       res.sendFile(path.resolve('public', 'icons', 'desarrollo', archivoIcono));
     });
   }
+}
+if (ES_ENTORNO_DESARROLLO) {
+  // El script que se carga antes del primer pintado necesita saber el prefijo
+  // de cookies de desarrollo para leer el negocio y el tema correctos.
+  app.get('/js/tema-inicial.js', (req, res) => {
+    try {
+      const codigo = readFileSync(path.resolve('public', 'js', 'tema-inicial.js'), 'utf8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('application/javascript');
+      res.send(`window.POS_COOKIE_PREFIJO = ${JSON.stringify(PREFIJO_COOKIES)};\n${codigo}`);
+    } catch (error) {
+      res.status(500).type('text/plain').send('No se pudo cargar tema-inicial.js');
+    }
+  });
 }
 app.get('/sw.js', (req, res) => {
   res.type('application/javascript');

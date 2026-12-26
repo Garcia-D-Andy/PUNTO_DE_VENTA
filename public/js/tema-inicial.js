@@ -7,6 +7,22 @@
 // sesion.js termine de cargar la sesion, el menu y los iconos.
 // ============================================================
 (function () {
+  // En desarrollo el servidor antepone window.POS_COOKIE_PREFIJO = "dev_"
+  // para leer solo las cookies de desarrollo y no las de produccion.
+  const prefijoCookies =
+    typeof window.POS_COOKIE_PREFIJO === "string" ? window.POS_COOKIE_PREFIJO : "";
+  function leerCookie(nombre) {
+    try {
+      const escapado = String(nombre).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const coincidencia = document.cookie.match(
+        new RegExp("(?:^|;\\s*)" + escapado + "=([^;]+)")
+      );
+      return coincidencia ? decodeURIComponent(coincidencia[1]) : "";
+    } catch (error) {
+      // ignorar cookie no disponible
+    }
+    return "";
+  }
   function resolverSlug() {
     const temas = window.TEMAS_POS || {};
     const defaults = window.TEMA_POR_DEFECTO_NEGOCIO || {};
@@ -21,15 +37,8 @@
     } catch (error) {
       // ignorar URL no valida
     }
-    try {
-      const coincidencia = document.cookie.match(/(?:^|;\s*)pos_negocio=([^;]+)/);
-      if (coincidencia) {
-        const slug = normalizar(decodeURIComponent(coincidencia[1]));
-        if (slug) return slug;
-      }
-    } catch (error) {
-      // ignorar cookie no disponible
-    }
+    const cookieNegocio = normalizar(leerCookie(`${prefijoCookies}pos_negocio`));
+    if (cookieNegocio) return cookieNegocio;
     try {
       const slug = normalizar(window.localStorage.getItem("pos_negocio_actual"));
       if (slug) return slug;
@@ -46,15 +55,8 @@
       const id = String(valor || "").trim().toLowerCase();
       return temas[id] ? id : "";
     };
-    try {
-      const coincidencia = document.cookie.match(/(?:^|;\s*)pos_tema=([^;]+)/);
-      if (coincidencia) {
-        const id = normalizar(decodeURIComponent(coincidencia[1]));
-        if (id) return id;
-      }
-    } catch (error) {
-      // ignorar cookie no disponible
-    }
+    const cookieTema = normalizar(leerCookie(`${prefijoCookies}pos_tema`));
+    if (cookieTema) return cookieTema;
     try {
       // Solo usar el respaldo local si pertenece al mismo negocio (la cookie
       // pos_tema puede faltar en la primera visita o tras limpiar cookies).
