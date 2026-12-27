@@ -557,6 +557,12 @@ body.modalAbierto {
   gap: 8px;
 }
 
+/* La presentación 1 no muestra el recuadro de unidad base (se toma de los
+   datos del producto): solo quedan Total y Precio. */
+.filaTres.filaPrincipalBase {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
 .ayuda {
   margin: 0;
   font-size: 0.78rem;
@@ -818,7 +824,8 @@ body.modalAbierto {
 
 @media (max-width: 520px) {
   .filaDos,
-  .filaTres {
+  .filaTres,
+  .filaTres.filaPrincipalBase {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1675,7 +1682,10 @@ body.modalAbierto {
   min-width: 0;
 }
 
-.campoPresUnidadBase,
+.presCampoIdentidad[hidden] {
+  display: none !important;
+}
+
 .campoPresKit {
   display: flex;
   flex-direction: column;
@@ -1683,7 +1693,6 @@ body.modalAbierto {
   min-width: 0;
 }
 
-.campoPresUnidadBase[hidden],
 .campoPresKit[hidden] {
   display: none !important;
 }
@@ -1691,21 +1700,6 @@ body.modalAbierto {
 .presCampoEtiqueta {
   font-size: 0.8rem;
   color: var(--colorOscuro);
-}
-
-.presUnidadBaseValor {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--lineas);
-  border-radius: 8px;
-  background-color: var(--secundary);
-  color: var(--colorOscuro);
-  font-size: 0.9rem;
-  font-weight: bold;
-  box-sizing: border-box;
 }
 
 .presKitAbreviatura {

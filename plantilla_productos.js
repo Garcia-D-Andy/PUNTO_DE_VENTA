@@ -76,7 +76,7 @@ const AYUDAS_COLUMNAS = {
   p2_kit: {
     obligatoria: 'Si usas P2',
     descripcion:
-      'Elige el tipo de kit de la Presentación 2 en la lista: Reja, Caja, Paquete, etc. El POS arma el nombre solo: kit + factor + abreviatura base (ej. "Reja 8 pz"); el nombre del producto se muestra aparte.',
+      'Elige el tipo de kit de la Presentación 2 en la lista: Reja, Caja, Paquete, etc. El POS arma el nombre solo con la abreviatura del envase, el factor y la unidad base (ej. Paquete + 40 + Pz = "pqt 40pz"); el nombre del producto se muestra aparte.',
   },
   p2_factor: {
     obligatoria: 'Si usas P2',
@@ -98,11 +98,12 @@ const AYUDAS_COLUMNAS = {
   p3_kit: {
     obligatoria: 'Si usas P3',
     descripcion:
-      'Elige el tipo de kit de la Presentación 3 (opcional; úsala solo si también llenas la Presentación 2).',
+      'Elige el tipo de kit de la Presentación 3 (opcional; úsala solo si también llenas la Presentación 2). El nombre usa el envase completo + cuántos envases de la Presentación 2 contiene + la abreviatura y piezas de la Presentación 2 (ej. Caja con 4 paquetes de 40 pz = "Caja 4pqt 40pz").',
   },
   p3_factor: {
     obligatoria: 'Si usas P3',
-    descripcion: 'Total de piezas de la Presentación 3 (mayor a 1).',
+    descripcion:
+      'Total de piezas de la Presentación 3 (mayor a 1). Debe ser mayor al factor de la Presentación 2; por ejemplo, 160 para una caja con 4 paquetes de 40 pz.',
   },
   p3_precio: {
     obligatoria: 'Si usas P3',
@@ -539,7 +540,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     [
       '6',
       'Presentaciones 2 y 3 (kits).',
-      'Elige el tipo de kit (Reja, Caja, Paquete...), el factor y el precio. El nombre se arma solo como kit + factor + unidad base: "Reja 8 pz" (el nombre del producto se muestra aparte).',
+      'Elige el tipo de kit (Reja, Caja, Paquete...), el factor y el precio. El nombre se arma solo: la Presentación 2 usa la abreviatura del envase + piezas (ej. "pqt 40pz") y la Presentación 3 usa el envase completo + envases de P2 + piezas de P2 (ej. "Caja 4pqt 40pz" = 160 pz). El nombre del producto se muestra aparte.',
     ],
     [
       '7',

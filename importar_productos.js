@@ -25,6 +25,24 @@ const MAX_CATEGORIAS_MUESTRA = 20;
 // Tipos de kit disponibles para las presentaciones 2 y 3 en la plantilla.
 export const KIT_TIPOS = ['Reja', 'Caja', 'Paquete', 'Bolsa', 'Charola', 'Costal'];
 
+// Abreviaturas de respaldo para los envases (se usan si la unidad del catálogo
+// no existe o no tiene abreviatura capturada).
+export const KIT_ABREVIATURAS = {
+  reja: 'rja',
+  caja: 'cja',
+  paquete: 'pqt',
+  bolsa: 'bol',
+  charola: 'chr',
+  costal: 'cos',
+};
+
+function abreviaturaKit(kit, contexto) {
+  const clave = normalizarTexto(kit);
+  const unidad = contexto.unidades.get(clave);
+  const abreviatura = unidad ? limpiarTexto(unidad.abreviatura) : '';
+  return (abreviatura || KIT_ABREVIATURAS[clave] || '').toLowerCase();
+}
+
 // Opción especial del menú de categorías para crear una categoría nueva.
 export const CATEGORIA_NUEVA_OPCION = '+ Nueva categoría';
 
@@ -562,6 +580,7 @@ function analizarFila(fila, valorDe, contexto) {
   const nombresPresentacion = new Map();
   const codigosProducto = new Set();
   let presentacion2Presente = false;
+  let presentacion2Info = null;
   const abrevBaseNombre = abrevUnidadBase || 'Pz';
   const abrevBaseMinuscula = abrevBaseNombre.toLowerCase();
 
@@ -627,9 +646,24 @@ function analizarFila(fila, valorDe, contexto) {
     }
 
     if (numero > 1 && kitOpcion && factor !== null) {
-      // El nombre de la presentación es solo el kit (ej. "Reja 8 pz"): el
-      // nombre del producto ya se muestra aparte en la tarjeta y en el ticket.
-      const candidato = `${kitOpcion} ${formatearCantidad(factor)} ${abrevBaseMinuscula}`.trim();
+      // Nombres automáticos (el nombre del producto se muestra aparte):
+      //   P2: abreviatura del envase + piezas -> "pqt 40pz"
+      //   P3: envase completo + cuántos envases de P2 + abreviatura y piezas
+      //       de P2 -> "Caja 4pqt 40pz" (4 paquetes de 40 pz = 160 pz)
+      const abrevKit = abreviaturaKit(kitOpcion, contexto);
+      let candidato;
+      if (numero === 2) {
+        candidato = `${abrevKit} ${formatearCantidad(factor)}${abrevBaseMinuscula}`.trim();
+        presentacion2Info = { factor, abrevKit };
+      } else if (presentacion2Info && factor > presentacion2Info.factor) {
+        const contiene = redondear(factor / presentacion2Info.factor, 3);
+        candidato =
+          `${kitOpcion} ${formatearCantidad(contiene)}${presentacion2Info.abrevKit} ` +
+          `${formatearCantidad(presentacion2Info.factor)}${abrevBaseMinuscula}`.trim();
+      } else {
+        // P3 sin P2 válido o con un total que no supera a P2: nombre simple.
+        candidato = `${kitOpcion} ${formatearCantidad(factor)}${abrevBaseMinuscula}`.trim();
+      }
       if (candidato.length > 100) {
         agregarError(
           `El nombre automático de la Presentación ${numero} no puede superar 100 caracteres.`

@@ -1063,17 +1063,6 @@ function formatearFactorPresentacion(valor) {
   return aTextoNumero(numero) || String(numero);
 }
 
-function pluralizarKit(nombre) {
-  const clave = normalizarComparacion(nombre);
-  if (clave === "caja") return "cajas";
-  if (clave === "reja") return "rejas";
-  if (clave === "paquete") return "paquetes";
-  if (clave === "bolsa") return "bolsas";
-  if (clave === "charola") return "charolas";
-  if (clave === "costal") return "costales";
-  return `${clave}s`;
-}
-
 function obtenerTipoKitFila(fila, indice) {
   if (indice === 0) return null;
   const selectKit = fila.querySelector(".presKit");
@@ -1095,9 +1084,13 @@ function generarNombrePresentacion(fila, indice) {
   if (!tipo) return fila.dataset.nombreLegacy || "Kit";
   const factor = Number(fila.querySelector(".presFactor")?.value);
   if (!Number.isFinite(factor) || factor <= 0) return tipo.nombre;
-  const abrevBase = (unidad.abreviatura || unidad.nombre || "pz").toLowerCase();
+  const abrevBase = String(unidad.abreviatura || unidad.nombre || "pz").trim().toLowerCase();
+  const abrevKit = String(tipo.abreviatura || "").trim().toLowerCase();
   const factorTexto = formatearFactorPresentacion(factor);
-  const nombreBase = `${tipo.nombre} ${factorTexto} ${abrevBase}`;
+  // Presentación 2: abreviatura del envase + piezas. Ej.: "pqt 40pz"
+  const nombreSimpleAbrev = `${abrevKit} ${factorTexto}${abrevBase}`;
+  // Presentación 3 cuando depende directo de Pz: envase completo + piezas. Ej.: "Caja 4pz"
+  const nombreSimpleCompleto = `${tipo.nombre} ${factorTexto}${abrevBase}`;
   const filas = [...presentacionesContenedor.children];
   const selectDe = fila.querySelector(".presDe");
   const baseFila = selectDe
@@ -1109,18 +1102,20 @@ function generarNombrePresentacion(fila, indice) {
     const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
     if (baseTipo && baseFactor > 1) {
       const contiene = redondearNumero(factor / baseFactor, 3);
-      // Solo se describe como "N paquetes de X pz" si realmente contiene
-      // más de un paquete. Si es una sola unidad del envase base (o ya no
-      // alcanza para un paquete), se usa el nombre simple: "Caja 4 pz".
-      if (contiene > 1) {
-        const contieneTexto = formatearFactorPresentacion(contiene);
-        return `${tipo.nombre} ${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
-          baseFactor
-        )} ${abrevBase}`;
-      }
+      // Presentación 3: Envase completo + cuántos envases de la Presentación 2
+      // + abreviatura y piezas de la Presentación 2.
+      // Ej.: Caja que contiene 4 paquetes de 40 pz -> "Caja 4pqt 40pz"
+      const contieneTexto = formatearFactorPresentacion(contiene);
+      const abrevBaseKit = String(baseTipo.abreviatura || "").trim().toLowerCase();
+      return `${tipo.nombre} ${contieneTexto}${abrevBaseKit} ${formatearFactorPresentacion(
+        baseFactor
+      )}${abrevBase}`;
     }
   }
-  return nombreBase;
+  // Presentación 2 (o una presentación que depende directo de Pz): abreviatura
+  // del envase + piezas. Ej.: "pqt 40pz". La Presentación 3 usa el nombre
+  // completo del envase.
+  return indice === 1 ? nombreSimpleAbrev : nombreSimpleCompleto;
 }
 
 function actualizarNombresPresentaciones() {
@@ -1132,9 +1127,9 @@ function actualizarNombresPresentaciones() {
     const nombre = generarNombrePresentacion(fila, indice);
     if (inputNombre) inputNombre.value = nombre;
     const titulo = fila.querySelector(".presentacionFilaTitulo");
-    const campoUnidad = fila.querySelector(".campoPresUnidadBase");
+    const campoIdentidad = fila.querySelector(".presCampoIdentidad");
+    const filaPrincipal = fila.querySelector(".filaPrincipal");
     const campoKit = fila.querySelector(".campoPresKit");
-    const valorUnidad = fila.querySelector(".presUnidadBaseValor");
     const selectKit = fila.querySelector(".presKit");
     const kitAbrev = fila.querySelector(".presKitAbreviatura");
     const preview = fila.querySelector(".presNombrePreview");
@@ -1142,13 +1137,11 @@ function actualizarNombresPresentaciones() {
     const precioEtiqueta = fila.querySelector(".presPrecioEtiqueta");
     const mayoristaEtiqueta = fila.querySelector(".presMayoristaEtiqueta");
     if (indice === 0) {
-      if (campoUnidad) campoUnidad.hidden = false;
+      if (campoIdentidad) campoIdentidad.hidden = true;
+      if (filaPrincipal) filaPrincipal.classList.add("filaPrincipalBase");
       if (campoKit) campoKit.hidden = true;
       if (selectKit) selectKit.disabled = true;
-      if (valorUnidad) {
-        valorUnidad.textContent = `${unidad.nombre || "Unidad base"} (${abrevBaseMostrar})`;
-      }
-      if (titulo) titulo.textContent = `Presentación 1 · ${unidad.nombre || "Base"} (${abrevBaseMostrar})`;
+      if (titulo) titulo.textContent = `Presentación 1 · ${abrevBaseMostrar}`;
       if (preview) {
         preview.textContent = "";
         preview.hidden = true;
@@ -1159,7 +1152,8 @@ function actualizarNombresPresentaciones() {
         mayoristaEtiqueta.textContent = `Precio de mayoreo por ${abrevBaseMostrar} (opcional)`;
       }
     } else {
-      if (campoUnidad) campoUnidad.hidden = true;
+      if (campoIdentidad) campoIdentidad.hidden = false;
+      if (filaPrincipal) filaPrincipal.classList.remove("filaPrincipalBase");
       if (campoKit) campoKit.hidden = false;
       if (selectKit) selectKit.disabled = false;
       const tipo = obtenerTipoKitFila(fila, indice);
@@ -1475,15 +1469,6 @@ function crearFilaPresentacion(datos = {}) {
   inputNombre.className = "presNombre";
   inputNombre.value = datos.nombre ?? "";
 
-  const campoPresUnidadBase = document.createElement("div");
-  campoPresUnidadBase.className = "campoPresUnidadBase";
-  const etiquetaUnidadBasePres = document.createElement("span");
-  etiquetaUnidadBasePres.className = "presCampoEtiqueta";
-  etiquetaUnidadBasePres.textContent = "Unidad base";
-  const valorUnidadBasePres = document.createElement("span");
-  valorUnidadBasePres.className = "presUnidadBaseValor";
-  campoPresUnidadBase.append(etiquetaUnidadBasePres, valorUnidadBasePres);
-
   const campoPresKit = document.createElement("label");
   campoPresKit.className = "campoPresKit";
   const etiquetaKit = document.createElement("span");
@@ -1510,7 +1495,7 @@ function crearFilaPresentacion(datos = {}) {
 
   const campoPresIdentidad = document.createElement("div");
   campoPresIdentidad.className = "presCampoIdentidad";
-  campoPresIdentidad.append(campoPresUnidadBase, campoPresKit, nombrePreview, inputNombre);
+  campoPresIdentidad.append(campoPresKit, nombrePreview, inputNombre);
 
   const inputFactor = document.createElement("input");
   inputFactor.type = "number";
@@ -1645,7 +1630,7 @@ function crearFilaPresentacion(datos = {}) {
   campoFactorPres.append(etiquetaFactorPres, inputFactor);
 
   const filaPrincipal = document.createElement("div");
-  filaPrincipal.className = "filaTres";
+  filaPrincipal.className = "filaTres filaPrincipal";
   filaPrincipal.append(campoPresIdentidad, campoFactorPres, campoPrecioPres);
 
   const inputContiene = document.createElement("input");
@@ -1758,7 +1743,7 @@ function actualizarContieneDesdeFactor(fila) {
   inputContiene.value = aTextoNumero(contiene) || String(contiene);
   if (resumen) {
     const baseIndice = filas.indexOf(baseFila);
-    const baseNombre = nombrePresentacionFila(baseFila, baseIndice);
+    const baseNombre = generarNombrePresentacion(baseFila, baseIndice);
     resumen.textContent =
       `= ${formatearUnidades(contiene)} × ${baseNombre} = ${formatearUnidades(
         redondearNumero(factor, 3)
@@ -1840,7 +1825,7 @@ function recalcularFactoresPresentaciones() {
     fila.dataset.factorPrevio = String(total);
     if (resumen) {
       const baseIndice = filas.indexOf(baseFila);
-      const baseNombre = nombrePresentacionFila(baseFila, baseIndice);
+      const baseNombre = generarNombrePresentacion(baseFila, baseIndice);
       resumen.textContent =
         `= ${formatearUnidades(contiene)} × ${baseNombre} = ${formatearUnidades(total)} pz` +
         (total <= 1 ? " (debe ser mayor a 1)" : "");
@@ -1931,9 +1916,10 @@ function renumerarPresentaciones() {
         baseFila = candidatas[0].fila;
       }
     } else {
-      const anterior = filas[indice - 1];
-      const factorAnterior = Number(anterior?.querySelector(".presFactor")?.value) || 0;
-      baseFila = factorAnterior > 1 ? anterior : filas[0];
+      // Una presentación nueva se calcula por defecto a partir de la
+      // presentación anterior (P2 -> Pz, P3 -> P2), aunque la anterior
+      // todavía no tenga su factor capturado.
+      baseFila = filas[indice - 1] || filas[0];
     }
     selectDe.value = obtenerClavePresentacion(baseFila);
     const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
