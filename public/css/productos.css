@@ -558,9 +558,13 @@ body.modalAbierto {
 }
 
 /* La presentación 1 no muestra el recuadro de unidad base (se toma de los
-   datos del producto): solo quedan Total y Precio. */
+   datos del producto): Total Pz, Precio menudeo y Precio mayoreo en una fila. */
 .filaTres.filaPrincipalBase {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+}
+
+.filaPrincipalBase .campoMayoristaPresentacion {
+  padding-top: 0;
 }
 
 .ayuda {

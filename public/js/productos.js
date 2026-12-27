@@ -1833,9 +1833,16 @@ function renumerarPresentaciones() {
 
     const factorInput = fila.querySelector(".presFactor");
     factorInput.readOnly = true;
+    const filaPrincipal = fila.querySelector(".filaPrincipal");
+    const campoMayorista = fila.querySelector(".campoMayoristaPresentacion");
     if (indice === 0) {
       factorInput.value = "1";
       factorInput.title = `La presentación 1 (${abreviaturaBaseActual()}) siempre tiene factor 1`;
+      // En la Presentación 1, Total Pz, Precio menudeo y Precio mayoreo van
+      // en la misma fila.
+      if (filaPrincipal && campoMayorista) {
+        filaPrincipal.appendChild(campoMayorista);
+      }
     } else {
       factorInput.title =
         "El total se calcula automáticamente con la cantidad y la presentación anterior";
