@@ -81,30 +81,17 @@ function tituloProductoTicket(d) {
   return [prefijo, producto, especificacion].filter(Boolean).join(" ");
 }
 
-// Línea inferior de cada partida: unidad base · cantidad de piezas x costo
-// por unidad (por pieza en kits; en granel se conserva gramos x $/kg).
+// Línea inferior de cada partida: solo la multiplicación
+// "cantidad vendida x precio de la presentación".
+//  - Menudeo: piezas vendidas x precio por pieza.
+//  - Kit: kits vendidos x precio por kit.
+//  - Granel: cantidad (kg) x precio por kg.
 function detalleLineaTicket(d, marcaMayoreo = "") {
-  const factor = Number(d?.factor) > 0 ? Number(d.factor) : 1;
   const cantidad = Number(d?.cantidad) || 0;
   const precioUnitario = Number(d?.precio_unitario) || 0;
-
-  if (d?.es_granel) {
-    return `${formatearCantidadTicket(d.gramos)} g x $${formatearPrecioUnitarioTicket(
-      precioUnitario
-    )} / kg${marcaMayoreo}`;
-  }
-
-  const cantidadBase = Number(d?.cantidad_base);
-  const piezas =
-    Number.isFinite(cantidadBase) && cantidadBase > 0 ? cantidadBase : cantidad * factor;
-  const unidadNombre = String(
-    d?.unidad_base_nombre || d?.presentacion || "Pieza"
-  ).trim();
-  const precioPorUnidad = precioUnitario / factor;
-  const precioTexto = formatearPrecioUnitarioTicket(precioPorUnidad);
-  return `${escaparHtmlTicket(unidadNombre)} · ${formatearCantidadTicket(
-    piezas
-  )} x $${precioTexto}${marcaMayoreo}`;
+  return `${formatearCantidadTicket(cantidad)} x $${formatearPrecioUnitarioTicket(
+    precioUnitario
+  )}${marcaMayoreo}`;
 }
 
 function ajustesImpresionTicket(ticket) {
