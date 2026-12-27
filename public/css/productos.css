@@ -496,17 +496,49 @@ body.modalAbierto {
 
 .productoPreviewGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   align-content: start;
-  gap: 6px;
-  padding: 8px;
+  gap: 12px;
+  padding: 10px;
   border: 1px solid var(--lineas);
   border-radius: 10px;
   background-color: var(--primary);
 }
 
+.productoPreviewItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.productoPreviewLeyenda {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 4px;
+  color: var(--colorOscuro);
+}
+
+.productoPreviewLeyendaNumero {
+  font-size: 0.76rem;
+  font-weight: bold;
+  line-height: 1.25;
+  opacity: 0.72;
+}
+
+.productoPreviewLeyendaNombre {
+  font-size: 0.88rem;
+  font-weight: bold;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .productoPreviewGrid .productCard {
+  width: 100%;
   border-radius: 10px;
   pointer-events: none;
 }

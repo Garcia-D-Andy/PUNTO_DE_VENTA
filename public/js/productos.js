@@ -1279,6 +1279,27 @@ function textoNombreTarjetaPrevisualizacion(nombreProducto, contenido, unidadCon
   return recorte || producto;
 }
 
+function crearItemPrevisualizacion(datos, numeroLeyenda, nombreLeyenda) {
+  const item = document.createElement("div");
+  item.className = "productoPreviewItem";
+
+  const leyenda = document.createElement("div");
+  leyenda.className = "productoPreviewLeyenda";
+  const numero = document.createElement("span");
+  numero.className = "productoPreviewLeyendaNumero";
+  numero.textContent = numeroLeyenda;
+  leyenda.appendChild(numero);
+  if (nombreLeyenda) {
+    const nombre = document.createElement("span");
+    nombre.className = "productoPreviewLeyendaNombre";
+    nombre.textContent = nombreLeyenda;
+    leyenda.appendChild(nombre);
+  }
+
+  item.append(leyenda, crearTarjetaPrevisualizacion(datos));
+  return item;
+}
+
 function crearTarjetaPrevisualizacion(datos) {
   const card = document.createElement("div");
   card.className = "productCard productoPreviewCard";
@@ -1374,16 +1395,20 @@ function actualizarPrevisualizacionTarjetas() {
       filas[0]?.querySelector(".presImagen")?.value ?? ""
     ).trim();
     fragmento.appendChild(
-      crearTarjetaPrevisualizacion({
-        productoNombre: textoNombreTarjetaPrevisualizacion(nombreProducto, null, ""),
-        tieneNombre: Boolean(nombreProducto),
-        presentacion: "Granel",
-        imagen_url: imagen,
-        precio_venta: precioKiloInput?.value ?? "",
-        precio_mayorista: precioMayoristaKiloInput?.value ?? "",
-        contenidoTexto: "",
-        esGranel: true,
-      })
+      crearItemPrevisualizacion(
+        {
+          productoNombre: textoNombreTarjetaPrevisualizacion(nombreProducto, null, ""),
+          tieneNombre: Boolean(nombreProducto),
+          presentacion: "Granel",
+          imagen_url: imagen,
+          precio_venta: precioKiloInput?.value ?? "",
+          precio_mayorista: precioMayoristaKiloInput?.value ?? "",
+          contenidoTexto: "",
+          esGranel: true,
+        },
+        "Producto a granel",
+        "Granel"
+      )
     );
     cantidad = 1;
   } else {
@@ -1411,16 +1436,20 @@ function actualizarPrevisualizacionTarjetas() {
         String(fila.querySelector(".presNombre")?.value ?? "").trim() ||
         `Presentación ${indice + 1}`;
       fragmento.appendChild(
-        crearTarjetaPrevisualizacion({
-          productoNombre: nombreVisible,
-          tieneNombre: Boolean(nombreProducto),
-          presentacion,
-          imagen_url: fila.querySelector(".presImagen")?.value ?? "",
-          precio_venta: fila.querySelector(".presPrecio")?.value ?? "",
-          precio_mayorista: fila.querySelector(".presMayorista")?.value ?? "",
-          contenidoTexto,
-          esGranel: false,
-        })
+        crearItemPrevisualizacion(
+          {
+            productoNombre: nombreVisible,
+            tieneNombre: Boolean(nombreProducto),
+            presentacion,
+            imagen_url: fila.querySelector(".presImagen")?.value ?? "",
+            precio_venta: fila.querySelector(".presPrecio")?.value ?? "",
+            precio_mayorista: fila.querySelector(".presMayorista")?.value ?? "",
+            contenidoTexto,
+            esGranel: false,
+          },
+          `Presentación ${indice + 1}`,
+          presentacion
+        )
       );
       cantidad++;
     });
