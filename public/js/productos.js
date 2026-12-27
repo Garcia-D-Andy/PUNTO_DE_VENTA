@@ -53,6 +53,8 @@ const selectCategoria = document.querySelector("#selectCategoria");
 const selectUnidadBase = document.querySelector("#selectUnidadBase");
 const selectUnidadContenido = document.querySelector("#selectUnidadContenido");
 const unidadBaseAbreviaturaEl = document.querySelector("#unidadBaseAbreviatura");
+const btnGuardarAbreviaturaUnidad = document.querySelector("#guardarAbreviaturaUnidad");
+const estadoAbreviaturaUnidad = document.querySelector("#estadoAbreviaturaUnidad");
 const nuevaUnidadBaseCampos = document.querySelector("#nuevaUnidadBaseCampos");
 const nuevaUnidadNombre = document.querySelector("#nuevaUnidadNombre");
 const nuevaUnidadAbreviatura = document.querySelector("#nuevaUnidadAbreviatura");
@@ -64,8 +66,13 @@ const TIPOS_KIT_BASE = [
   { nombre: "Reja", abreviatura: "rja" },
   { nombre: "Caja", abreviatura: "cja" },
   { nombre: "Paquete", abreviatura: "pqt" },
+  { nombre: "Bolsa", abreviatura: "bol" },
+  { nombre: "Charola", abreviatura: "chr" },
+  { nombre: "Costal", abreviatura: "cos" },
 ];
 let catalogoUnidades = [];
+let abreviaturaUnidadGuardada = "";
+let guardadoAbreviaturaEnCurso = null;
 const presentacionesContenedor = document.querySelector("#presentacionesContenedor");
 const btnAgregarPresentacion = document.querySelector("#agregarPresentacion");
 let contadorClavesPresentacion = 0;
@@ -1028,6 +1035,9 @@ function detectarTipoKit(nombre) {
   if (/^paquete/.test(texto) || /\bpqtes?\b/.test(texto) || /\bpqt\b/.test(texto)) {
     return "Paquete";
   }
+  if (/^bolsa\b/.test(texto) || /\bbol\b/.test(texto)) return "Bolsa";
+  if (/^charola\b/.test(texto) || /\bchr\b/.test(texto)) return "Charola";
+  if (/^costal\b/.test(texto) || /\bcos\b/.test(texto)) return "Costal";
   return null;
 }
 
@@ -1058,6 +1068,9 @@ function pluralizarKit(nombre) {
   if (clave === "caja") return "cajas";
   if (clave === "reja") return "rejas";
   if (clave === "paquete") return "paquetes";
+  if (clave === "bolsa") return "bolsas";
+  if (clave === "charola") return "charolas";
+  if (clave === "costal") return "costales";
   return `${clave}s`;
 }
 
@@ -1108,9 +1121,6 @@ function generarNombrePresentacion(fila, indice) {
 function actualizarNombresPresentaciones() {
   const filas = [...presentacionesContenedor.children];
   const unidad = obtenerUnidadBaseSeleccionada();
-  if (unidadBaseAbreviaturaEl) {
-    unidadBaseAbreviaturaEl.textContent = unidad.abreviatura || "—";
-  }
   const abrevBaseMostrar = unidad.abreviatura || unidad.nombre || "Pz";
   filas.forEach((fila, indice) => {
     const inputNombre = fila.querySelector(".presNombre");
@@ -1199,15 +1209,110 @@ async function cargarCatalogos() {
   );
   if (opcionPieza) selectUnidadBase.value = opcionPieza.value;
   unidadBasePrevia = selectUnidadBase.value;
+  actualizarCampoAbreviaturaUnidad();
   actualizarNombresPresentaciones();
 
   catalogosCargados = true;
 }
 
+function actualizarCampoAbreviaturaUnidad() {
+  const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
+  const esNueva = !opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD;
+  const abreviatura = esNueva ? "" : opcion.dataset.abreviatura || "";
+  abreviaturaUnidadGuardada = abreviatura;
+  if (unidadBaseAbreviaturaEl) {
+    unidadBaseAbreviaturaEl.value = abreviatura;
+    unidadBaseAbreviaturaEl.disabled = esNueva;
+  }
+  if (btnGuardarAbreviaturaUnidad) btnGuardarAbreviaturaUnidad.disabled = esNueva;
+  if (estadoAbreviaturaUnidad) {
+    estadoAbreviaturaUnidad.textContent = "";
+    estadoAbreviaturaUnidad.classList.remove("error");
+  }
+}
+
+async function guardarAbreviaturaUnidadBase() {
+  const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
+  if (!opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD) return true;
+  const nueva = String(unidadBaseAbreviaturaEl?.value ?? "").trim();
+  if (!nueva) {
+    if (estadoAbreviaturaUnidad) {
+      estadoAbreviaturaUnidad.textContent = "Escribe la abreviatura.";
+      estadoAbreviaturaUnidad.classList.add("error");
+    }
+    return false;
+  }
+  if (nueva.length > 10) {
+    if (estadoAbreviaturaUnidad) {
+      estadoAbreviaturaUnidad.textContent = "Máximo 10 caracteres.";
+      estadoAbreviaturaUnidad.classList.add("error");
+    }
+    return false;
+  }
+  if (nueva === abreviaturaUnidadGuardada) {
+    if (estadoAbreviaturaUnidad) {
+      estadoAbreviaturaUnidad.textContent = "Abreviatura guardada.";
+      estadoAbreviaturaUnidad.classList.remove("error");
+    }
+    return true;
+  }
+  if (estadoAbreviaturaUnidad) {
+    estadoAbreviaturaUnidad.textContent = "Guardando abreviatura...";
+    estadoAbreviaturaUnidad.classList.remove("error");
+  }
+  try {
+    const respuesta = await fetch(`/api/unidades/${encodeURIComponent(opcion.value)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ abreviatura: nueva }),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo guardar la abreviatura (HTTP ${respuesta.status}).`);
+    }
+    const abreviaturaFinal = cuerpo.abreviatura || nueva;
+    const nombreUnidad = cuerpo.unidad_nombre || cuerpo.nombre || opcion.dataset.nombre || "";
+    opcion.dataset.abreviatura = abreviaturaFinal;
+    opcion.textContent = `${nombreUnidad} (${abreviaturaFinal})`;
+    const opcionContenido = [...selectUnidadContenido.options].find(
+      (o) => o.value === opcion.value
+    );
+    if (opcionContenido) {
+      opcionContenido.dataset.abreviatura = abreviaturaFinal;
+      opcionContenido.textContent = `${nombreUnidad} (${abreviaturaFinal})`;
+    }
+    const unidadCatalogo = catalogoUnidades.find((u) => String(u.id) === String(opcion.value));
+    if (unidadCatalogo) unidadCatalogo.abreviatura = abreviaturaFinal;
+    if (unidadBaseAbreviaturaEl) unidadBaseAbreviaturaEl.value = abreviaturaFinal;
+    abreviaturaUnidadGuardada = abreviaturaFinal;
+    if (estadoAbreviaturaUnidad) {
+      estadoAbreviaturaUnidad.textContent = "Abreviatura guardada.";
+      estadoAbreviaturaUnidad.classList.remove("error");
+    }
+    actualizarNombresPresentaciones();
+    return true;
+  } catch (error) {
+    // Si no se pudo guardar, la opción vuelve a la abreviatura guardada
+    // (la caja conserva lo escrito para que el usuario lo corrija).
+    opcion.dataset.abreviatura = abreviaturaUnidadGuardada;
+    actualizarNombresPresentaciones();
+    if (estadoAbreviaturaUnidad) {
+      estadoAbreviaturaUnidad.textContent = error.message || "No se pudo guardar la abreviatura.";
+      estadoAbreviaturaUnidad.classList.add("error");
+    }
+    return false;
+  }
+}
+
 selectUnidadBase.addEventListener("change", () => {
   if (selectUnidadBase.value === OPCION_NUEVA_UNIDAD) {
     if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = false;
-    if (unidadBaseAbreviaturaEl) unidadBaseAbreviaturaEl.textContent = "—";
+    actualizarCampoAbreviaturaUnidad();
     if (nuevaUnidadNombre) nuevaUnidadNombre.focus();
     return;
   }
@@ -1215,7 +1320,27 @@ selectUnidadBase.addEventListener("change", () => {
   if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
   if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
   if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+  actualizarCampoAbreviaturaUnidad();
   actualizarNombresPresentaciones();
+});
+
+unidadBaseAbreviaturaEl?.addEventListener("input", () => {
+  const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
+  if (!opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD) return;
+  opcion.dataset.abreviatura = String(unidadBaseAbreviaturaEl.value ?? "").trim();
+  if (estadoAbreviaturaUnidad) {
+    estadoAbreviaturaUnidad.textContent = "Sin guardar";
+    estadoAbreviaturaUnidad.classList.remove("error");
+  }
+  actualizarNombresPresentaciones();
+});
+
+unidadBaseAbreviaturaEl?.addEventListener("change", () => {
+  guardadoAbreviaturaEnCurso = guardarAbreviaturaUnidadBase();
+});
+
+btnGuardarAbreviaturaUnidad?.addEventListener("click", () => {
+  guardadoAbreviaturaEnCurso = guardarAbreviaturaUnidadBase();
 });
 
 btnCancelarNuevaUnidadBase?.addEventListener("click", () => {
@@ -1230,6 +1355,7 @@ btnCancelarNuevaUnidadBase?.addEventListener("click", () => {
   if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
   if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
   if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+  actualizarCampoAbreviaturaUnidad();
   actualizarNombresPresentaciones();
 });
 
@@ -1287,6 +1413,7 @@ btnGuardarNuevaUnidadBase?.addEventListener("click", async () => {
     if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
     if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
     limpiarMensaje();
+    actualizarCampoAbreviaturaUnidad();
     actualizarNombresPresentaciones();
   } catch (error) {
     mostrarMensaje(error.message || "No se pudo agregar la unidad base.", "error");
@@ -1356,7 +1483,7 @@ function crearFilaPresentacion(datos = {}) {
   campoPresKit.className = "campoPresKit";
   const etiquetaKit = document.createElement("span");
   etiquetaKit.className = "presCampoEtiqueta";
-  etiquetaKit.textContent = "Tipo de kit *";
+  etiquetaKit.textContent = "Envase *";
   const selectKit = document.createElement("select");
   selectKit.className = "presKit";
   const tipoDetectado = detectarTipoKit(datos.nombre);
@@ -2036,6 +2163,7 @@ function abrirModalEdicion(producto) {
   seleccionarValor(selectCategoria, producto.id_categoria, producto.categoria);
   seleccionarValor(selectUnidadBase, producto.id_unidad_base, producto.unidad_base);
   unidadBasePrevia = selectUnidadBase.value;
+  actualizarCampoAbreviaturaUnidad();
   e.contenido.value = aTextoNumero(producto.contenido);
   seleccionarValor(
     selectUnidadContenido,
@@ -2338,7 +2466,7 @@ function construirPayload() {
         const esPersonalizada = valorKit === OPCION_KIT_PERSONALIZADA;
         if (!valorKit || (!esPersonalizada && !obtenerTipoKitPorValor(valorKit))) {
           return {
-            error: `La presentación ${numero} necesita seleccionar el tipo de kit.`,
+            error: `La presentación ${numero} necesita seleccionar el envase.`,
             campo: selectKit,
           };
         }
@@ -3899,6 +4027,7 @@ function reiniciarFormulario(borrarMensaje = true) {
   if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
   if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
   if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+  actualizarCampoAbreviaturaUnidad();
 
   // La presentación base siempre es Pz (factor 1).
   // Caja/Paquete u otras presentaciones se agregan solo si el producto lo necesita.
@@ -3974,6 +4103,21 @@ formProducto.addEventListener("submit", async (evento) => {
   if (!catalogosCargados) {
     mostrarMensaje("Espera a que carguen los catálogos o recarga la página.", "error");
     return;
+  }
+
+  if (guardadoAbreviaturaEnCurso) {
+    const abreviaturaOk = await guardadoAbreviaturaEnCurso;
+    guardadoAbreviaturaEnCurso = null;
+    if (!abreviaturaOk) return;
+  }
+  if (
+    selectUnidadBase.value &&
+    selectUnidadBase.value !== OPCION_NUEVA_UNIDAD &&
+    unidadBaseAbreviaturaEl &&
+    unidadBaseAbreviaturaEl.value.trim() !== abreviaturaUnidadGuardada
+  ) {
+    const abreviaturaOk = await guardarAbreviaturaUnidadBase();
+    if (!abreviaturaOk) return;
   }
 
   const resultado = construirPayload();

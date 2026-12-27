@@ -1721,3 +1721,32 @@ body.modalAbierto {
   opacity: 0.9;
   overflow-wrap: anywhere;
 }
+
+.campoAbreviaturaUnidad {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.campoAbreviaturaUnidad input {
+  width: 92px !important;
+  height: 30px !important;
+  padding: 4px 6px !important;
+  font-size: 0.84rem !important;
+  font-weight: bold;
+}
+
+.ayudaEstadoAbreviatura {
+  min-height: 16px;
+  font-size: 0.74rem;
+  color: var(--colorOscuro);
+  opacity: 0.85;
+}
+
+.ayudaEstadoAbreviatura.error {
+  color: var(--peligroFuerte, var(--peligro));
+  opacity: 1;
+}

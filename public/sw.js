@@ -4,7 +4,7 @@
 // - Las páginas HTML y las API siempre van a la red: si la PC
 //   servidor no responde, muestra offline.html. NO hay ventas offline.
 // ============================================================
-const CACHE_POS = "pos-pwa-v57";
+const CACHE_POS = "pos-pwa-v58";
 const CORE = [
   "/offline.html",
   "/manifest.webmanifest",
@@ -71,8 +71,32 @@ self.addEventListener("fetch", (event) => {
   // Las API nunca se cachean.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Recursos estáticos: se muestran desde caché y se actualizan en segundo plano.
-  const prefijos = ["/css/", "/js/", "/fonts/", "/img/", "/aseets/", "/uploads/", "/icons/"];
+  // JS y CSS: red primero para que los cambios se apliquen de inmediato;
+  // si no hay conexión con el servidor se usa la copia en caché.
+  const prefijosRedPrimero = ["/js/", "/css/"];
+  if (prefijosRedPrimero.some((prefijo) => url.pathname.startsWith(prefijo))) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_POS);
+        try {
+          const respuesta = await fetch(req, { cache: "reload" });
+          if (respuesta && respuesta.ok) {
+            cache.put(req, respuesta.clone()).catch(() => {});
+          }
+          return respuesta;
+        } catch (error) {
+          const guardado = await cache.match(req);
+          if (guardado) return guardado;
+          return new Response("", { status: 504, statusText: "Sin conexión" });
+        }
+      })()
+    );
+    return;
+  }
+
+  // Otros recursos estáticos (imágenes, fuentes, iconos, uploads): caché
+  // primero y actualización en segundo plano.
+  const prefijos = ["/fonts/", "/img/", "/aseets/", "/uploads/", "/icons/"];
   if (!prefijos.some((prefijo) => url.pathname.startsWith(prefijo))) return;
 
   event.respondWith(

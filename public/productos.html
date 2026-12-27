@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/productos.css?v=20261224-imagenes" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-presentaciones" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -203,9 +203,26 @@
                     <select name="id_unidad_base" id="selectUnidadBase" required></select>
                   </label>
                   <div class="unidadBaseResumen">
-                    <span>Abreviatura:</span>
-                    <strong id="unidadBaseAbreviatura">—</strong>
+                    <label class="campoAbreviaturaUnidad" for="unidadBaseAbreviatura">
+                      <span>Abreviatura:</span>
+                      <input
+                        type="text"
+                        id="unidadBaseAbreviatura"
+                        maxlength="10"
+                        autocomplete="off"
+                        placeholder="Ej. Pz"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      class="botonSecundario botonChico"
+                      id="guardarAbreviaturaUnidad"
+                      title="Guardar la abreviatura de la unidad base"
+                    >
+                      Guardar
+                    </button>
                   </div>
+                  <span class="ayudaEstadoAbreviatura" id="estadoAbreviaturaUnidad" aria-live="polite"></span>
                   <div class="nuevaUnidadBaseCampos" id="nuevaUnidadBaseCampos" hidden>
                     <input
                       type="text"
@@ -946,7 +963,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261224-inventario"></script>
+    <script src="js/productos.js?v=20261227-presentaciones"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

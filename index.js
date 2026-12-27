@@ -804,7 +804,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/productos' || ruta.startsWith('/api/productos/')) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
-  if (ruta === '/api/unidades') return ['productos'];
+  if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
   if (ruta === '/api/mermas-granel' || ruta.startsWith('/api/mermas-granel/')) {
     return ['productos', 'reportes'];
   }
@@ -3188,6 +3188,66 @@ app.post('/api/unidades', async (req, res) => {
   } catch (error) {
     console.error('Error al crear unidad:', error);
     return res.status(500).json({ error: 'No se pudo crear la unidad: ' + error.message });
+  }
+});
+
+// Actualizar la abreviatura de una unidad existente (administrador general)
+app.put('/api/unidades/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Editar las abreviaturas de unidades es exclusivo del administrador general.',
+      });
+    }
+    const idUnidad = aEnteroPositivo(req.params.id);
+    if (idUnidad === null) {
+      return res.status(400).json({ error: 'El id de la unidad no es válido.' });
+    }
+    const abreviatura = limpiarTexto(req.body?.abreviatura) || '';
+    if (!abreviatura) {
+      return res.status(400).json({ error: 'La abreviatura de la unidad es obligatoria.' });
+    }
+    if (abreviatura.length > 10) {
+      return res.status(400).json({ error: 'La abreviatura no puede superar 10 caracteres.' });
+    }
+    const [unidades] = await pool.query(
+      'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE id = ? LIMIT 1',
+      [idUnidad]
+    );
+    if (unidades.length === 0) {
+      return res.status(404).json({ error: 'La unidad no existe.' });
+    }
+    const [duplicadas] = await pool.query(
+      'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE id <> ? AND LOWER(abreviatura) = LOWER(?) LIMIT 1',
+      [idUnidad, abreviatura]
+    );
+    if (duplicadas.length > 0) {
+      return res.status(409).json({
+        error: `La abreviatura "${abreviatura}" ya la usa la unidad "${duplicadas[0].unidad_nombre}".`,
+      });
+    }
+    await pool.query('UPDATE unidad SET abreviatura = ? WHERE id = ?', [abreviatura, idUnidad]);
+    await registrarAuditoria(req, {
+      accion: 'unidad_actualizada',
+      entidad: 'unidad',
+      idEntidad: idUnidad,
+      descripcion: `Actualizó la abreviatura de ${unidades[0].unidad_nombre}: ${unidades[0].abreviatura} → ${abreviatura}.`,
+      detalle: {
+        id_unidad: idUnidad,
+        unidad_nombre: unidades[0].unidad_nombre,
+        abreviatura_anterior: unidades[0].abreviatura,
+        abreviatura_nueva: abreviatura,
+      },
+    });
+    return res.json({
+      id: idUnidad,
+      unidad_nombre: unidades[0].unidad_nombre,
+      nombre: unidades[0].unidad_nombre,
+      abreviatura,
+    });
+  } catch (error) {
+    console.error('Error al actualizar abreviatura de unidad:', error);
+    return res.status(500).json({ error: 'No se pudo actualizar la abreviatura: ' + error.message });
   }
 });
 
