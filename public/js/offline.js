@@ -586,6 +586,9 @@
     return conteo;
   }
 
+  const SVG_WIFI_OFF =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.7a15 15 0 0 1 18.8 0"/><path d="M5.7 12.2a10.4 10.4 0 0 1 12.6 0"/><path d="M8.9 15.7a5.5 5.5 0 0 1 6.2 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/><path d="M3.2 3.2l17.6 17.6"/></svg>';
+
   // ------------------------------------------------------------
   // Aviso flotante de estado (sin conexión / preparando / sync)
   // ------------------------------------------------------------
@@ -601,47 +604,82 @@
         top: calc(env(safe-area-inset-top, 0px) + 8px);
         left: 50%;
         z-index: 132;
-        width: min(560px, calc(100vw - 20px));
-        padding: 8px 12px;
         transform: translateX(-50%);
-        border: 1px solid #d9a400;
-        border-radius: 10px;
-        background-color: #3a2a00;
-        color: #ffe7a3;
+        pointer-events: none;
         font-family: inherit;
-        font-size: 0.82rem;
+      }
+      #posOfflineBanner[hidden] { display: none !important; }
+      #posOfflineBanner.icono {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid var(--peligro, #ff6b6b);
+        border-radius: 50%;
+        background-color: var(--peligroFondoSuave, #4a1616);
+        color: var(--peligroTexto, #ffd9d9);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      }
+      #posOfflineBanner.icono svg {
+        display: block;
+        width: 19px;
+        height: 19px;
+      }
+      @media (min-width: 641px) {
+        #posOfflineBanner.icono {
+          left: auto;
+          right: 12px;
+          top: calc(env(safe-area-inset-top, 0px) + 10px);
+          transform: none;
+        }
+      }
+      #posOfflineBanner.aviso {
+        width: max-content;
+        max-width: min(92vw, 420px);
+        padding: 8px 14px;
+        border: 1px solid #43c7b8;
+        border-radius: 10px;
+        background-color: #0f3d3a;
+        color: #d5fff7;
+        font-size: 0.8rem;
         font-weight: 700;
         line-height: 1.25;
         letter-spacing: 0.2px;
         text-align: center;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-        pointer-events: none;
       }
-      #posOfflineBanner[hidden] { display: none !important; }
-      #posOfflineBanner.sinConexion {
-        border-color: #d9a400;
-        background-color: #3a2a00;
-        color: #ffe7a3;
-      }
-      #posOfflineBanner.pendiente {
-        border-color: #8f86ff;
-        background-color: #2d2a55;
-        color: #e6e2ff;
-      }
-      #posOfflineBanner.preparando {
-        border-color: #43c7b8;
-        background-color: #0f3d3a;
-        color: #d5fff7;
-      }
-      #posOfflineBanner.exito {
+      #posOfflineBanner.aviso.exito {
         border-color: #52c77a;
         background-color: #123d20;
         color: #d7ffe2;
       }
-      #posOfflineBanner.error {
+      #posOfflineBanner.aviso.error {
         border-color: #ff6b6b;
         background-color: #4a1616;
         color: #ffd9d9;
+      }
+      #posOfflineBanner.aviso.pendiente {
+        border-color: #8f86ff;
+        background-color: #2d2a55;
+        color: #e6e2ff;
+      }
+      #posOfflineBanner.aviso.info {
+        border-color: #8f86ff;
+        background-color: #2d2a55;
+        color: #e6e2ff;
+      }
+      .posOfflineTextoOculto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
       }
     `;
     document.head.appendChild(style);
@@ -668,33 +706,38 @@
   function actualizarBanner() {
     const el = asegurarBanner();
     if (!el) return;
-    let texto = "";
+    let contenido = "";
     let clase = "";
-    const n = ventasPendientesCache;
+    let etiqueta = "";
     if (avisoTemporal) {
-      texto = avisoTemporal.texto;
-      clase = avisoTemporal.tipo || "info";
+      contenido = avisoTemporal.texto;
+      clase = `aviso ${avisoTemporal.tipo || "info"}`;
     } else if (progresoPaquete) {
-      texto = progresoPaquete;
-      clase = "preparando";
+      contenido = progresoPaquete;
+      clase = "aviso preparando";
     } else if (!conexion) {
-      texto =
-        n > 0
-          ? `Sin conexión · Puedes cobrar en efectivo · ${n} ${
-              n === 1 ? "venta pendiente" : "ventas pendientes"
-            }`
-          : "Sin conexión · Puedes cobrar en efectivo · Catálogo local disponible";
-      clase = "sinConexion";
-    } else if (sincronizando) {
-      texto = n > 0 ? `Sincronizando ${n} ${n === 1 ? "venta" : "ventas"}…` : "Sincronizando ventas…";
-      clase = "preparando";
-    } else if (n > 0) {
-      texto = `${n} ${n === 1 ? "venta pendiente" : "ventas pendientes"} por sincronizar`;
-      clase = "pendiente";
+      contenido = `${SVG_WIFI_OFF}<span class="posOfflineTextoOculto">Sin conexión</span>`;
+      clase = "icono";
+      etiqueta = "Sin conexión";
     }
-    el.textContent = texto;
+    if (!contenido) {
+      el.hidden = true;
+      el.innerHTML = "";
+      el.className = "posOfflineBanner";
+      el.removeAttribute("title");
+      el.removeAttribute("aria-label");
+      return;
+    }
+    el.innerHTML = contenido;
     el.className = `posOfflineBanner ${clase}`;
-    el.hidden = !texto;
+    el.hidden = false;
+    if (etiqueta) {
+      el.title = etiqueta;
+      el.setAttribute("aria-label", etiqueta);
+    } else {
+      el.removeAttribute("title");
+      el.removeAttribute("aria-label");
+    }
   }
 
   function notificar(texto, tipo = "info", duracion = 3800) {

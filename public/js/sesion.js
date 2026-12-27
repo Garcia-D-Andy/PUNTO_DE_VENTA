@@ -606,14 +606,25 @@
   let verificandoRespaldo = false;
   let ultimoEstadoRespaldo = null;
 
+  const SVG_WIFI_OFF_SESION =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.7a15 15 0 0 1 18.8 0"/><path d="M5.7 12.2a10.4 10.4 0 0 1 12.6 0"/><path d="M8.9 15.7a5.5 5.5 0 0 1 6.2 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/><path d="M3.2 3.2l17.6 17.6"/></svg>';
+
   function actualizarConexionServidor(conectado) {
     conexionServidor = Boolean(conectado);
     window.PosOffline?.marcarConexion?.(conexionServidor);
     if (estadoConexionEl) {
       estadoConexionEl.hidden = conexionServidor;
-      estadoConexionEl.textContent = conexionServidor
-        ? ""
-        : "Sin conexión con el servidor. No se pueden guardar cambios ni cobrar.";
+      if (conexionServidor) {
+        estadoConexionEl.innerHTML = "";
+        estadoConexionEl.removeAttribute("title");
+        estadoConexionEl.removeAttribute("aria-label");
+      } else {
+        estadoConexionEl.innerHTML =
+          SVG_WIFI_OFF_SESION +
+          '<span class="srOnlyConexion">Sin conexión con el servidor</span>';
+        estadoConexionEl.title = "Sin conexión con el servidor";
+        estadoConexionEl.setAttribute("aria-label", "Sin conexión con el servidor");
+      }
     }
     if (menuMasEstado) {
       menuMasEstado.classList.toggle("sinConexion", !conexionServidor);
@@ -626,7 +637,7 @@
       menuMasEstado.append(punto, texto);
     }
     if (estadoRespaldoEl) {
-      estadoRespaldoEl.style.top = conexionServidor ? "10px" : "64px";
+      estadoRespaldoEl.style.top = conexionServidor ? "10px" : "52px";
     }
   }
 

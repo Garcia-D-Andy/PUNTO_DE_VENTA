@@ -49,6 +49,10 @@ function modoOfflineCaja() {
   return Boolean(window.PosOffline?.estaOffline?.());
 }
 
+function esFalloDeRedCaja(error) {
+  return error instanceof TypeError || error?.name === "AbortError";
+}
+
 // Evita que una petición colgada bloquee la Caja cuando el servidor no responde.
 function fetchCajaConTiempoLimite(url, opciones = {}, ms = 5000) {
   const controlador = new AbortController();
@@ -3510,7 +3514,7 @@ async function cargarAlertas() {
     pintarProximosCaducar(datos.proximos_caducar ?? []);
   } catch (error) {
     console.error("Error al cargar alertas:", error);
-    if (modoOfflineCaja()) {
+    if (modoOfflineCaja() || esFalloDeRedCaja(error)) {
       alertaStockBajo.textContent = "—";
       alertaStockBajo.title = "Sin conexión";
       productosPorCaducarEl.textContent = "—";
@@ -4079,7 +4083,7 @@ async function cargarEstadoCaja() {
       ` · Total en caja: $${Number(datos.dinero_en_caja || 0).toFixed(2)}`;
   } catch (error) {
     console.error("Error al cargar el estado de caja:", error);
-    if (modoOfflineCaja() && dineroEnCajaEl && dineroEnCajaDetalleEl) {
+    if ((modoOfflineCaja() || esFalloDeRedCaja(error)) && dineroEnCajaEl && dineroEnCajaDetalleEl) {
       dineroEnCajaEl.textContent = "—";
       dineroEnCajaDetalleEl.textContent = "Sin conexión · se calculará al sincronizar";
       dineroEnCajaDetalleEl.title = "El efectivo de las ventas sin conexión se reflejará en la caja al volver el servidor.";
