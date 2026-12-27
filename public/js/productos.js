@@ -74,14 +74,6 @@ const formMensaje = document.querySelector("#formMensaje");
 const botonSecundarioForm = document.querySelector("#botonSecundarioForm");
 const btnGuardar = document.querySelector("#guardarProducto");
 
-// Imagen del producto (subida desde archivo)
-const productoImagenArchivo = document.querySelector("#productoImagenArchivo");
-const productoImagenSubir = document.querySelector("#productoImagenSubir");
-const productoImagenQuitar = document.querySelector("#productoImagenQuitar");
-const productoImagenImg = document.querySelector("#productoImagenImg");
-const productoImagenVacia = document.querySelector("#productoImagenVacia");
-const productoImagenEstado = document.querySelector("#productoImagenEstado");
-
 // Elementos de la ventana flotante de confirmación
 const modalConfirmarCambios = document.querySelector("#modalConfirmarCambios");
 const confirmarProductoNombre = document.querySelector("#confirmarProductoNombre");
@@ -189,7 +181,6 @@ let productoEnEdicion = null; // producto original que se está modificando
 let cambiosPendientes = null; // { payload, cambios } listo para confirmar
 let temporizadorMensajePagina = null;
 let subidasImagenPendientes = 0;
-let controladorImagenProducto = null;
 
 const TIPOS_IMAGEN_PRODUCTO = /^image\/(png|jpeg|webp|gif)$/i;
 const IMAGEN_PRODUCTO_MAX_BYTES = 3 * 1024 * 1024;
@@ -1687,9 +1678,6 @@ function abrirModalEdicion(producto) {
   }
   e.stock_minimo.value = aTextoNumero(producto.stock_minimo) || "0";
   e.dias_alerta_caducidad.value = String(producto.dias_alerta_caducidad ?? 30);
-  e.imagen_url.value = producto.imagen_url ?? "";
-  controladorImagenProducto?.limpiarEstado();
-  controladorImagenProducto?.actualizarVista();
 
   // Presentaciones del producto (ordenadas: menudeo primero, luego kits)
   presentacionesContenedor.replaceChildren();
@@ -2131,7 +2119,9 @@ function construirPayload() {
       dias_alerta_caducidad: diasAlertaCaducidad,
       maneja_stock: manejaStock,
       es_granel: esGranel,
-      imagen_url: elementos.imagen_url.value.trim() || null,
+      // La imagen del producto ya no se captura en el formulario; en edición
+      // se conserva la que tuviera para no afectar imágenes existentes.
+      imagen_url: modoFormulario === "editar" ? productoEnEdicion?.imagen_url ?? null : null,
       presentaciones,
       lote: {
         cantidad_inicial: stockInicial,
@@ -3480,8 +3470,6 @@ modalGranelRapido.addEventListener("click", (evento) => {
 function reiniciarFormulario(borrarMensaje = true) {
   formProducto.reset();
   manejaStockConfirmado = manejaStockCheckbox.checked;
-  controladorImagenProducto?.limpiarEstado();
-  controladorImagenProducto?.actualizarVista();
 
   // Los selects con opción vacía vuelven a su placeholder
   selectMarca.value = "";
@@ -4265,18 +4253,6 @@ if (botonImportarProductos && modalImportarProductos) {
 // Arranque
 // ------------------------------------------------------------
 async function inicializar() {
-  // Control de subida de la imagen principal del producto
-  controladorImagenProducto = crearControladorImagen({
-    fileInput: productoImagenArchivo,
-    hiddenInput: formProducto.elements.imagen_url,
-    imgEl: productoImagenImg,
-    vacioEl: productoImagenVacia,
-    btnSubir: productoImagenSubir,
-    btnQuitar: productoImagenQuitar,
-    estadoEl: productoImagenEstado,
-    textoBoton: "Subir imagen",
-  });
-
   // Fila base del formulario (se reemplaza al abrir la ventana)
   agregarPresentacion({ nombre: "Pz", factor: 1 });
 
