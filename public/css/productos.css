@@ -1213,8 +1213,21 @@ body.modalAbierto {
   opacity: 0.8;
 }
 
+.presFactorResumen.error {
+  color: var(--peligroFuerte, var(--peligro));
+  font-weight: bold;
+  opacity: 1;
+}
+
 .presDe {
   width: 100%;
+}
+
+.presDe:disabled {
+  opacity: 1;
+  color: var(--colorOscuro);
+  -webkit-text-fill-color: var(--colorOscuro);
+  cursor: default;
 }
 
 /* ============================================================

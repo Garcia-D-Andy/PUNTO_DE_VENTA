@@ -655,13 +655,21 @@ function analizarFila(fila, valorDe, contexto) {
       if (numero === 2) {
         candidato = `${abrevKit} ${formatearCantidad(factor)}${abrevBaseMinuscula}`.trim();
         presentacion2Info = { factor, abrevKit };
-      } else if (presentacion2Info && factor > presentacion2Info.factor) {
+      } else if (presentacion2Info) {
         const contiene = redondear(factor / presentacion2Info.factor, 3);
-        candidato =
-          `${kitOpcion} ${formatearCantidad(contiene)}${presentacion2Info.abrevKit} ` +
-          `${formatearCantidad(presentacion2Info.factor)}${abrevBaseMinuscula}`.trim();
+        const esEntero = Math.abs(contiene - Math.round(contiene)) < 1e-9;
+        if (factor > presentacion2Info.factor && esEntero) {
+          candidato =
+            `${kitOpcion} ${formatearCantidad(contiene)}${presentacion2Info.abrevKit} ` +
+            `${formatearCantidad(presentacion2Info.factor)}${abrevBaseMinuscula}`.trim();
+        } else {
+          agregarError(
+            'La Presentación 3 debe contener una cantidad entera de envases de la Presentación 2 (ej. 4 paquetes de 40 pz = 160 pz).'
+          );
+          candidato = `${kitOpcion} ${formatearCantidad(factor)}${abrevBaseMinuscula}`.trim();
+        }
       } else {
-        // P3 sin P2 válido o con un total que no supera a P2: nombre simple.
+        // P3 sin P2 válido: P2 ya reporta su error; se usa nombre simple.
         candidato = `${kitOpcion} ${formatearCantidad(factor)}${abrevBaseMinuscula}`.trim();
       }
       if (candidato.length > 100) {

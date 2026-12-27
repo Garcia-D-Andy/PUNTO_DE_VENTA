@@ -103,7 +103,7 @@ const AYUDAS_COLUMNAS = {
   p3_factor: {
     obligatoria: 'Si usas P3',
     descripcion:
-      'Total de piezas de la Presentación 3 (mayor a 1). Debe ser mayor al factor de la Presentación 2; por ejemplo, 160 para una caja con 4 paquetes de 40 pz.',
+      'Total de piezas de la Presentación 3 (mayor a 1). Debe ser un múltiplo entero del factor de la Presentación 2; por ejemplo, 160 para una caja con 4 paquetes de 40 pz.',
   },
   p3_precio: {
     obligatoria: 'Si usas P3',
