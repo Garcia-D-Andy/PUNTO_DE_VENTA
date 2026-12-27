@@ -86,12 +86,12 @@ function tituloProductoTicket(d) {
 //  - Menudeo: piezas vendidas x precio por pieza.
 //  - Kit: kits vendidos x precio por kit.
 //  - Granel: cantidad (kg) x precio por kg.
-function detalleLineaTicket(d, marcaMayoreo = "") {
+function detalleLineaTicket(d) {
   const cantidad = Number(d?.cantidad) || 0;
   const precioUnitario = Number(d?.precio_unitario) || 0;
   return `${formatearCantidadTicket(cantidad)} x $${formatearPrecioUnitarioTicket(
     precioUnitario
-  )}${marcaMayoreo}`;
+  )}`;
 }
 
 function ajustesImpresionTicket(ticket) {
@@ -273,10 +273,8 @@ function construirHtmlTicketVenta(ticket) {
   const filas = detalles
     .map((d) => {
       const descuento = Number(d.descuento) || 0;
-      const esMayoreo = d.tipo_precio === "mayoreo";
-      const marcaMayoreo = esMayoreo ? " · Mayoreo" : "";
       const tituloLinea = tituloProductoTicket(d);
-      const detalleLinea = detalleLineaTicket(d, marcaMayoreo);
+      const detalleLinea = detalleLineaTicket(d);
       return `<tr class="itemNombre">
         <td colspan="2" class="prod">${escapar(tituloLinea)}</td>
       </tr>
