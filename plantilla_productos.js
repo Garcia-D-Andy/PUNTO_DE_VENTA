@@ -211,8 +211,11 @@ function estiloEncabezado(celda) {
 }
 
 function aplicarEstilosPlantilla(libro, catalogos = {}) {
-  const FILAS_DISENO = 500;
-  const FILAS_VALIDACION = 2000;
+  const totalFilasProductos = Math.max(0, Number(catalogos.totalFilasProductos) || 0);
+  const incluirEjemplo = catalogos.incluirEjemplo !== false;
+  const filasOcupadas = totalFilasProductos + (incluirEjemplo ? 1 : 0);
+  const FILAS_DISENO = Math.max(500, filasOcupadas + 50);
+  const FILAS_VALIDACION = Math.max(2000, filasOcupadas + 200);
   const totalCategorias = Number(catalogos.totalCategorias) || 0;
   const totalUnidades = Number(catalogos.totalUnidades) || 0;
   const totalKits = Number(catalogos.totalKits) || 0;
@@ -239,15 +242,16 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
 
     for (let r = 2; r <= FILAS_DISENO; r++) {
       const fila = hojaProductos.getRow(r);
+      const esFilaEjemplo = incluirEjemplo && r === 2;
       let colorFila;
-      if (r === 2) colorFila = 'FFE8F5E9'; // fila de ejemplo
+      if (esFilaEjemplo) colorFila = 'FFE8F5E9'; // fila de ejemplo
       else colorFila = r % 2 === 0 ? 'FFE3F0FC' : 'FFFFFFFF'; // filas alternadas
       for (let c = 1; c <= totalColumnas; c++) {
         const celda = fila.getCell(c);
         celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colorFila } };
         celda.border = BORDE_PLANTILLA;
         celda.alignment = { vertical: 'middle', wrapText: true };
-        if (r === 2) celda.font = { italic: true, color: { argb: 'FF2E5B34' } };
+        if (esFilaEjemplo) celda.font = { italic: true, color: { argb: 'FF2E5B34' } };
       }
     }
 
@@ -448,7 +452,12 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
   }
 }
 
-export async function generarPlantillaImportacionProductos({ conexion = pool } = {}) {
+async function generarLibroProductosExcel({
+  conexion = pool,
+  filasProductos = [],
+  incluirEjemplo = true,
+  tituloInstrucciones = 'Plantilla para importar productos desde Excel',
+} = {}) {
   const [marcasFilas] = await conexion.query(
     'SELECT marca_nombre FROM marca ORDER BY marca_nombre ASC'
   );
@@ -491,80 +500,95 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   }
   const listaCategorias = [...categorias, CATEGORIA_NUEVA_OPCION];
 
-  const categoriaEjemplo = categorias[0] || 'Abarrotes';
-  const unidadBaseEjemplo =
-    unidades.find((nombre) => normalizarTexto(nombre) === 'pieza') ||
-    unidades[0] ||
-    'Pieza';
-  const unidadContenidoEjemplo =
-    unidades.find((nombre) => normalizarTexto(nombre) === 'mililitro') ||
-    unidades.find((nombre) => nombre !== unidadBaseEjemplo) ||
-    'Mililitro';
-  const marcaEjemplo = marcas[0] || 'Marca de ejemplo';
+  let filaEjemplo = null;
+  if (incluirEjemplo) {
+    const categoriaEjemplo = categorias[0] || 'Abarrotes';
+    const unidadBaseEjemplo =
+      unidades.find((nombre) => normalizarTexto(nombre) === 'pieza') ||
+      unidades[0] ||
+      'Pieza';
+    const unidadContenidoEjemplo =
+      unidades.find((nombre) => normalizarTexto(nombre) === 'mililitro') ||
+      unidades.find((nombre) => nombre !== unidadBaseEjemplo) ||
+      'Mililitro';
+    const marcaEjemplo = marcas[0] || 'Marca de ejemplo';
 
-  // La fila de ejemplo se ignora al importar porque el nombre empieza con EJEMPLO.
-  const ejemploPorClave = {
-    nombre: 'EJEMPLO (borrar esta fila)',
-    sabor: null,
-    marca: marcaEjemplo,
-    categoria: categoriaEjemplo,
-    categoria_nueva: null,
-    unidad_base: unidadBaseEjemplo,
-    contenido: 473,
-    unidad_contenido: unidadContenidoEjemplo,
-    stock_minimo: 5,
-    dias_alerta: 30,
-    p1_precio: 15,
-    p1_mayoreo: 13.5,
-    p1_codigo: '7500000000001',
-    p2_kit: 'Caja',
-    p2_factor: 12,
-    p2_precio: 157,
-    p2_mayoreo: 152,
-    p2_codigo: null,
-    p3_kit: null,
-    p3_factor: null,
-    p3_precio: null,
-    p3_mayoreo: null,
-    p3_codigo: null,
-    stock_inicial: 24,
-    costo_unitario: 12.25,
-    proveedor: 'Proveedor de ejemplo',
-    codigo_lote: 'LOTE-EJEMPLO',
-    fecha_caducidad: null,
-    maneja_stock: 'Sí',
-    venta_granel: 'No',
-    activo: 'Sí',
-  };
+    // La fila de ejemplo se ignora al importar porque el nombre empieza con EJEMPLO.
+    const ejemploPorClave = {
+      nombre: 'EJEMPLO (borrar esta fila)',
+      sabor: null,
+      marca: marcaEjemplo,
+      categoria: categoriaEjemplo,
+      categoria_nueva: null,
+      unidad_base: unidadBaseEjemplo,
+      contenido: 473,
+      unidad_contenido: unidadContenidoEjemplo,
+      stock_minimo: 5,
+      dias_alerta: 30,
+      p1_precio: 15,
+      p1_mayoreo: 13.5,
+      p1_codigo: '7500000000001',
+      p2_kit: 'Caja',
+      p2_factor: 12,
+      p2_precio: 157,
+      p2_mayoreo: 152,
+      p2_codigo: null,
+      p3_kit: null,
+      p3_factor: null,
+      p3_precio: null,
+      p3_mayoreo: null,
+      p3_codigo: null,
+      stock_inicial: 24,
+      costo_unitario: 12.25,
+      proveedor: 'Proveedor de ejemplo',
+      codigo_lote: 'LOTE-EJEMPLO',
+      fecha_caducidad: null,
+      maneja_stock: 'Sí',
+      venta_granel: 'No',
+      activo: 'Sí',
+    };
+
+    filaEjemplo = COLUMNAS.map(([clave]) =>
+      Object.prototype.hasOwnProperty.call(ejemploPorClave, clave)
+        ? ejemploPorClave[clave]
+        : null
+    );
+  }
 
   const encabezados = COLUMNAS.map(([, encabezado]) => encabezado);
-  const filaEjemplo = COLUMNAS.map(([clave]) =>
-    Object.prototype.hasOwnProperty.call(ejemploPorClave, clave)
-      ? ejemploPorClave[clave]
-      : null
-  );
+  const filasHoja = [encabezados];
+  if (filaEjemplo) filasHoja.push(filaEjemplo);
+  filasHoja.push(...filasProductos);
 
-  const hojaProductos = XLSX.utils.aoa_to_sheet([encabezados, filaEjemplo]);
+  const hojaProductos = XLSX.utils.aoa_to_sheet(filasHoja);
   hojaProductos['!cols'] = COLUMNAS.map(([, encabezado]) => ({
     wch: Math.min(48, Math.max(16, encabezado.length + 2)),
   }));
   hojaProductos['!autofilter'] = {
     ref: XLSX.utils.encode_range({
       s: { r: 0, c: 0 },
-      e: { r: 1, c: COLUMNAS.length - 1 },
+      e: { r: Math.max(0, filasHoja.length - 1), c: COLUMNAS.length - 1 },
     }),
   };
 
+  const pasoEjemplo = incluirEjemplo
+    ? [
+        '2',
+        'La fila 2 es un EJEMPLO.',
+        'El sistema la ignora al importar porque su nombre empieza con EJEMPLO; puedes borrarla o dejarla.',
+      ]
+    : [
+        '2',
+        'Las filas siguientes son tus productos actuales.',
+        'En esta exportación, "Stock inicial" muestra el stock disponible actual; el costo, proveedor, lote y caducidad corresponden al lote principal del producto. Puedes agregar filas nuevas al final para importarlas.',
+      ];
+
   const filasInstrucciones = [
-    ['Plantilla para importar productos desde Excel', '', ''],
+    [tituloInstrucciones, '', ''],
     ['', '', ''],
     ['Cómo usarla', '', ''],
     ['1', 'Llena una fila por producto en la hoja "Productos".', 'No cambies los encabezados.'],
-    [
-      '2',
-      'La fila 2 es un EJEMPLO.',
-      'El sistema la ignora al importar porque su nombre empieza con EJEMPLO; puedes borrarla o dejarla.',
-    ],
+    pasoEjemplo,
     [
       '3',
       'Categoría, Unidad base y Unidad del contenido se eligen de la lista.',
@@ -687,11 +711,288 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     totalUnidades: unidades.length,
     totalKits: tiposKit.length,
     totalProveedores: proveedores.length,
+    totalFilasProductos: filasProductos.length,
+    incluirEjemplo,
   });
-  const buffer = Buffer.from(await libroEstilizado.xlsx.writeBuffer());
+  return Buffer.from(await libroEstilizado.xlsx.writeBuffer());
+}
 
+export async function generarPlantillaImportacionProductos({ conexion = pool } = {}) {
+  const buffer = await generarLibroProductosExcel({
+    conexion,
+    filasProductos: [],
+    incluirEjemplo: true,
+  });
   return {
     buffer,
     nombreArchivo: 'Plantilla_Productos.xlsx',
+  };
+}
+
+function normalizarTokenKit(valor) {
+  return normalizarTexto(valor).replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+const ALIAS_KITS_EXPORTACION = {
+  reja: ['reja', 'rja'],
+  caja: ['caja', 'cja', 'cj'],
+  paquete: ['paquete', 'pqt', 'paq', 'pqte', 'pqtes'],
+  bolsa: ['bolsa', 'bol'],
+  charola: ['charola', 'chr'],
+  costal: ['costal', 'cos', 'saco'],
+};
+
+function crearMapaKitsExportacion({ tiposKit = [], envasesFilas = [] } = {}) {
+  const mapa = new Map();
+  const registrar = (alias, kit) => {
+    const clave = normalizarTokenKit(alias);
+    if (clave && !mapa.has(clave)) mapa.set(clave, kit);
+  };
+  for (const kit of tiposKit) registrar(kit, kit);
+  for (const envase of envasesFilas) {
+    const nombreEnvase = textoLimpio(envase?.nombre);
+    if (!nombreEnvase) continue;
+    const kit =
+      tiposKit.find((nombre) => normalizarTokenKit(nombre) === normalizarTokenKit(nombreEnvase)) ||
+      nombreEnvase;
+    registrar(nombreEnvase, kit);
+    registrar(envase.abreviatura, kit);
+  }
+  for (const [nombreBase, alias] of Object.entries(ALIAS_KITS_EXPORTACION)) {
+    const kit =
+      tiposKit.find((nombre) => normalizarTokenKit(nombre) === nombreBase) ||
+      tiposKit.find((nombre) => alias.includes(normalizarTokenKit(nombre)));
+    if (!kit) continue;
+    for (const valor of [nombreBase, ...alias]) registrar(valor, kit);
+  }
+  return mapa;
+}
+
+function kitPorDefectoExportacion(tiposKit, unidadAbreviatura, esGranel) {
+  const buscar = (nombres) =>
+    tiposKit.find((nombre) => nombres.includes(normalizarTokenKit(nombre))) || '';
+  const unidad = normalizarTokenKit(unidadAbreviatura);
+  const unidadesPesoVolumen = [
+    'kg',
+    'g',
+    'mg',
+    'l',
+    'ml',
+    'gal',
+    'galon',
+    'kilogramo',
+    'gramo',
+    'miligramo',
+    'litro',
+    'mililitro',
+  ];
+  if (esGranel || unidadesPesoVolumen.includes(unidad)) {
+    return buscar(['costal', 'cos', 'saco', 'bolsa', 'bol']) || tiposKit[0] || '';
+  }
+  return buscar(['paquete', 'pqt', 'paq', 'pqte']) || tiposKit[0] || '';
+}
+
+function kitPresentacionExportacion(
+  nombrePresentacion,
+  { mapaKits, tiposKit, unidadAbreviatura, esGranel }
+) {
+  const tokens = normalizarTokenKit(nombrePresentacion).split(/\s+/).filter(Boolean);
+  for (const token of tokens) {
+    if (mapaKits.has(token)) return mapaKits.get(token);
+  }
+  return kitPorDefectoExportacion(tiposKit, unidadAbreviatura, esGranel);
+}
+
+function numeroExportacion(valor) {
+  if (valor === null || valor === undefined || valor === '') return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function elegirLotePrincipalExportacion(lotes) {
+  if (!lotes || lotes.length === 0) return null;
+  const vigentes = lotes.filter((lote) => Number(lote.vigente) === 1);
+  if (vigentes.length > 0) {
+    return [...vigentes].sort((a, b) => {
+      if (!a.fecha_caducidad && !b.fecha_caducidad) return a.id - b.id;
+      if (!a.fecha_caducidad) return 1;
+      if (!b.fecha_caducidad) return -1;
+      return (
+        String(a.fecha_caducidad).localeCompare(String(b.fecha_caducidad)) || a.id - b.id
+      );
+    })[0];
+  }
+  return [...lotes].sort((a, b) => b.id - a.id)[0];
+}
+
+function selloArchivoExportacion(fecha = new Date()) {
+  const pad = (numero) => String(numero).padStart(2, '0');
+  return (
+    `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}_` +
+    `${pad(fecha.getHours())}-${pad(fecha.getMinutes())}`
+  );
+}
+
+// Descarga todos los productos dados de alta con la misma estructura de la
+// plantilla de importación (hojas Productos, Instrucciones, Catálogos y Listas).
+export async function generarExportacionProductos({ conexion = pool } = {}) {
+  let envasesFilas = [];
+  try {
+    [envasesFilas] = await conexion.query(
+      'SELECT nombre, abreviatura FROM envase ORDER BY id ASC'
+    );
+  } catch (errorEnvases) {
+    envasesFilas = [];
+  }
+  const tiposKitCatalogo = listaUnica(envasesFilas, 'nombre');
+  const tiposKit = tiposKitCatalogo.length > 0 ? tiposKitCatalogo : [...KIT_TIPOS];
+  const mapaKits = crearMapaKitsExportacion({ tiposKit, envasesFilas });
+
+  const [productos] = await conexion.query(`
+    SELECT
+      p.id,
+      p.nombre,
+      p.sabor,
+      p.nombre_completo,
+      m.marca_nombre,
+      c.categoria,
+      ub.unidad_nombre AS unidad_base,
+      ub.abreviatura AS unidad_base_abreviatura,
+      p.contenido,
+      uc.unidad_nombre AS unidad_contenido,
+      p.stock_minimo,
+      p.dias_alerta_caducidad,
+      p.maneja_stock,
+      p.es_granel,
+      p.activo,
+      COALESCE(sp.stock_base, 0) AS stock_base
+    FROM productos p
+    LEFT JOIN marca m ON m.id = p.id_marca
+    LEFT JOIN categoria c ON c.id = p.id_categoria
+    LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
+    LEFT JOIN unidad uc ON uc.id = p.id_unidad_contenido
+    LEFT JOIN v_stock_producto sp ON sp.id_producto = p.id
+    ORDER BY p.nombre_completo ASC, p.id ASC
+  `);
+
+  const [presentaciones] = await conexion.query(`
+    SELECT
+      pr.id,
+      pr.id_producto,
+      pr.nombre,
+      pr.factor,
+      pr.codigo_barras,
+      pr.precio_venta,
+      pr.precio_mayorista
+    FROM presentaciones pr
+    WHERE pr.activo = 1
+    ORDER BY pr.id_producto ASC, pr.factor ASC, pr.id ASC
+  `);
+
+  const [lotes] = await conexion.query(`
+    SELECT
+      l.id,
+      l.id_producto,
+      l.codigo_lote,
+      l.proveedor,
+      DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
+      l.costo_unitario,
+      l.cantidad_inicial,
+      l.cantidad_disponible,
+      l.estado,
+      (l.estado = 'disponible' AND (l.fecha_caducidad IS NULL OR l.fecha_caducidad >= CURDATE())) AS vigente
+    FROM lotes l
+    ORDER BY l.id_producto ASC, l.id ASC
+  `);
+
+  const presentacionesPorProducto = new Map();
+  for (const pr of presentaciones) {
+    if (!presentacionesPorProducto.has(pr.id_producto)) {
+      presentacionesPorProducto.set(pr.id_producto, []);
+    }
+    presentacionesPorProducto.get(pr.id_producto).push(pr);
+  }
+  const lotesPorProducto = new Map();
+  for (const lote of lotes) {
+    if (!lotesPorProducto.has(lote.id_producto)) {
+      lotesPorProducto.set(lote.id_producto, []);
+    }
+    lotesPorProducto.get(lote.id_producto).push(lote);
+  }
+
+  const filasProductos = productos.map((p) => {
+    const prs = presentacionesPorProducto.get(p.id) ?? [];
+    const p1 = prs.find((pr) => Number(pr.factor) === 1) || null;
+    const esGranel = Number(p.es_granel) === 1;
+    // La plantilla solo admite una presentación para productos a granel.
+    const kits = esGranel
+      ? []
+      : prs
+          .filter((pr) => Number(pr.factor) > 1)
+          .sort((a, b) => Number(a.factor) - Number(b.factor) || Number(a.id) - Number(b.id))
+          .slice(0, 2);
+    const [p2, p3] = kits;
+    const lote = elegirLotePrincipalExportacion(lotesPorProducto.get(p.id) ?? []);
+    const codigo = (pr) => (pr?.codigo_barras ? String(pr.codigo_barras) : null);
+    const kit = (pr) =>
+      pr
+        ? kitPresentacionExportacion(pr.nombre, {
+            mapaKits,
+            tiposKit,
+            unidadAbreviatura: p.unidad_base_abreviatura,
+            esGranel,
+          })
+        : null;
+
+    const datos = {
+      nombre: p.nombre,
+      sabor: p.sabor || null,
+      marca: p.marca_nombre || null,
+      categoria: p.categoria || null,
+      categoria_nueva: null,
+      unidad_base: p.unidad_base || null,
+      contenido: numeroExportacion(p.contenido),
+      unidad_contenido: p.unidad_contenido || null,
+      stock_minimo: numeroExportacion(p.stock_minimo),
+      dias_alerta: numeroExportacion(p.dias_alerta_caducidad),
+      p1_precio: p1 ? numeroExportacion(p1.precio_venta) : null,
+      p1_mayoreo: p1 ? numeroExportacion(p1.precio_mayorista) : null,
+      p1_codigo: codigo(p1),
+      p2_kit: kit(p2),
+      p2_factor: p2 ? numeroExportacion(p2.factor) : null,
+      p2_precio: p2 ? numeroExportacion(p2.precio_venta) : null,
+      p2_mayoreo: p2 ? numeroExportacion(p2.precio_mayorista) : null,
+      p2_codigo: codigo(p2),
+      p3_kit: kit(p3),
+      p3_factor: p3 ? numeroExportacion(p3.factor) : null,
+      p3_precio: p3 ? numeroExportacion(p3.precio_venta) : null,
+      p3_mayoreo: p3 ? numeroExportacion(p3.precio_mayorista) : null,
+      p3_codigo: codigo(p3),
+      stock_inicial: numeroExportacion(p.stock_base) ?? 0,
+      costo_unitario: lote ? numeroExportacion(lote.costo_unitario) : null,
+      proveedor: lote?.proveedor || null,
+      codigo_lote: lote?.codigo_lote || null,
+      fecha_caducidad: lote?.fecha_caducidad || null,
+      maneja_stock: Number(p.maneja_stock) === 1 ? 'Sí' : 'No',
+      venta_granel: esGranel ? 'Sí' : 'No',
+      activo: Number(p.activo) === 1 ? 'Sí' : 'No',
+    };
+
+    return COLUMNAS.map(([clave]) =>
+      Object.prototype.hasOwnProperty.call(datos, clave) ? datos[clave] : null
+    );
+  });
+
+  const buffer = await generarLibroProductosExcel({
+    conexion,
+    filasProductos,
+    incluirEjemplo: false,
+    tituloInstrucciones: 'Productos exportados desde el POS',
+  });
+
+  return {
+    buffer,
+    nombreArchivo: `Productos_${selloArchivoExportacion()}.xlsx`,
+    totalProductos: filasProductos.length,
   };
 }

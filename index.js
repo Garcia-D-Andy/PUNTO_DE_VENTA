@@ -27,7 +27,10 @@ import {
   ErrorImportacion,
   LIMITE_ARCHIVO_IMPORTACION,
 } from './importar_productos.js';
-import { generarPlantillaImportacionProductos } from './plantilla_productos.js';
+import {
+  generarExportacionProductos,
+  generarPlantillaImportacionProductos,
+} from './plantilla_productos.js';
 
 //creamos la aplicación
 const app = express();
@@ -4428,6 +4431,15 @@ function exigirAdminGeneralImportacion(req, res, next) {
   return next();
 }
 
+function exigirAdminGeneralExportacion(req, res, next) {
+  if (!req.usuario?.esAdminGeneral) {
+    return res.status(403).json({
+      error: 'La exportación de productos a Excel es exclusiva del administrador general.',
+    });
+  }
+  return next();
+}
+
 function nombreArchivoImportacion(req) {
   const crudo = String(req.headers['x-nombre-archivo'] || '').trim();
   if (!crudo) return 'productos.xlsx';
@@ -4475,6 +4487,34 @@ app.get(
       console.error('Error al generar la plantilla de importación:', error);
       res.status(500).json({
         error: 'No se pudo generar la plantilla de Excel: ' + (error?.message || 'error desconocido'),
+      });
+    }
+  }
+);
+
+// Descarga todos los productos dados de alta en Excel con la misma
+// estructura de la plantilla de importación (solo administrador general).
+app.get(
+  '/api/productos/exportar',
+  exigirAdminGeneralExportacion,
+  async (req, res) => {
+    try {
+      const { buffer, nombreArchivo } = await generarExportacionProductos();
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${nombreArchivo}"; filename*=UTF-8''${encodeURIComponent(nombreArchivo)}`
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Length', buffer.length);
+      res.send(buffer);
+    } catch (error) {
+      console.error('Error al exportar productos a Excel:', error);
+      res.status(500).json({
+        error: 'No se pudo exportar los productos a Excel: ' + (error?.message || 'error desconocido'),
       });
     }
   }

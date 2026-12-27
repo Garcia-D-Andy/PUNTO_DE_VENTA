@@ -29,6 +29,7 @@ const botonAgregarGranel = document.querySelector("#abrirAgregarGranel");
 const mensajePagina = document.querySelector("#mensajePagina");
 
 // Elementos de la ventana flotante de importación desde Excel (solo admin general)
+const botonExportarProductos = document.querySelector("#descargarProductosExcel");
 const botonImportarProductos = document.querySelector("#abrirImportarProductos");
 const modalImportarProductos = document.querySelector("#modalImportarProductos");
 const modalImportarVentana = modalImportarProductos?.querySelector(".modalImportarVentana");
@@ -5962,6 +5963,7 @@ let archivoImportarSeleccionado = null;
 let revisionImportacion = null;
 let importandoProductos = false;
 let descargandoPlantillaImportacion = false;
+let exportandoProductos = false;
 let focoAntesDeImportar = null;
 
 function formatearEntero(valor) {
@@ -6276,6 +6278,67 @@ function renderizarRevisionImportacion(revision) {
   }
 }
 
+async function descargarProductosExcel() {
+  if (exportandoProductos) return;
+  exportandoProductos = true;
+  if (botonExportarProductos) {
+    botonExportarProductos.disabled = true;
+    botonExportarProductos.textContent = "Generando Excel...";
+  }
+  mostrarMensajePagina("Generando Excel con los productos dados de alta...", "info", 7000);
+
+  try {
+    const respuesta = await fetch("/api/productos/exportar", { cache: "no-store" });
+    if (!respuesta.ok) {
+      let cuerpo = {};
+      try {
+        cuerpo = await respuesta.json();
+      } catch (errorJson) {
+        cuerpo = {};
+      }
+      throw new Error(cuerpo.error || `No se pudo exportar (HTTP ${respuesta.status}).`);
+    }
+
+    const blob = await respuesta.blob();
+    let nombreArchivo = "Productos.xlsx";
+    const contenidoDisposicion = respuesta.headers.get("Content-Disposition") || "";
+    const coincidencia = /filename="([^"]+)"/i.exec(contenidoDisposicion);
+    if (coincidencia && coincidencia[1]) {
+      nombreArchivo = coincidencia[1];
+    }
+
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    enlace.rel = "noopener";
+    enlace.style.display = "none";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+    mostrarMensajePagina(
+      `Se descargó "${nombreArchivo}" con los productos dados de alta.`,
+      "exito",
+      8000
+    );
+  } catch (error) {
+    console.error("Error al exportar productos a Excel:", error);
+    mostrarMensajePagina(
+      error.message || "No se pudo exportar los productos a Excel.",
+      "error",
+      9000
+    );
+  } finally {
+    exportandoProductos = false;
+    if (botonExportarProductos) {
+      botonExportarProductos.disabled = false;
+      botonExportarProductos.textContent = "Exportar productos (Excel)";
+    }
+  }
+}
+
 async function descargarPlantillaImportacion() {
   if (importandoProductos || descargandoPlantillaImportacion) return;
   descargandoPlantillaImportacion = true;
@@ -6548,6 +6611,20 @@ if (botonImportarProductos && modalImportarProductos) {
     })
     .catch(() => {
       botonImportarProductos.hidden = true;
+    });
+}
+
+if (botonExportarProductos) {
+  botonExportarProductos.addEventListener("click", descargarProductosExcel);
+  Promise.resolve(window.sesionLista)
+    .then((usuario) => {
+      const administradorGeneral = Boolean(
+        usuario?.es_admin_general ?? window.sesionUsuario?.es_admin_general
+      );
+      botonExportarProductos.hidden = !administradorGeneral;
+    })
+    .catch(() => {
+      botonExportarProductos.hidden = true;
     });
 }
 
