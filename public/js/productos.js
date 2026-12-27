@@ -12,6 +12,12 @@ const IMAGEN_RESPALDO =
   (window.TEMAS_POS || {})[document.documentElement.dataset.tema]?.respaldo ||
   "/img/productos/sin-imagen.svg";
 
+// Formato del contenido y vista previa de tarjetas (igual que en Caja).
+const FORMATO_CONTENIDO_PREVIEW = new Intl.NumberFormat("es-MX", {
+  maximumFractionDigits: 3,
+  useGrouping: false,
+});
+
 // Elementos de la lista
 const listaProductos = document.querySelector("#listaProductos");
 const contadorProductos = document.querySelector("#contadorProductos");
@@ -98,6 +104,8 @@ const labelStock = document.querySelector("#labelStock");
 const formMensaje = document.querySelector("#formMensaje");
 const botonSecundarioForm = document.querySelector("#botonSecundarioForm");
 const btnGuardar = document.querySelector("#guardarProducto");
+const previsualizacionTarjetas = document.querySelector("#previsualizacionTarjetas");
+const previsualizacionContador = document.querySelector("#previsualizacionContador");
 
 // Elementos de la ventana flotante de confirmación
 const modalConfirmarCambios = document.querySelector("#modalConfirmarCambios");
@@ -283,6 +291,7 @@ function crearControladorImagen({
       vacioEl.hidden = false;
     }
     actualizarBotones();
+    programarActualizarPrevisualizacionTarjetas();
   };
 
   btnSubir?.addEventListener("click", () => {
@@ -1218,6 +1227,214 @@ function actualizarNombresPresentaciones() {
     }
   });
   actualizarOpcionesPresentaciones();
+  programarActualizarPrevisualizacionTarjetas();
+}
+
+// ------------------------------------------------------------
+// Vista previa en tiempo real de las tarjetas en Caja
+// ------------------------------------------------------------
+let previsualizacionPendiente = false;
+
+function programarActualizarPrevisualizacionTarjetas() {
+  if (!previsualizacionTarjetas || previsualizacionPendiente) return;
+  previsualizacionPendiente = true;
+  const ejecutar = () => {
+    previsualizacionPendiente = false;
+    actualizarPrevisualizacionTarjetas();
+  };
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(ejecutar);
+  } else {
+    window.setTimeout(ejecutar, 16);
+  }
+}
+
+function normalizarPrecioMayoristaPrevisualizacion(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero >= 0
+    ? Math.round((numero + Number.EPSILON) * 10000) / 10000
+    : null;
+}
+
+function textoNombreTarjetaPrevisualizacion(nombreProducto, contenido, unidadContenido) {
+  const producto = String(nombreProducto ?? "").trim();
+  const numeroContenido = Number(contenido);
+  const unidad = String(unidadContenido ?? "").trim();
+  if (
+    !producto ||
+    !Number.isFinite(numeroContenido) ||
+    numeroContenido <= 0 ||
+    !unidad
+  ) {
+    return producto;
+  }
+  const sufijo = `${FORMATO_CONTENIDO_PREVIEW.format(numeroContenido)} ${unidad}`;
+  const escapado = sufijo
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\s+/g, "\\s+");
+  const patron = new RegExp(`\\s*${escapado}\\s*$`, "i");
+  if (!patron.test(producto)) return producto;
+  const recorte = producto.replace(patron, "").trim();
+  return recorte || producto;
+}
+
+function crearTarjetaPrevisualizacion(datos) {
+  const card = document.createElement("div");
+  card.className = "productCard productoPreviewCard";
+  if (!datos.tieneNombre) card.classList.add("productoPreviewCardSinNombre");
+  card.dataset.producto = datos.productoNombre || "Nombre del producto";
+  card.dataset.presentacion = datos.presentacion;
+
+  const esGranel = Boolean(datos.esGranel);
+  const nombreVisible = datos.productoNombre || "Nombre del producto";
+
+  const imageCard = document.createElement("div");
+  imageCard.className = "imageCard";
+  imageCard.appendChild(
+    crearImagen(
+      datos.imagen_url,
+      `${nombreVisible} ${datos.presentacion}`,
+      "imageCardProperties"
+    )
+  );
+
+  const badge = document.createElement("span");
+  badge.className = "presentacionBadge";
+  const textoPresentacion = esGranel ? "Granel" : String(datos.presentacion ?? "");
+  badge.textContent = textoPresentacion;
+  badge.title = textoPresentacion;
+
+  let badgeContenido = null;
+  if (!esGranel && datos.contenidoTexto) {
+    badgeContenido = document.createElement("span");
+    badgeContenido.className = "presentacionBadge contenidoBadge";
+    badgeContenido.textContent = datos.contenidoTexto;
+    badgeContenido.title = `Contenido: ${datos.contenidoTexto}`;
+  }
+
+  const textContainer = document.createElement("div");
+  textContainer.className = "textCardContainer";
+
+  const nombre = document.createElement("div");
+  nombre.className = "textCard";
+  nombre.textContent = nombreVisible;
+
+  const precio = document.createElement("div");
+  const valorMenudeo = Number(datos.precio_venta);
+  const precioMenudeoValor =
+    Number.isFinite(valorMenudeo) && valorMenudeo >= 0 ? valorMenudeo : 0;
+  const precioMayoreoValor = normalizarPrecioMayoristaPrevisualizacion(
+    datos.precio_mayorista
+  );
+  const sufijoPrecio = esGranel
+    ? precioMayoreoValor !== null
+      ? "/kg"
+      : " / kg"
+    : "";
+  const textoMenudeo = `$${precioMenudeoValor.toFixed(2)}${sufijoPrecio}`;
+
+  if (precioMayoreoValor !== null) {
+    precio.className = "textCard2 preciosTarjeta";
+    const textoMayoreo = `$${precioMayoreoValor.toFixed(2)}${sufijoPrecio}`;
+    const menudeo = document.createElement("span");
+    menudeo.className = "precioMenudeo";
+    menudeo.textContent = textoMenudeo;
+    menudeo.title = `Precio menudeo: ${textoMenudeo}`;
+    const mayoreo = document.createElement("span");
+    mayoreo.className = "precioMayoreo";
+    mayoreo.textContent = textoMayoreo;
+    mayoreo.title = `Precio mayoreo: ${textoMayoreo}`;
+    precio.append(menudeo, mayoreo);
+  } else {
+    precio.className = "textCard2 precioUnico";
+    precio.textContent = textoMenudeo;
+    precio.title = `Precio menudeo: ${textoMenudeo}`;
+  }
+
+  textContainer.append(nombre, precio);
+  card.append(imageCard, badge);
+  if (badgeContenido) imageCard.appendChild(badgeContenido);
+  card.appendChild(textContainer);
+  return card;
+}
+
+function actualizarPrevisualizacionTarjetas() {
+  if (!previsualizacionTarjetas || !formProducto) return;
+
+  const inputNombre = formProducto.querySelector('[name="nombre"]');
+  const nombreProducto = String(inputNombre?.value ?? "").trim();
+  const esGranel = Boolean(esGranelCheckbox?.checked);
+  const fragmento = document.createDocumentFragment();
+  let cantidad = 0;
+
+  if (esGranel) {
+    const filas = [...presentacionesContenedor.children];
+    const imagen = String(
+      filas[0]?.querySelector(".presImagen")?.value ?? ""
+    ).trim();
+    fragmento.appendChild(
+      crearTarjetaPrevisualizacion({
+        productoNombre: textoNombreTarjetaPrevisualizacion(nombreProducto, null, ""),
+        tieneNombre: Boolean(nombreProducto),
+        presentacion: "Granel",
+        imagen_url: imagen,
+        precio_venta: precioKiloInput?.value ?? "",
+        precio_mayorista: precioMayoristaKiloInput?.value ?? "",
+        contenidoTexto: "",
+        esGranel: true,
+      })
+    );
+    cantidad = 1;
+  } else {
+    const inputContenido = formProducto.querySelector('[name="contenido"]');
+    const contenidoNumero = Number(inputContenido?.value ?? "");
+    const opcionUnidad =
+      selectUnidadContenido?.options?.[selectUnidadContenido.selectedIndex];
+    const unidadContenido =
+      opcionUnidad && opcionUnidad.value
+        ? String(opcionUnidad.dataset.abreviatura || opcionUnidad.textContent || "").trim()
+        : "";
+    const hayContenido =
+      Number.isFinite(contenidoNumero) && contenidoNumero > 0 && Boolean(unidadContenido);
+    const contenidoTexto = hayContenido
+      ? `${FORMATO_CONTENIDO_PREVIEW.format(contenidoNumero)} ${unidadContenido}`
+      : "";
+    const nombreVisible = textoNombreTarjetaPrevisualizacion(
+      nombreProducto,
+      hayContenido ? contenidoNumero : null,
+      unidadContenido
+    );
+
+    [...presentacionesContenedor.children].forEach((fila, indice) => {
+      const presentacion =
+        String(fila.querySelector(".presNombre")?.value ?? "").trim() ||
+        `Presentación ${indice + 1}`;
+      fragmento.appendChild(
+        crearTarjetaPrevisualizacion({
+          productoNombre: nombreVisible,
+          tieneNombre: Boolean(nombreProducto),
+          presentacion,
+          imagen_url: fila.querySelector(".presImagen")?.value ?? "",
+          precio_venta: fila.querySelector(".presPrecio")?.value ?? "",
+          precio_mayorista: fila.querySelector(".presMayorista")?.value ?? "",
+          contenidoTexto,
+          esGranel: false,
+        })
+      );
+      cantidad++;
+    });
+  }
+
+  previsualizacionTarjetas.replaceChildren(fragmento);
+  if (previsualizacionContador) {
+    previsualizacionContador.textContent =
+      cantidad === 0
+        ? "Sin presentaciones"
+        : cantidad === 1
+          ? "1 tarjeta"
+          : `${cantidad} tarjetas`;
+  }
 }
 
 let unidadBasePrevia = "";
@@ -1936,6 +2153,7 @@ function mostrarModalProducto() {
   limpiarCamposInvalidosFormulario();
   modalProducto.hidden = false;
   document.body.classList.add("modalAbierto");
+  programarActualizarPrevisualizacionTarjetas();
 }
 
 function cerrarModalProducto() {
@@ -4826,6 +5044,9 @@ async function inicializar() {
 
   await cargarProductos();
 }
+
+formProducto.addEventListener("input", programarActualizarPrevisualizacionTarjetas);
+formProducto.addEventListener("change", programarActualizarPrevisualizacionTarjetas);
 
 inicializar();
 

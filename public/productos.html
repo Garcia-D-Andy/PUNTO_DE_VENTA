@@ -14,8 +14,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
-    <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-p2-precios" />
+    <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-tarjetas" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-preview-tarjetas" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -142,12 +142,13 @@
          ============================================================ -->
     <div class="modalFondo" id="modalProducto" hidden>
       <div
-        class="modalVentana"
+        class="modalVentana modalVentanaProducto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tituloFormProducto"
       >
-        <div class="productoFormScroll">
+        <div class="productoFormLayout">
+          <div class="productoFormScroll">
           <div class="formHeader formHeaderFila">
             <div>
               <h2 id="tituloFormProducto">Agregar producto</h2>
@@ -419,6 +420,15 @@
               <button type="submit" class="botonPrimario" id="guardarProducto">Guardar producto</button>
             </div>
           </form>
+          </div>
+          <aside class="productoPreviewPanel" aria-label="Vista previa de las tarjetas en Caja">
+            <div class="productoPreviewHeader">
+              <h3>Vista previa en Caja</h3>
+              <p>Así se verán las tarjetas en el catálogo.</p>
+              <span class="productoPreviewContador" id="previsualizacionContador" aria-live="polite"></span>
+            </div>
+            <div class="productoPreviewGrid" id="previsualizacionTarjetas"></div>
+          </aside>
         </div>
       </div>
     </div>
@@ -963,7 +973,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-p2-precios"></script>
+    <script src="js/productos.js?v=20261227-preview-tarjetas"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

@@ -434,6 +434,123 @@ body.modalAbierto {
   scrollbar-color: var(--lineas) var(--primary);
 }
 
+/* ============================================================
+   Ventana de producto con vista previa de tarjetas en Caja
+   ============================================================ */
+.modalVentana.modalVentanaProducto {
+  width: min(1160px, 100%);
+}
+
+.productoFormLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  width: 100%;
+  max-height: calc(100vh - 36px);
+  min-height: 0;
+}
+
+.productoFormLayout .productoFormScroll {
+  min-width: 0;
+}
+
+.productoPreviewPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  max-height: calc(100vh - 36px);
+  padding: 18px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--lineas);
+  background-color: rgba(var(--lineasRgb), 0.12);
+  box-sizing: border-box;
+}
+
+.productoPreviewHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.productoPreviewHeader h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--colorOscuro);
+}
+
+.productoPreviewHeader p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--colorOscuro);
+  opacity: 0.8;
+}
+
+.productoPreviewContador {
+  font-size: 0.76rem;
+  font-weight: bold;
+  color: var(--colorOscuro);
+  opacity: 0.85;
+}
+
+.productoPreviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.productoPreviewGrid .productCard {
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.productoPreviewGrid .productCard:hover {
+  transform: none;
+}
+
+.productoPreviewGrid .imageCard {
+  height: 96px;
+}
+
+.productoPreviewGrid .productoPreviewCardSinNombre .textCard {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+@media (max-width: 900px) {
+  .modalVentana.modalVentanaProducto {
+    width: 100%;
+  }
+
+  .productoFormLayout {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
+  }
+
+  .productoFormLayout .productoFormScroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .productoPreviewPanel {
+    order: -1;
+    max-height: none;
+    overflow: visible;
+    padding: 14px;
+    border-left: 0;
+    border-bottom: 1px solid var(--lineas);
+  }
+}
+
 .formHeaderFila {
   display: flex;
   align-items: flex-start;
