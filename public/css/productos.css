@@ -563,10 +563,6 @@ body.modalAbierto {
   align-items: end;
 }
 
-.filaPrincipalBase .campoMayoristaPresentacion {
-  padding-top: 0;
-}
-
 .ayuda {
   margin: 0;
   font-size: 0.78rem;
@@ -1201,11 +1197,15 @@ body.modalAbierto {
 }
 
 .campoMayoristaPresentacion {
-  padding-top: 2px;
+  padding-top: 0;
 }
 
 .filaContienePresentacion {
   padding-top: 2px;
+}
+
+.filaContienePresentacion .presFactorResumen {
+  grid-column: 1 / -1;
 }
 
 .presFactorResumen {

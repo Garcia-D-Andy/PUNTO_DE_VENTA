@@ -1170,7 +1170,7 @@ function actualizarNombresPresentaciones() {
       if (factorEtiqueta) factorEtiqueta.textContent = `Total ${abrevBaseMostrar} *`;
       if (precioEtiqueta) precioEtiqueta.textContent = `Precio menudeo por ${abrevBaseMostrar} *`;
       if (mayoristaEtiqueta) {
-        mayoristaEtiqueta.textContent = `Precio de mayoreo por ${abrevBaseMostrar} (opcional)`;
+        mayoristaEtiqueta.textContent = "Precio mayoreo (opcional)";
       }
     } else {
       if (campoIdentidad) campoIdentidad.hidden = false;
@@ -1194,12 +1194,12 @@ function actualizarNombresPresentaciones() {
       }
       if (factorEtiqueta) factorEtiqueta.textContent = `Total ${abrevBaseMostrar} *`;
       if (precioEtiqueta) {
-        precioEtiqueta.textContent = `Precio de ${tipo ? tipo.nombre.toLowerCase() : "kit"} *`;
+        precioEtiqueta.textContent = `Precio menudeo por ${
+          tipo ? tipo.nombre.toLowerCase() : "kit"
+        } *`;
       }
       if (mayoristaEtiqueta) {
-        mayoristaEtiqueta.textContent = `Precio de mayoreo por ${
-          tipo ? tipo.nombre.toLowerCase() : "kit"
-        } (opcional)`;
+        mayoristaEtiqueta.textContent = "Precio mayoreo (opcional)";
       }
       const baseFila = filaBasePresentacion(filas, indice);
       const baseIndice = baseFila ? filas.indexOf(baseFila) : -1;
@@ -1593,7 +1593,7 @@ function crearFilaPresentacion(datos = {}) {
   campoMayorista.className = "campoMayoristaPresentacion";
   const etiquetaMayorista = document.createElement("span");
   etiquetaMayorista.className = "presMayoristaEtiqueta";
-  etiquetaMayorista.textContent = "Precio de mayoreo por pz (opcional)";
+  etiquetaMayorista.textContent = "Precio mayoreo (opcional)";
   campoMayorista.append(etiquetaMayorista, inputMayorista);
 
   const inputImagen = document.createElement("input");
@@ -1654,12 +1654,14 @@ function crearFilaPresentacion(datos = {}) {
   campoImagenPres.append(inputImagen, etiquetaImagenPres, uploaderPres);
 
   const campoPrecioPres = document.createElement("label");
+  campoPrecioPres.className = "campoPrecioPresentacion";
   const etiquetaPrecioPres = document.createElement("span");
   etiquetaPrecioPres.className = "presPrecioEtiqueta";
   etiquetaPrecioPres.textContent = "Precio menudeo por pz *";
   campoPrecioPres.append(etiquetaPrecioPres, inputPrecio);
 
   const campoFactorPres = document.createElement("label");
+  campoFactorPres.className = "campoFactorPresentacion";
   const etiquetaFactorPres = document.createElement("span");
   etiquetaFactorPres.className = "presFactorEtiqueta";
   etiquetaFactorPres.textContent = "Total pz *";
@@ -1677,17 +1679,18 @@ function crearFilaPresentacion(datos = {}) {
   inputContiene.placeholder = "Ej. 40";
   inputContiene.value = datos.contiene ?? "";
 
+  // El select de la presentación base se conserva oculto para el cálculo;
+  // visualmente ya no se muestra porque la base es fija (P2->P1, P3->P2).
   const selectDe = document.createElement("select");
   selectDe.className = "presDe";
+  selectDe.hidden = true;
 
   const resumenFactor = document.createElement("span");
   resumenFactor.className = "presFactorResumen";
-  resumenFactor.textContent = "Escribe cuánto contiene y elige de qué presentación.";
-
-  const campoDe = crearCampo("De *", selectDe);
-  campoDe.append(resumenFactor);
+  resumenFactor.textContent = "Escribe cuánto contiene.";
 
   const campoContiene = document.createElement("label");
+  campoContiene.className = "campoContienePresentacion";
   const etiquetaContiene = document.createElement("span");
   etiquetaContiene.className = "presContieneEtiqueta";
   etiquetaContiene.textContent = "Contiene *";
@@ -1695,7 +1698,7 @@ function crearFilaPresentacion(datos = {}) {
 
   const filaContiene = document.createElement("div");
   filaContiene.className = "filaDos filaContienePresentacion";
-  filaContiene.append(campoContiene, campoDe);
+  filaContiene.append(campoContiene, resumenFactor);
 
   inputContiene.addEventListener("input", recalcularFactoresPresentaciones);
   selectDe.addEventListener("change", recalcularFactoresPresentaciones);
@@ -1712,7 +1715,7 @@ function crearFilaPresentacion(datos = {}) {
   filaSecundaria.className = "filaDos";
   filaSecundaria.append(campoCodigoPres, campoImagenPres);
 
-  fila.append(header, filaPrincipal, filaContiene, filaSecundaria, campoMayorista);
+  fila.append(header, filaPrincipal, filaContiene, filaSecundaria, campoMayorista, selectDe);
   return fila;
 }
 
@@ -1833,32 +1836,50 @@ function renumerarPresentaciones() {
 
     const factorInput = fila.querySelector(".presFactor");
     factorInput.readOnly = true;
-    const filaPrincipal = fila.querySelector(".filaPrincipal");
-    const campoMayorista = fila.querySelector(".campoMayoristaPresentacion");
     if (indice === 0) {
       factorInput.value = "1";
       factorInput.title = `La presentación 1 (${abreviaturaBaseActual()}) siempre tiene factor 1`;
-      // En la Presentación 1, Total Pz, Precio menudeo y Precio mayoreo van
-      // en la misma fila.
-      if (filaPrincipal && campoMayorista) {
-        filaPrincipal.appendChild(campoMayorista);
-      }
     } else {
       factorInput.title =
         "El total se calcula automáticamente con la cantidad y la presentación anterior";
     }
 
+    // Estructura de cada presentación:
+    //  P1: [Total Pz] [Precio menudeo] [Precio mayoreo]
+    //  P2/P3: [Envase] [Precio menudeo] [Precio mayoreo]
+    //         [Contiene] [Total Pz calculado] y debajo el resumen
+    const filaPrincipal = fila.querySelector(".filaPrincipal");
     const filaContiene = fila.querySelector(".filaContienePresentacion");
-    if (filaContiene) filaContiene.hidden = indice === 0;
+    const campoIdentidad = fila.querySelector(".presCampoIdentidad");
+    const campoFactorPres = fila.querySelector(".campoFactorPresentacion");
+    const campoPrecioPres = fila.querySelector(".campoPrecioPresentacion");
+    const campoContiene = fila.querySelector(".campoContienePresentacion");
+    const campoMayorista = fila.querySelector(".campoMayoristaPresentacion");
+    const resumenFactor = fila.querySelector(".presFactorResumen");
+    if (filaPrincipal) {
+      filaPrincipal.replaceChildren();
+      if (campoIdentidad) filaPrincipal.append(campoIdentidad);
+      if (indice === 0) {
+        if (campoFactorPres) filaPrincipal.append(campoFactorPres);
+      }
+      if (campoPrecioPres) filaPrincipal.append(campoPrecioPres);
+      if (campoMayorista) filaPrincipal.append(campoMayorista);
+    }
+    if (filaContiene) {
+      filaContiene.replaceChildren();
+      if (campoContiene) filaContiene.append(campoContiene);
+      if (indice > 0) {
+        if (campoFactorPres) filaContiene.append(campoFactorPres);
+      }
+      if (resumenFactor) filaContiene.append(resumenFactor);
+      filaContiene.hidden = indice === 0;
+    }
 
     // Cada presentación puede tener su propio precio de mayoreo:
     // pz en presentación 1 o caja/paquete en presentaciones con factor mayor a 1.
     const etiquetaMayorista = fila.querySelector(".presMayoristaEtiqueta");
     if (etiquetaMayorista) {
-      etiquetaMayorista.textContent =
-        indice === 0
-          ? "Precio de mayoreo por pz (opcional)"
-          : "Precio de mayoreo por caja/paquete (opcional)";
+      etiquetaMayorista.textContent = "Precio mayoreo (opcional)";
     }
 
     // La presentación 1 (Pz) es la única obligatoria; las demás se pueden quitar
