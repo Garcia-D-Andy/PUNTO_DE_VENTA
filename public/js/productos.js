@@ -151,6 +151,7 @@ const previsualizacionContador = document.querySelector("#previsualizacionContad
 const productoFormLayout = modalProducto?.querySelector(".productoFormLayout");
 const productoPreviewPanel = document.querySelector("#panelPreviewProducto");
 const togglePreviewProducto = document.querySelector("#togglePreviewProducto");
+const productoPreviewBackdrop = document.querySelector("#cerrarPreviewProducto");
 const previsualizacionContadorTab = document.querySelector("#previsualizacionContadorTab");
 
 // Elementos de la ventana flotante de confirmación
@@ -1721,8 +1722,6 @@ function actualizarNombresPresentaciones() {
 // Vista previa en tiempo real de las tarjetas en Caja
 // ------------------------------------------------------------
 let previsualizacionPendiente = false;
-let ignorarScrollPreviewProducto = false;
-let temporizadorIgnorarScrollPreview = null;
 
 // Calcula el ancho real que tienen las tarjetas en el grid de Caja para el
 // ancho de pantalla actual, y lo aplica a la vista previa.
@@ -1776,9 +1775,9 @@ function programarActualizarPrevisualizacionTarjetas() {
   }
 }
 
-// En tableta/celular la vista previa se muestra como una pestaña plegable.
-// Al abrirla se coloca arriba del formulario y se vuelve a ocultar en cuanto
-// el usuario empieza a capturar datos o interactúa con el formulario.
+// En tableta/celular la vista previa se muestra en una pestaña lateral derecha
+// que flota encima del formulario sin cambiar su tamaño. Al pulsarla se abre
+// un panel superpuesto y se retrae al pulsarla de nuevo o al tocar fuera de él.
 function actualizarEstadoPreviewProducto(abierta) {
   if (!productoFormLayout) return;
   const estaAbierta = Boolean(abierta);
@@ -1786,18 +1785,7 @@ function actualizarEstadoPreviewProducto(abierta) {
   if (togglePreviewProducto) {
     togglePreviewProducto.setAttribute("aria-expanded", estaAbierta ? "true" : "false");
   }
-  if (!estaAbierta) return;
-
-  ignorarScrollPreviewProducto = true;
-  if (temporizadorIgnorarScrollPreview) {
-    window.clearTimeout(temporizadorIgnorarScrollPreview);
-  }
-  if (productoPreviewPanel) productoPreviewPanel.scrollTop = 0;
-  if (productoFormLayout.scrollTop > 0) productoFormLayout.scrollTop = 0;
-  temporizadorIgnorarScrollPreview = window.setTimeout(() => {
-    temporizadorIgnorarScrollPreview = null;
-    ignorarScrollPreviewProducto = false;
-  }, 250);
+  if (estaAbierta && productoPreviewPanel) productoPreviewPanel.scrollTop = 0;
 }
 
 function cerrarPreviewProductoMovil() {
@@ -1812,6 +1800,7 @@ function alternarPreviewProductoMovil() {
 }
 
 togglePreviewProducto?.addEventListener("click", alternarPreviewProductoMovil);
+productoPreviewBackdrop?.addEventListener("click", cerrarPreviewProductoMovil);
 formProducto.addEventListener("input", cerrarPreviewProductoMovil);
 formProducto.addEventListener("change", cerrarPreviewProductoMovil);
 formProducto.addEventListener("focusin", (evento) => {
@@ -1830,22 +1819,6 @@ formProducto.addEventListener("focusin", (evento) => {
   }
   cerrarPreviewProductoMovil();
 });
-modalScroll?.addEventListener(
-  "scroll",
-  () => {
-    if (ignorarScrollPreviewProducto) return;
-    cerrarPreviewProductoMovil();
-  },
-  { passive: true }
-);
-productoFormLayout?.addEventListener(
-  "scroll",
-  () => {
-    if (ignorarScrollPreviewProducto) return;
-    cerrarPreviewProductoMovil();
-  },
-  { passive: true }
-);
 
 function normalizarPrecioMayoristaPrevisualizacion(valor) {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -6372,6 +6345,14 @@ document.addEventListener("keydown", (evento) => {
     evento.preventDefault();
     evento.stopImmediatePropagation();
     cancelarSalidaVentana();
+    return;
+  }
+  if (
+    !modalProducto.hidden &&
+    productoFormLayout?.classList.contains("productoPreviewVisible")
+  ) {
+    evento.preventDefault();
+    cerrarPreviewProductoMovil();
     return;
   }
   if (modalImportarProductos && !modalImportarProductos.hidden) {

@@ -481,69 +481,13 @@ body.modalAbierto {
   box-sizing: border-box;
 }
 
-/* Pestaña de vista previa: solo se muestra en tableta/celular */
+/* Pestaña lateral de vista previa: solo se muestra en tableta/celular */
 .productoPreviewTab {
   display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex: 0 0 auto;
-  order: -2;
-  width: 100%;
-  min-height: 44px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--lineas);
-  background-color: var(--secundary);
-  color: var(--colorOscuro);
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: bold;
-  line-height: 1.15;
-  letter-spacing: 0.3px;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: none;
 }
 
-.productoPreviewTab:hover,
-.productoPreviewTab:active,
-.productoPreviewTab[aria-expanded="true"] {
-  filter: none;
-  background-color: rgba(var(--lineasRgb), 0.35);
-}
-
-.productoPreviewTab:focus-visible {
-  outline: 2px solid var(--colorOscuro);
-  outline-offset: -3px;
-}
-
-.productoPreviewTabMeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.productoPreviewTabContador {
-  font-size: 0.76rem;
-  font-weight: bold;
-  opacity: 0.82;
-}
-
-.productoPreviewTabFlecha {
-  width: 9px;
-  height: 9px;
-  margin-top: -3px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform 0.18s ease, margin-top 0.18s ease;
-}
-
-.productoPreviewTab[aria-expanded="true"] .productoPreviewTabFlecha {
-  margin-top: 3px;
-  transform: rotate(225deg);
+.productoPreviewBackdrop {
+  display: none;
 }
 
 .productoPreviewHeader {
@@ -850,6 +794,7 @@ html[data-tema="galaxia"] .productoPreviewGrid {
 
 @media (max-width: 900px) {
   .modalVentana.modalVentanaProducto {
+    position: relative;
     width: 100%;
   }
 
@@ -865,25 +810,87 @@ html[data-tema="galaxia"] .productoPreviewGrid {
     overflow: visible;
   }
 
+  /* Pestaña vertical pegada al borde derecho, flotando sobre el formulario */
   .productoPreviewTab {
-    display: flex;
-    position: sticky;
-    top: 0;
-    z-index: 5;
+    display: inline-flex;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    z-index: 40;
+    transform: translateY(-50%);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 40px;
+    max-height: 68%;
+    padding: 12px 5px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    border: 2px solid var(--colorOscuro);
+    border-right: 0;
+    border-radius: 12px 0 0 12px;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: bold;
+    line-height: 1;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: -4px 4px 14px rgba(var(--sombraRgb), 0.32);
   }
 
+  .productoPreviewTab:hover,
+  .productoPreviewTab:active,
+  .productoPreviewTab[aria-expanded="true"] {
+    filter: none;
+    border-color: var(--colorOscuro);
+    background-color: var(--secundary);
+    color: var(--colorOscuro);
+  }
+
+  .productoPreviewTab:focus-visible {
+    outline: 2px solid var(--colorOscuro);
+    outline-offset: -4px;
+  }
+
+  .productoPreviewTabMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+
+  .productoPreviewTabContador {
+    font-size: 0.7rem;
+    font-weight: normal;
+    opacity: 0.85;
+  }
+
+  .productoPreviewTabFlecha {
+    display: none;
+  }
+
+  /* Panel flotante encima de todo, sin cambiar el tamaño del formulario */
   .productoPreviewPanel {
     display: none;
-    order: -1;
-    flex: 0 0 auto;
-    width: 100%;
-    max-height: min(62vh, 520px);
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 30;
+    width: min(88vw, 380px);
+    max-height: none;
+    padding: 14px 46px 18px 14px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding: 12px;
-    border-left: 0;
-    border-bottom: 1px solid var(--lineas);
+    border-left: 2px solid var(--lineas);
+    border-bottom: 0;
+    background-color: var(--primary);
+    box-shadow: -14px 0 34px rgba(var(--sombraRgb), 0.38);
   }
 
   .productoFormLayout.productoPreviewVisible .productoPreviewPanel {
@@ -892,6 +899,43 @@ html[data-tema="galaxia"] .productoPreviewGrid {
 
   .productoPreviewPanel .productoPreviewHeader {
     display: none;
+  }
+
+  /* En el panel angosto cada tarjeta va centrada con su nombre arriba */
+  .productoPreviewPanel .productoPreviewGrid {
+    gap: 14px;
+  }
+
+  .productoPreviewPanel .productoPreviewItem {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 6px;
+  }
+
+  .productoPreviewPanel .productoPreviewLeyenda {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px 6px;
+    padding-top: 0;
+    text-align: center;
+  }
+
+  .productoPreviewBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background-color: rgba(var(--sombraRgb), 0.32);
+    cursor: pointer;
+  }
+
+  .productoFormLayout.productoPreviewVisible + .productoPreviewBackdrop {
+    display: block;
   }
 }
 

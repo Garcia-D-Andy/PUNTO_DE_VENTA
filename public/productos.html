@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-vertical" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-movil-optimizado" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-preview-lateral-2" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-menu-pos" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -173,24 +173,24 @@
         aria-modal="true"
         aria-labelledby="tituloFormProducto"
       >
+        <button
+          type="button"
+          class="productoPreviewTab"
+          id="togglePreviewProducto"
+          aria-expanded="false"
+          aria-controls="panelPreviewProducto"
+        >
+          <span>Vista previa en Caja</span>
+          <span class="productoPreviewTabMeta">
+            <span
+              class="productoPreviewTabContador"
+              id="previsualizacionContadorTab"
+              aria-live="polite"
+            ></span>
+            <span class="productoPreviewTabFlecha" aria-hidden="true"></span>
+          </span>
+        </button>
         <div class="productoFormLayout">
-          <button
-            type="button"
-            class="productoPreviewTab"
-            id="togglePreviewProducto"
-            aria-expanded="false"
-            aria-controls="panelPreviewProducto"
-          >
-            <span>Vista previa en Caja</span>
-            <span class="productoPreviewTabMeta">
-              <span
-                class="productoPreviewTabContador"
-                id="previsualizacionContadorTab"
-                aria-live="polite"
-              ></span>
-              <span class="productoPreviewTabFlecha" aria-hidden="true"></span>
-            </span>
-          </button>
           <div class="productoFormScroll">
           <div class="formHeader formHeaderFila">
             <div>
@@ -513,6 +513,13 @@
             <div class="productoPreviewGrid" id="previsualizacionTarjetas"></div>
           </aside>
         </div>
+        <button
+          type="button"
+          class="productoPreviewBackdrop"
+          id="cerrarPreviewProducto"
+          aria-label="Cerrar vista previa"
+          tabindex="-1"
+        ></button>
       </div>
     </div>
 
@@ -1190,7 +1197,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-menu-pos"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-movil-optimizado"></script>
+    <script src="js/productos.js?v=20261227-preview-lateral-2"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>
