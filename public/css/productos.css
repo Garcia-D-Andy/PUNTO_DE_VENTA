@@ -737,6 +737,20 @@ body.modalAbierto {
   background-color: var(--primary);
 }
 
+/* Fichas alternadas para distinguir cada presentación */
+.presentacionesContenedor .presentacionFila:nth-child(odd) {
+  background-color: var(--primary);
+}
+
+.presentacionesContenedor .presentacionFila:nth-child(even) {
+  background-color: var(--secundary);
+}
+
+/* En las fichas alternadas, los totales de solo lectura conservan contraste */
+.presentacionesContenedor .presentacionFila:nth-child(even) input[readonly] {
+  background-color: rgba(var(--primaryRgb), 0.72);
+}
+
 .presentacionFilaHeader {
   display: flex;
   align-items: center;
