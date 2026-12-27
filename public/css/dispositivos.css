@@ -222,10 +222,37 @@
   }
 }
 
-/* En móvil la leyenda informativa no se muestra */
+/* En móvil la leyenda informativa no se muestra y los mostradores
+   son compactos: número e información alineados en la misma línea */
 @media (max-width: 700px) {
   body.usuariosPagina .usuariosAviso.dispositivosAyuda {
     display: none;
+  }
+
+  body.usuariosPagina .usuariosPanel .dispositivosResumen {
+    gap: 6px;
+    margin: 8px 0 4px;
+  }
+
+  body.usuariosPagina .usuariosPanel .dispositivosResumen .dispositivoResumenCard {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 8px;
+  }
+
+  body.usuariosPagina .usuariosPanel .dispositivosResumen .dispositivoResumenCard .resumenNumero {
+    flex: 0 0 auto;
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  body.usuariosPagina .usuariosPanel .dispositivosResumen .dispositivoResumenCard .resumenTexto {
+    min-width: 0;
+    font-size: 0.72rem;
+    line-height: 1.1;
+    opacity: 0.82;
   }
 }
 
