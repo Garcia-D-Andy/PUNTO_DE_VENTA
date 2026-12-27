@@ -419,6 +419,11 @@
       return;
     }
 
+    try {
+      await window.PosOffline?.limpiarSesionOffline?.();
+    } catch (errorLimpieza) {
+      console.warn("No se pudo limpiar la sesión sin conexión:", errorLimpieza);
+    }
     const destinoLogin = urlLoginNegocio();
     if (typeof window.retrocesoMovil?.navegarConHistorialLimpio === "function") {
       window.retrocesoMovil.navegarConHistorialLimpio(destinoLogin, { reemplazar: true });
@@ -603,6 +608,7 @@
 
   function actualizarConexionServidor(conectado) {
     conexionServidor = Boolean(conectado);
+    window.PosOffline?.marcarConexion?.(conexionServidor);
     if (estadoConexionEl) {
       estadoConexionEl.hidden = conexionServidor;
       estadoConexionEl.textContent = conexionServidor
@@ -1143,6 +1149,19 @@
       datos = await respuesta.json();
     } catch (error) {
       console.error("Error al verificar la sesión:", error);
+      try {
+        const archivoOffline = archivoDeHref(window.location.pathname) || "cajero.html";
+        if (archivoOffline === "cajero.html" && window.PosOffline?.obtenerSesionOffline) {
+          const sesionLocal = await window.PosOffline.obtenerSesionOffline();
+          const datosLocales = window.PosOffline.datosSesionOffline?.(sesionLocal);
+          if (datosLocales?.autenticado && datosLocales.usuario) {
+            datos = datosLocales;
+            window.PosOffline.marcarConexion?.(false);
+          }
+        }
+      } catch (errorOffline) {
+        console.error("No se pudo recuperar la sesión sin conexión:", errorOffline);
+      }
     }
 
     if (datos?.negocio_asignado) {
@@ -1189,8 +1208,19 @@
     configurarBarraLateral(usuario, archivoActual);
     configurarNavegacionMovil(usuario, archivoActual);
     configurarCambiadorNegocio(usuario);
+    if (datos.offline) conexionServidor = false;
     configurarEstadoConexion();
+    if (datos.offline) {
+      window.PosOffline?.marcarConexion?.(false);
+      document.documentElement.classList.remove("sesionPendiente");
+      return usuario;
+    }
     configurarEstadoRespaldo(usuario);
+    if (window.PosOffline?.guardarSesion && tieneAcceso(usuario, "caja")) {
+      window.PosOffline.guardarSesion(datos)
+        .then(() => window.PosOffline.prepararPaqueteOffline?.(datos))
+        .catch(() => {});
+    }
     document.documentElement.classList.remove("sesionPendiente");
     return usuario;
   }

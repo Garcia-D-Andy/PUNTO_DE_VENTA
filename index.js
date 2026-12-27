@@ -32,8 +32,44 @@ import {
   generarPlantillaImportacionProductos,
 } from './plantilla_productos.js';
 
+// Preparar las columnas que usan las ventas cobradas sin conexion y que se
+// sincronizan al volver el servidor. Se ejecuta al arrancar y no modifica
+// ventas existentes (solo agrega columnas/indice si faltan).
+async function asegurarEsquemaOfflineVentas() {
+  for (const slug of Object.keys(NEGOCIOS)) {
+    try {
+      const conexion = obtenerPoolNegocio(slug);
+      const [columnas] = await conexion.query('SHOW COLUMNS FROM ventas');
+      const existentes = new Set(columnas.map((columna) => columna.Field));
+      const agregar = async (nombre, definicion) => {
+        if (existentes.has(nombre)) return;
+        await conexion.query(`ALTER TABLE ventas ADD COLUMN ${nombre} ${definicion}`);
+        existentes.add(nombre);
+      };
+      await agregar('clave_idempotencia', 'VARCHAR(80) NULL');
+      await agregar('origen', "VARCHAR(16) NOT NULL DEFAULT 'online'");
+      await agregar('folio_local', 'VARCHAR(80) NULL');
+      await agregar('id_dispositivo', 'INT NULL');
+      await agregar('sincronizada_en', 'DATETIME NULL');
+      const [indices] = await conexion.query(
+        "SHOW INDEX FROM ventas WHERE Key_name = 'uq_ventas_clave_idempotencia'"
+      );
+      if (!indices.length) {
+        await conexion.query(
+          'ALTER TABLE ventas ADD UNIQUE KEY uq_ventas_clave_idempotencia (clave_idempotencia)'
+        );
+      }
+      console.log(`Esquema offline de ventas listo en ${slug}`);
+    } catch (error) {
+      console.warn(`No se pudo preparar el esquema offline en ${slug}:`, error.message);
+    }
+  }
+}
+
 //creamos la aplicación
 const app = express();
+
+await asegurarEsquemaOfflineVentas();
 
 //Middlewares   *nota personal: estudiare mas sobre este tema
 // Dice que lo que llega sera evaluado por cors, que entendera json y que pasara datos estaticos directamente de la carpeta public
@@ -796,6 +832,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta.startsWith('/api/reportes/')) return ['reportes'];
   if (ruta === '/api/caja' || ruta.startsWith('/api/caja/')) return ['caja'];
   if (ruta === '/api/ventas' || ruta.startsWith('/api/ventas/')) return ['caja'];
+  if (ruta === '/api/offline' || ruta.startsWith('/api/offline/')) return ['caja'];
   if (ruta === '/api/alertas' || ruta === '/api/presentaciones') return ['caja'];
   if (
     ruta === '/api/compras-gastos' ||
@@ -8576,6 +8613,650 @@ app.post('/api/ventas', async (req, res) => {
   } finally {
     if (conexion) conexion.release();
   }
+});
+
+// ============================================================
+// Modo sin conexion: paquete de catalogo y sincronizacion de ventas
+// ============================================================
+// Las ventas cobradas en efectivo sin servidor se guardan en el dispositivo
+// y llegan aqui cuando vuelve la conexion. Cada venta trae un uuid unico
+// (clave_idempotencia) para que un reintento no la duplique. Se respeta el
+// precio cobrado y, si ya no hay stock o lotes suficientes, la venta se
+// registra igual y la diferencia queda marcada en advertencias/auditoria.
+app.get('/api/offline/paquete', async (req, res) => {
+  try {
+    const [presentaciones] = await pool.query(`
+      SELECT
+        vsp.id_presentacion,
+        vsp.id_producto,
+        vsp.producto,
+        vsp.sabor,
+        vsp.presentacion,
+        vsp.factor,
+        vsp.precio_venta,
+        pr.precio_mayorista,
+        vsp.codigo_barras,
+        vsp.imagen_url,
+        vsp.disponibles,
+        vsp.stock_base,
+        p.maneja_stock,
+        p.es_granel,
+        p.contenido,
+        uc.abreviatura AS unidad_contenido,
+        uc.unidad_nombre AS unidad_contenido_nombre,
+        ub.unidad_nombre AS unidad_base,
+        ub.abreviatura AS unidad_abreviatura,
+        COALESCE(dvp.vendidos, 0) AS vendidos
+      FROM v_stock_presentacion vsp
+      INNER JOIN presentaciones pr ON pr.id = vsp.id_presentacion
+      INNER JOIN productos p ON p.id = vsp.id_producto
+      LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
+      LEFT JOIN unidad uc ON uc.id = p.id_unidad_contenido
+      LEFT JOIN (
+        SELECT
+          dv.id_presentacion,
+          SUM(GREATEST(0, dv.cantidad_base - COALESCE(dv.cantidad_base_devuelta, 0))) AS vendidos
+        FROM detalles_ventas dv
+        INNER JOIN ventas v ON v.id = dv.id_venta
+        WHERE v.estado = 'pagada'
+        GROUP BY dv.id_presentacion
+      ) dvp ON dvp.id_presentacion = vsp.id_presentacion
+      WHERE p.activo = 1
+      ORDER BY vsp.producto ASC, vsp.factor ASC
+    `);
+
+    const [codigosAlternos] = await pool.query(`
+      SELECT pc.id_presentacion, pc.codigo_barras, pc.tipo, pc.etiqueta
+      FROM presentacion_codigos pc
+      INNER JOIN presentaciones pr ON pr.id = pc.id_presentacion
+      INNER JOIN productos p ON p.id = pr.id_producto
+      WHERE pc.activo = 1 AND pr.activo = 1 AND p.activo = 1
+      ORDER BY pc.id ASC
+    `);
+    const alternosPorPresentacion = new Map();
+    for (const alt of codigosAlternos) {
+      if (!alternosPorPresentacion.has(alt.id_presentacion)) {
+        alternosPorPresentacion.set(alt.id_presentacion, []);
+      }
+      alternosPorPresentacion.get(alt.id_presentacion).push({
+        codigo_barras: alt.codigo_barras,
+        tipo: alt.tipo,
+        etiqueta: alt.etiqueta ?? null,
+      });
+    }
+    const catalogo = presentaciones.map((pr) => ({
+      ...pr,
+      codigos_alternos: alternosPorPresentacion.get(pr.id_presentacion) ?? [],
+    }));
+    const ticket = await obtenerNegocioYConfigTicket(pool);
+    const version = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({ catalogo, ticket }))
+      .digest('hex')
+      .slice(0, 20);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      version,
+      generado_en: new Date().toISOString(),
+      negocio_slug: req.negocio?.slug || NEGOCIO_DEFECTO,
+      presentaciones: catalogo,
+      ticket,
+    });
+  } catch (error) {
+    console.error('Error al preparar el paquete offline:', error);
+    res.status(500).json({ error: 'No se pudo preparar el catálogo sin conexión: ' + error.message });
+  }
+});
+
+function formatearFechaHoraMysqlLocal(fecha = new Date()) {
+  const d = fecha instanceof Date && !Number.isNaN(fecha.getTime()) ? fecha : new Date();
+  const dos = (valor) => String(valor).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(
+    d.getMinutes()
+  )}:${dos(d.getSeconds())}`;
+}
+
+function fechaHoraOfflineValida(texto) {
+  const valor = String(texto ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(valor)) return null;
+  const fecha = new Date(valor.replace(' ', 'T'));
+  if (Number.isNaN(fecha.getTime())) return null;
+  return valor;
+}
+
+function errorOffline(mensaje, statusCode = 400) {
+  const error = new Error(mensaje);
+  error.statusCode = statusCode;
+  return error;
+}
+
+async function respuestaVentaOfflineExistente(conexion, idVentaExistente, uuid) {
+  const ticket = await obtenerTicketVenta(idVentaExistente, conexion);
+  const venta = ticket?.venta ?? {};
+  return {
+    ok: true,
+    duplicada: true,
+    uuid,
+    id_venta: idVentaExistente,
+    folio: venta.folio ?? null,
+    fecha: venta.fecha ?? null,
+    subtotal: venta.subtotal ?? 0,
+    descuento: venta.descuento ?? 0,
+    total: venta.total ?? 0,
+    total_cobrado: venta.total_cobrado ?? venta.total ?? 0,
+    metodo_pago: venta.metodo_pago ?? 'efectivo',
+    monto_efectivo: venta.monto_efectivo ?? venta.total ?? 0,
+    monto_tarjeta: 0,
+    monto_recibido: venta.monto_recibido ?? 0,
+    cambio: venta.cambio ?? 0,
+    ticket,
+  };
+}
+
+async function sincronizarVentaOffline(req, datos) {
+  const uuid = limpiarTexto(datos?.uuid);
+  if (!/^[A-Za-z0-9._:-]{8,80}$/.test(uuid)) {
+    throw errorOffline('La venta sin conexión no tiene un identificador válido.');
+  }
+  const idUsuario = aEnteroPositivo(req.usuario?.id);
+  if (idUsuario === null) throw errorOffline('Tu sesión no es válida.', 401);
+  const folioLocal = limpiarTexto(datos?.folio_local).slice(0, 80) || null;
+  const fechaVenta = fechaHoraOfflineValida(datos?.fecha) || formatearFechaHoraMysqlLocal();
+  const itemsRaw = Array.isArray(datos?.items) ? datos.items : [];
+  if (itemsRaw.length === 0) throw errorOffline('La venta sin conexión no tiene productos.');
+  if (itemsRaw.length > 200) throw errorOffline('La venta sin conexión tiene demasiadas líneas.');
+
+  const items = [];
+  const idsPresentacion = new Set();
+  for (const item of itemsRaw) {
+    const idPresentacion = aEnteroPositivo(item?.id_presentacion);
+    if (idPresentacion === null) throw errorOffline('Una presentación de la venta sin conexión no es válida.');
+    if (idsPresentacion.has(idPresentacion)) {
+      throw errorOffline('Hay una presentación repetida en la venta sin conexión.');
+    }
+    idsPresentacion.add(idPresentacion);
+    const tipoPrecio =
+      String(item?.tipo_precio ?? 'menudeo').trim().toLowerCase() === 'mayoreo' ? 'mayoreo' : 'menudeo';
+    const esGranel = item?.es_granel === true || Number(item?.es_granel) === 1;
+    const precioSnapshotNumero = Number(item?.precio_unitario);
+    const precioSnapshot =
+      item?.precio_unitario !== undefined &&
+      item?.precio_unitario !== null &&
+      item?.precio_unitario !== '' &&
+      Number.isFinite(precioSnapshotNumero) &&
+      precioSnapshotNumero >= 0 &&
+      precioSnapshotNumero < 100000000
+        ? redondear(precioSnapshotNumero, 4)
+        : null;
+
+    if (esGranel) {
+      const gramosNumero = Number(item?.gramos);
+      const gramos = Math.round(gramosNumero);
+      if (
+        !Number.isFinite(gramosNumero) ||
+        !Number.isInteger(gramos) ||
+        gramos < 1 ||
+        gramos > 100000000
+      ) {
+        throw errorOffline('Los gramos vendidos sin conexión no son válidos.');
+      }
+      items.push({
+        idPresentacion,
+        esGranel: true,
+        tipoPrecio,
+        gramos,
+        precioSnapshot,
+        descuentoUnitario: 0,
+      });
+    } else {
+      const cantidad = Number(item?.cantidad);
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000000) {
+        throw errorOffline('La cantidad de una venta sin conexión no es válida.');
+      }
+      const descuentoVacio =
+        item?.descuento_unitario === undefined ||
+        item?.descuento_unitario === null ||
+        item?.descuento_unitario === '';
+      const descuentoUnitario = descuentoVacio ? 0 : Number(item.descuento_unitario);
+      if (!Number.isFinite(descuentoUnitario) || descuentoUnitario < 0) {
+        throw errorOffline('El descuento de una venta sin conexión no es válido.');
+      }
+      items.push({
+        idPresentacion,
+        esGranel: false,
+        tipoPrecio,
+        cantidad,
+        precioSnapshot,
+        descuentoUnitario: redondear(descuentoUnitario, 2),
+      });
+    }
+  }
+
+  let montoRecibido = Number(datos?.monto_recibido);
+  const advertencias = [];
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const [yaExiste] = await conexion.query(
+      'SELECT id FROM ventas WHERE clave_idempotencia = ? LIMIT 1 FOR UPDATE',
+      [uuid]
+    );
+    if (yaExiste.length > 0) {
+      const respuesta = await respuestaVentaOfflineExistente(conexion, yaExiste[0].id, uuid);
+      await conexion.commit();
+      return respuesta;
+    }
+
+    const errorUsuario = await verificarUsuario(conexion, idUsuario);
+    if (errorUsuario) throw errorOffline(errorUsuario);
+
+    const listaIds = items.map((item) => item.idPresentacion);
+    const marcadores = listaIds.map(() => '?').join(', ');
+    const [presentacionesVenta] = await conexion.query(
+      `SELECT
+         pr.id, pr.id_producto, pr.nombre AS presentacion, pr.factor, pr.precio_venta,
+         pr.precio_mayorista, pr.activo, p.nombre_completo AS producto,
+         p.activo AS producto_activo, p.es_granel, p.maneja_stock,
+         ub.abreviatura AS unidad_abreviatura
+       FROM presentaciones pr
+       INNER JOIN productos p ON p.id = pr.id_producto
+       LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
+       WHERE pr.id IN (${marcadores})`,
+      listaIds
+    );
+    const presentacionPorId = new Map(presentacionesVenta.map((p) => [Number(p.id), p]));
+    for (const item of items) {
+      const pr = presentacionPorId.get(item.idPresentacion);
+      if (!pr) throw errorOffline('Una de las presentaciones de la venta sin conexión ya no existe.');
+      const esGranelProducto = Number(pr.es_granel) === 1;
+      if (esGranelProducto !== item.esGranel) {
+        throw errorOffline(`La presentación de "${pr.producto}" cambió y ya no coincide con la venta sin conexión.`);
+      }
+      if (Number(pr.activo) !== 1 || Number(pr.producto_activo) !== 1) {
+        advertencias.push(`Producto dado de baja al sincronizar: ${pr.producto} · ${pr.presentacion}`);
+      }
+      if (esGranelProducto) {
+        if (Math.abs(Number(pr.factor) - 1) > 0.0001) {
+          throw errorOffline(`La presentación a granel de "${pr.producto}" debe ser Kilogramo.`);
+        }
+      }
+    }
+
+    const idsProductos = [...new Set(presentacionesVenta.map((p) => Number(p.id_producto)))];
+    const marcadoresProductos = idsProductos.map(() => '?').join(', ');
+    await conexion.query(
+      `SELECT id FROM productos WHERE id IN (${marcadoresProductos}) ORDER BY id FOR UPDATE`,
+      idsProductos
+    );
+    const [presentacionesBloqueadas] = await conexion.query(
+      `SELECT id, factor, precio_venta, precio_mayorista FROM presentaciones
+       WHERE id IN (${marcadores}) ORDER BY id FOR UPDATE`,
+      listaIds
+    );
+    const presentacionBloqueadaPorId = new Map(
+      presentacionesBloqueadas.map((p) => [Number(p.id), p])
+    );
+
+    let subtotalGeneral = 0;
+    let descuentoGeneral = 0;
+    const lineas = [];
+    const basePorProducto = new Map();
+    for (const item of items) {
+      const pr = presentacionPorId.get(item.idPresentacion);
+      const bloqueada = presentacionBloqueadaPorId.get(item.idPresentacion);
+      const factor = Number(bloqueada?.factor ?? pr.factor);
+      const usaMayoreo = item.tipoPrecio === 'mayoreo';
+      const precioActualBase = Number(
+        usaMayoreo
+          ? bloqueada?.precio_mayorista ?? pr.precio_mayorista
+          : bloqueada?.precio_venta ?? pr.precio_venta
+      );
+      let precioUnitario;
+      if (item.precioSnapshot !== null) {
+        precioUnitario = item.precioSnapshot;
+        if (Number.isFinite(precioActualBase) && Math.abs(precioUnitario - redondear(precioActualBase, 4)) > 0.0001) {
+          advertencias.push(
+            `Precio cobrado distinto en ${pr.producto} · ${pr.presentacion}: $${precioUnitario.toFixed(
+              2
+            )} vs actual $${precioActualBase.toFixed(2)}`
+          );
+        }
+      } else {
+        if (!Number.isFinite(precioActualBase) || precioActualBase < 0) {
+          throw errorOffline(`La presentación de "${pr.producto}" no tiene un precio válido.`);
+        }
+        precioUnitario = redondear(precioActualBase, 4);
+      }
+      if (!(factor > 0) || !Number.isFinite(precioUnitario) || precioUnitario < 0) {
+        throw errorOffline(`La presentación de "${pr.producto}" tiene un precio o factor inválido.`);
+      }
+
+      const esGranelProducto = Number(pr.es_granel) === 1;
+      const manejaStockProducto = Number(pr.maneja_stock) === 1;
+      let cantidadLinea = 0;
+      let cantidadBase = 0;
+      let brutoLinea = 0;
+      let descuentoLinea = 0;
+      let subtotalLinea = 0;
+      if (esGranelProducto) {
+        cantidadLinea = redondear(item.gramos / 1000, 3);
+        cantidadBase = cantidadLinea;
+        brutoLinea = redondear(precioUnitario * cantidadBase, 2);
+        subtotalLinea = brutoLinea;
+      } else {
+        let descuentoUnitario = item.descuentoUnitario;
+        if (descuentoUnitario > precioUnitario) {
+          advertencias.push(`Descuento ajustado en ${pr.producto} · ${pr.presentacion}`);
+          descuentoUnitario = precioUnitario;
+        }
+        cantidadLinea = item.cantidad;
+        cantidadBase = redondear(item.cantidad * factor, 3);
+        brutoLinea = redondear(precioUnitario * item.cantidad, 2);
+        descuentoLinea = redondear(descuentoUnitario * item.cantidad, 2);
+        subtotalLinea = redondear(brutoLinea - descuentoLinea, 2);
+        if (subtotalLinea < 0) subtotalLinea = 0;
+      }
+      subtotalGeneral = redondear(subtotalGeneral + brutoLinea, 2);
+      descuentoGeneral = redondear(descuentoGeneral + descuentoLinea, 2);
+
+      const linea = {
+        ...item,
+        descuentoUnitario: esGranelProducto ? 0 : Math.min(item.descuentoUnitario, precioUnitario),
+        idProducto: Number(pr.id_producto),
+        producto: pr.producto,
+        presentacion: pr.presentacion,
+        unidadAbrev: pr.unidad_abreviatura || '',
+        factor,
+        precioUnitario,
+        tipoPrecio: usaMayoreo ? 'mayoreo' : 'menudeo',
+        esGranel: esGranelProducto,
+        manejaStock: manejaStockProducto,
+        cantidad: cantidadLinea,
+        cantidadBase,
+        desperdicioBase: 0,
+        gramos: esGranelProducto ? item.gramos : null,
+        desperdicioGramos: 0,
+        descuentoLinea,
+        subtotalLinea,
+      };
+      lineas.push(linea);
+      if (linea.manejaStock) {
+        basePorProducto.set(
+          linea.idProducto,
+          redondear((basePorProducto.get(linea.idProducto) ?? 0) + linea.cantidadBase, 3)
+        );
+      }
+    }
+    const total = redondear(subtotalGeneral - descuentoGeneral, 2);
+    if (!Number.isFinite(montoRecibido) || montoRecibido < 0) {
+      montoRecibido = total;
+    }
+    montoRecibido = redondear(montoRecibido, 2);
+    if (montoRecibido + 0.0001 < total) {
+      advertencias.push(
+        `Efectivo recibido ajustado: registrado $${montoRecibido.toFixed(2)}, total $${total.toFixed(2)}`
+      );
+      montoRecibido = total;
+    }
+    const cambio = redondear(Math.max(0, montoRecibido - total), 2);
+    const metodoPago = 'efectivo';
+    const totalCobradoFinal = total;
+    const montoEfectivo = total;
+    const montoTarjeta = 0;
+
+    const [lotesVigentes] = await conexion.query(
+      `SELECT id, id_producto, cantidad_disponible, costo_unitario
+       FROM lotes
+       WHERE id_producto IN (${marcadoresProductos})
+         AND estado = 'disponible'
+         AND cantidad_disponible > 0
+         AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())
+       ORDER BY (fecha_caducidad IS NULL) ASC, fecha_caducidad ASC, id ASC
+       FOR UPDATE`,
+      idsProductos
+    );
+    const lotesPorProducto = new Map();
+    const stockAntesPorProducto = new Map();
+    for (const lote of lotesVigentes) {
+      const idProducto = Number(lote.id_producto);
+      if (!lotesPorProducto.has(idProducto)) lotesPorProducto.set(idProducto, []);
+      const disponible = redondear(Number(lote.cantidad_disponible), 3);
+      lotesPorProducto.get(idProducto).push({
+        id: Number(lote.id),
+        restante: disponible,
+        costo: redondear(Number(lote.costo_unitario), 4),
+      });
+      stockAntesPorProducto.set(
+        idProducto,
+        redondear((stockAntesPorProducto.get(idProducto) ?? 0) + disponible, 3)
+      );
+    }
+    for (const [idProducto, baseSolicitada] of basePorProducto.entries()) {
+      const disponible = stockAntesPorProducto.get(idProducto) ?? 0;
+      if (baseSolicitada > disponible + 0.0001) {
+        const lineaProducto = lineas.find((linea) => linea.idProducto === idProducto);
+        const nombreProducto = lineaProducto?.producto ?? 'Producto';
+        const unidadProducto = lineaProducto?.unidadAbrev || 'Pz';
+        advertencias.push(
+          `Sin stock suficiente en ${nombreProducto}: disponible ${disponible} ${unidadProducto}, vendido ${baseSolicitada} ${unidadProducto}`
+        );
+      }
+    }
+
+    const [cajas] = await conexion.query(
+      "SELECT id FROM control_de_caja WHERE estado = 'abierta' ORDER BY id DESC LIMIT 1"
+    );
+    const idControlCaja = cajas[0]?.id ?? null;
+    const folioTemporal = `TMP-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+    const notas = [
+      `Venta sin conexion${folioLocal ? ` (folio local ${folioLocal})` : ''}`,
+      ...advertencias,
+    ]
+      .join(' | ')
+      .slice(0, 255);
+    const [resultadoVenta] = await conexion.query(
+      `INSERT INTO ventas
+        (folio, fecha, subtotal, impuestos, descuento, total, total_cobrado, metodo_pago,
+         monto_efectivo, monto_tarjeta, comision_tarjeta, ganancia_servicio,
+         referencia_tarjeta, monto_recibido, cambio, id_usuario,
+         id_control_caja, estado, notas, clave_idempotencia, origen, folio_local,
+         id_dispositivo, sincronizada_en)
+       VALUES (?, ?, ?, 0, ?, ?, ?, 'efectivo', ?, 0, 0, 0, NULL, ?, ?, ?, ?, 'pagada',
+               ?, ?, 'offline', ?, ?, NOW())`,
+      [
+        folioTemporal,
+        fechaVenta,
+        subtotalGeneral,
+        descuentoGeneral,
+        total,
+        totalCobradoFinal,
+        montoEfectivo,
+        montoRecibido,
+        cambio,
+        idUsuario,
+        idControlCaja,
+        notas || null,
+        uuid,
+        folioLocal,
+        Number(req.dispositivoCentral?.id) || null,
+      ]
+    );
+    const idVenta = resultadoVenta.insertId;
+    const folio = folioVenta(idVenta);
+    await conexion.query('UPDATE ventas SET folio = ? WHERE id = ?', [folio, idVenta]);
+
+    for (const linea of lineas) {
+      const [resultadoDetalle] = await conexion.query(
+        `INSERT INTO detalles_ventas
+          (id_venta, id_presentacion, cantidad, factor, cantidad_base, desperdicio,
+           precio_unitario, tipo_precio, descuento, subtotal)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          idVenta,
+          linea.idPresentacion,
+          linea.cantidad,
+          linea.factor,
+          linea.cantidadBase,
+          linea.desperdicioBase,
+          linea.precioUnitario,
+          linea.tipoPrecio,
+          linea.descuentoLinea,
+          linea.subtotalLinea,
+        ]
+      );
+      const idDetalle = resultadoDetalle.insertId;
+      if (!linea.manejaStock) continue;
+      const lotesProducto = lotesPorProducto.get(linea.idProducto) ?? [];
+      let pendiente = redondear(linea.cantidadBase + linea.desperdicioBase, 3);
+      for (const lote of lotesProducto) {
+        if (pendiente <= 0) break;
+        if (lote.restante <= 0) continue;
+        const consumido = redondear(Math.min(pendiente, lote.restante), 3);
+        if (consumido <= 0) continue;
+        await conexion.query(
+          `INSERT INTO detalle_venta_lotes (id_detalle, id_lote, cantidad, costo_unitario)
+           VALUES (?, ?, ?, ?)`,
+          [idDetalle, lote.id, consumido, lote.costo]
+        );
+        lote.restante = redondear(lote.restante - consumido, 3);
+        pendiente = redondear(pendiente - consumido, 3);
+      }
+      // Si queda pendiente por falta de lotes, la venta ya se cobro: se
+      // registra igual y la diferencia queda en advertencias/auditoria.
+    }
+
+    for (const lotesProducto of lotesPorProducto.values()) {
+      for (const lote of lotesProducto) {
+        await conexion.query(
+          `UPDATE lotes
+           SET cantidad_disponible = ?,
+               estado = CASE WHEN ? <= 0 THEN 'agotado' ELSE estado END
+           WHERE id = ?`,
+          [lote.restante, lote.restante, lote.id]
+        );
+      }
+    }
+    for (const [idProducto, baseVendida] of basePorProducto.entries()) {
+      const stockAntes = stockAntesPorProducto.get(idProducto) ?? 0;
+      const stockResultante = redondear(stockAntes - baseVendida, 3);
+      await conexion.query(
+        `INSERT INTO movimientos_inventario
+          (id_producto, id_lote, tipo, cantidad, stock_resultante, motivo,
+           referencia_tipo, referencia_id, id_usuario)
+         VALUES (?, NULL, 'venta', ?, ?, ?, 'venta', ?, ?)`,
+        [
+          idProducto,
+          baseVendida,
+          stockResultante,
+          `Venta sin conexion ${folio}${folioLocal ? ` (${folioLocal})` : ''}`,
+          idVenta,
+          idUsuario,
+        ]
+      );
+    }
+
+    await conexion.commit();
+
+    try {
+      await registrarAuditoria(req, {
+        accion: 'venta_offline_sincronizada',
+        entidad: 'venta',
+        idEntidad: idVenta,
+        descripcion: `Sincronizó la venta sin conexión ${
+          folioLocal || uuid
+        } como ${folio}${
+          advertencias.length ? ` con advertencias: ${advertencias.join('; ')}` : ''
+        }.`.slice(0, 500),
+        detalle: {
+          uuid,
+          folio_local: folioLocal,
+          folio,
+          total,
+          advertencias,
+          clave_idempotencia: uuid,
+        },
+      });
+    } catch (errorAuditoria) {
+      console.error('No se pudo auditar la venta offline:', errorAuditoria);
+    }
+
+    const ticket = await obtenerTicketVenta(idVenta);
+    return {
+      ok: true,
+      duplicada: false,
+      uuid,
+      id_venta: idVenta,
+      folio,
+      fecha: ticket?.venta?.fecha ?? fechaVenta,
+      subtotal: subtotalGeneral,
+      descuento: descuentoGeneral,
+      total,
+      total_cobrado: totalCobradoFinal,
+      metodo_pago: metodoPago,
+      monto_efectivo: montoEfectivo,
+      monto_tarjeta: montoTarjeta,
+      monto_recibido: montoRecibido,
+      cambio,
+      advertencias,
+      ticket,
+    };
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback de la venta offline:', errorRollback);
+      }
+    }
+    if (error?.code === 'ER_DUP_ENTRY' && conexion) {
+      try {
+        const [filas] = await conexion.query(
+          'SELECT id FROM ventas WHERE clave_idempotencia = ? LIMIT 1',
+          [uuid]
+        );
+        if (filas.length > 0) {
+          return await respuestaVentaOfflineExistente(conexion, filas[0].id, uuid);
+        }
+      } catch (errorDuplicado) {
+        console.error('No se pudo recuperar la venta offline duplicada:', errorDuplicado);
+      }
+    }
+    throw error;
+  } finally {
+    if (conexion) conexion.release();
+  }
+}
+
+app.post('/api/offline/ventas/sincronizar', async (req, res) => {
+  const ventas = Array.isArray(req.body?.ventas) ? req.body.ventas : [];
+  if (ventas.length === 0) {
+    return res.status(400).json({ error: 'No hay ventas sin conexión para sincronizar.' });
+  }
+  if (ventas.length > 200) {
+    return res.status(400).json({ error: 'El lote de ventas sin conexión es demasiado grande.' });
+  }
+  const resultados = [];
+  for (const venta of ventas) {
+    const uuid = typeof venta?.uuid === 'string' ? venta.uuid : null;
+    try {
+      const resultado = await sincronizarVentaOffline(req, venta);
+      resultados.push(resultado);
+    } catch (error) {
+      console.error('Error al sincronizar venta sin conexión:', error);
+      resultados.push({
+        ok: false,
+        uuid,
+        error: error.message || 'No se pudo sincronizar la venta sin conexión.',
+        permanente: Boolean(error.statusCode && error.statusCode >= 400 && error.statusCode < 500),
+      });
+    }
+  }
+  res.json({ resultados });
 });
 
 // ============================================================

@@ -43,6 +43,21 @@ const MEDIA_CELULAR_CAJERO = window.matchMedia("(max-width: 640px)");
 const MEDIA_ESCRITORIO_CAJERO = window.matchMedia("(min-width: 1200px)");
 let ventanaPantallaCliente = null;
 
+// En modo sin conexión la venta en efectivo se guarda en el dispositivo y
+// el stock local es solo una referencia: nunca se bloquea una venta por stock.
+function modoOfflineCaja() {
+  return Boolean(window.PosOffline?.estaOffline?.());
+}
+
+// Evita que una petición colgada bloquee la Caja cuando el servidor no responde.
+function fetchCajaConTiempoLimite(url, opciones = {}, ms = 5000) {
+  const controlador = new AbortController();
+  const temporizador = window.setTimeout(() => controlador.abort(), ms);
+  return fetch(url, { ...opciones, signal: controlador.signal }).finally(() => {
+    window.clearTimeout(temporizador);
+  });
+}
+
 // ------------------------------------------------------------
 // Pantalla del cliente (segundo monitor, solo escritorio)
 // Solo se envian datos visuales: producto, imagen, cantidad,
@@ -501,6 +516,7 @@ function reconciliarHojasConCatalogo() {
   if (!Array.isArray(presentaciones) || presentaciones.length === 0) return;
 
   const catalogo = new Map(presentaciones.map((p) => [Number(p.id_presentacion), p]));
+  const sinControlStock = modoOfflineCaja();
   let huboCambios = false;
 
   hojasVenta.forEach((hoja) => {
@@ -518,7 +534,7 @@ function reconciliarHojasConCatalogo() {
       const factor = Number(p.factor);
       const stockBase = Number(p.stock_base);
       const esGranel = Number(p.es_granel) === 1;
-      const manejaStock = Number(p.maneja_stock) !== 0;
+      const manejaStock = Number(p.maneja_stock) !== 0 && !sinControlStock;
       if (!(factor > 0) || (manejaStock && !(stockBase > 0))) {
         huboCambios = true;
         return;
@@ -1199,15 +1215,45 @@ actualizarBotonFiltrosCaja();
 let sincronizacionCatalogoEnCurso = false;
 
 async function cargarProductos() {
+  const cargarDesdeCache = async () => {
+    try {
+      const offline = await window.PosOffline?.obtenerCatalogoOffline?.();
+      if (offline?.presentaciones?.length) {
+        window.PosOffline?.marcarConexion?.(false);
+        presentaciones = offline.presentaciones;
+        reconciliarHojasConCatalogo();
+        renderizarCarrito();
+        renderizarCatalogoActual();
+        return true;
+      }
+    } catch (errorOffline) {
+      console.warn("No se pudo cargar el catálogo sin conexión:", errorOffline);
+    }
+    return false;
+  };
+
+  // Si ya sabemos que no hay servidor, el catálogo local es inmediato.
+  if (modoOfflineCaja() && (await cargarDesdeCache())) return;
+
   try {
-    const respuesta = await fetch("/api/presentaciones", { cache: "no-store" });
+    const respuesta = await fetchCajaConTiempoLimite("/api/presentaciones", {
+      cache: "no-store",
+    });
     if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
     presentaciones = await respuesta.json();
+    window.PosOffline?.marcarConexion?.(true);
+    try {
+      const guardado = window.PosOffline?.guardarPresentacionesEnCache?.(presentaciones);
+      guardado?.catch?.(() => {});
+    } catch (errorCache) {
+      // la copia local es opcional
+    }
     reconciliarHojasConCatalogo();
     renderizarCarrito();
     renderizarCatalogoActual();
   } catch (error) {
     console.error("Error al cargar productos:", error);
+    if (await cargarDesdeCache()) return;
     if (window.location.protocol === "file:") {
       mostrarAviso(
         "Abriste el archivo directo (file://). No así. Abre https://localhost:3000/cajero.html con el servidor encendido."
@@ -1223,14 +1269,24 @@ async function cargarProductos() {
 async function refrescarCatalogoEntreDispositivos() {
   if (sincronizacionCatalogoEnCurso || document.hidden) return;
   if (hayModalAbiertoEnCaja()) return;
+  if (modoOfflineCaja()) return;
   sincronizacionCatalogoEnCurso = true;
   try {
-    const respuesta = await fetch("/api/presentaciones", { cache: "no-store" });
+    const respuesta = await fetchCajaConTiempoLimite("/api/presentaciones", {
+      cache: "no-store",
+    });
     if (!respuesta.ok) return;
+    window.PosOffline?.marcarConexion?.(true);
     const nuevas = await respuesta.json();
     if (JSON.stringify(nuevas) === JSON.stringify(presentaciones)) return;
 
     presentaciones = nuevas;
+    try {
+      const guardado = window.PosOffline?.guardarPresentacionesEnCache?.(presentaciones);
+      guardado?.catch?.(() => {});
+    } catch (errorCache) {
+      // ignorar
+    }
     const carritoAjustado = reconciliarHojasConCatalogo();
     renderizarCarrito();
     renderizarCatalogoActual();
@@ -1873,7 +1929,7 @@ function unidadBaseEnCarrito(idProducto, excluirIdPresentacion = null) {
 // Máximo de unidades que caben en esta fila, descontando lo que
 // ya consumen las OTRAS presentaciones del mismo producto.
 function maximoPresentacion(item) {
-  if (item.maneja_stock === false) return 999999;
+  if (item.maneja_stock === false || modoOfflineCaja()) return 999999;
   const usadoPorOtros = unidadBaseEnCarrito(item.id_producto, item.id_presentacion);
   const restanteBase = item.stockBase - usadoPorOtros;
   return Math.max(0, Math.floor(restanteBase / item.factor));
@@ -1934,8 +1990,9 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
   const idPresentacion = Number(p.id_presentacion);
   const idProducto = Number(p.id_producto);
   const manejaStock = Number(p.maneja_stock) !== 0;
+  const controlaStock = manejaStock && !modoOfflineCaja();
   if (!(factor > 0)) return false;
-  if (manejaStock && !(stockBase > 0)) return false;
+  if (controlaStock && !(stockBase > 0)) return false;
 
   const existente = carrito.find((item) => Number(item.id_presentacion) === idPresentacion);
   const cantidadActual = existente ? existente.cantidad : 0;
@@ -1943,8 +2000,9 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
 
   // ¿Alcanza el stock para la cantidad solicitada de esta presentación?
   // Una caja consume factor piezas; una pieza consume 1.
+  // Sin conexión no se bloquea: el servidor concilia el stock al sincronizar.
   if (
-    manejaStock &&
+    controlaStock &&
     usadoPorOtros + (cantidadActual + unidades) * factor > stockBase + 0.0000001
   ) {
     return false;
@@ -2013,7 +2071,7 @@ function calcularDisponibilidadCantidadProducto(p) {
   const factor = Number(p.factor);
   const idPresentacion = Number(p.id_presentacion);
   const idProducto = Number(p.id_producto);
-  const manejaStock = Number(p.maneja_stock) !== 0;
+  const manejaStock = Number(p.maneja_stock) !== 0 && !modoOfflineCaja();
   const stockBase = Number(p.stock_base);
   const existente =
     carrito.find((item) => Number(item.id_presentacion) === idPresentacion) || null;
@@ -2913,6 +2971,14 @@ function actualizarBotonesCantidadCarrito() {
 // Pinta en gris las tarjetas que ya no tienen existencia disponible
 // (contando lo que llevas en el carrito en todas las presentaciones).
 function actualizarTarjetasStock() {
+  if (modoOfflineCaja()) {
+    document.querySelectorAll(".productCard").forEach((card) => {
+      card.classList.remove("sin-stock");
+      card.title = `${card.dataset.producto} · ${card.dataset.presentacion} · Sin conexión (stock local estimado)`;
+    });
+    actualizarBotonesCantidadCarrito();
+    return;
+  }
   document.querySelectorAll(".productCard").forEach((card) => {
     const idProducto = Number(card.dataset.idProducto);
     const factor = Number(card.dataset.factor);
@@ -3087,7 +3153,7 @@ function calcularGranel() {
   }
 
   if (!error && gramos > 0) {
-    const manejaStock = Number(granelProducto.maneja_stock) !== 0;
+    const manejaStock = Number(granelProducto.maneja_stock) !== 0 && !modoOfflineCaja();
     if (manejaStock) {
       const disponibleKg = Math.max(
         0,
@@ -3444,6 +3510,14 @@ async function cargarAlertas() {
     pintarProximosCaducar(datos.proximos_caducar ?? []);
   } catch (error) {
     console.error("Error al cargar alertas:", error);
+    if (modoOfflineCaja()) {
+      alertaStockBajo.textContent = "—";
+      alertaStockBajo.title = "Sin conexión";
+      productosPorCaducarEl.textContent = "—";
+      productosPorCaducarEl.title = "Sin conexión";
+      bannerCaducidad.hidden = true;
+      return;
+    }
     alertaStockBajo.textContent = "No se pudieron cargar las alertas";
     alertaStockBajo.title = "";
     productosPorCaducarEl.textContent = "No se pudieron cargar";
@@ -3593,9 +3667,24 @@ function guardarPreferenciaImpresion(activada) {
 }
 
 function actualizarTextoImpresion() {
+  if (modoOfflineCaja()) {
+    estadoImpresion.textContent = "Sin conexión: el ticket se compartirá como PDF";
+    return;
+  }
   estadoImpresion.textContent = imprimirTicketSwitch.checked
     ? "Sí se imprimirá el ticket"
     : "No se imprimirá el ticket";
+}
+
+function aplicarRestriccionesOfflineCobro() {
+  const offline = modoOfflineCaja();
+  cobroMetodoBotones.forEach((boton) => {
+    if (boton.dataset.metodo === "efectivo") return;
+    boton.disabled = offline;
+    boton.title = offline ? "Sin conexión solo se puede cobrar en efectivo." : "";
+  });
+  if (imprimirTicketSwitch) imprimirTicketSwitch.disabled = offline;
+  actualizarTextoImpresion();
 }
 
 // Genera montos cercanos al total que el cliente podría entregar,
@@ -3632,6 +3721,64 @@ function construirItemsVenta() {
           cantidad: item.cantidad,
           descuento_unitario: item.descuentoUnitario || 0,
         };
+  });
+}
+
+function construirVentaOfflineDesdeCarrito() {
+  const items = carrito.map((item) => {
+    const tipoPrecio = tipoPrecioItem(item) === "mayoreo" ? "mayoreo" : "menudeo";
+    const precioUnitario = precioUnitarioItem(item, tipoPrecio);
+    const esGranel = Boolean(item.es_granel);
+    const factor = Number(item.factor) || 1;
+    const cantidad = esGranel ? 0 : Math.max(1, Math.floor(Number(item.cantidad) || 1));
+    const gramos = esGranel ? Math.max(1, Math.round(Number(item.gramos) || 0)) : 0;
+    const descuentoUnitario = esGranel
+      ? 0
+      : Math.max(0, Number(item.descuentoUnitario) || 0);
+    return {
+      id_presentacion: Number(item.id_presentacion),
+      id_producto: Number(item.id_producto),
+      producto: item.producto || "",
+      presentacion: item.presentacion || "",
+      factor,
+      es_granel: esGranel,
+      maneja_stock: item.maneja_stock !== false,
+      cantidad,
+      gramos,
+      tipo_precio: tipoPrecio,
+      precio_unitario: precioUnitario,
+      descuento_unitario: descuentoUnitario,
+      importe: subtotalItem(item),
+      imagen_url: item.imagen_url || null,
+    };
+  });
+  let subtotal = 0;
+  let descuento = 0;
+  for (const item of items) {
+    if (item.es_granel) {
+      subtotal += (item.gramos * item.precio_unitario) / 1000;
+    } else {
+      subtotal += item.precio_unitario * item.cantidad;
+      descuento += item.descuento_unitario * item.cantidad;
+    }
+  }
+  const total = redondear2(carrito.reduce((suma, item) => suma + subtotalItem(item), 0));
+  return {
+    items,
+    subtotal: redondear2(subtotal),
+    descuento: redondear2(descuento),
+    total,
+  };
+}
+
+async function registrarVentaOfflineDesdeCarrito(montoRecibido) {
+  if (typeof window.PosOffline?.registrarVentaOffline !== "function") {
+    throw new Error("El modo sin conexión no está listo en este dispositivo. Inicia sesión con servidor al menos una vez.");
+  }
+  const datos = construirVentaOfflineDesdeCarrito();
+  return window.PosOffline.registrarVentaOffline({
+    ...datos,
+    monto_recibido: montoRecibido,
   });
 }
 
@@ -3684,6 +3831,7 @@ function actualizarEstadoConfirmarCobro() {
 }
 
 function aplicarMetodoCobro(metodo) {
+  if (modoOfflineCaja() && metodo !== "efectivo") metodo = "efectivo";
   metodoCobro = ["efectivo", "tarjeta", "mixto"].includes(metodo) ? metodo : "efectivo";
   cobroMetodoBotones.forEach((boton) => {
     const activo = boton.dataset.metodo === metodoCobro;
@@ -3931,6 +4079,11 @@ async function cargarEstadoCaja() {
       ` · Total en caja: $${Number(datos.dinero_en_caja || 0).toFixed(2)}`;
   } catch (error) {
     console.error("Error al cargar el estado de caja:", error);
+    if (modoOfflineCaja() && dineroEnCajaEl && dineroEnCajaDetalleEl) {
+      dineroEnCajaEl.textContent = "—";
+      dineroEnCajaDetalleEl.textContent = "Sin conexión · se calculará al sincronizar";
+      dineroEnCajaDetalleEl.title = "El efectivo de las ventas sin conexión se reflejará en la caja al volver el servidor.";
+    }
   }
 }
 
@@ -4313,8 +4466,11 @@ function abrirModalCobro() {
   actualizarTextoImpresion();
   aplicarMetodoCobro("efectivo");
 
+  aplicarRestriccionesOfflineCobro();
   if (carrito.length === 0) {
     mostrarMensajeCobro("La hoja de venta está vacía. Agrega productos para cobrar.");
+  } else if (modoOfflineCaja()) {
+    mostrarMensajeCobro("Sin conexión: cobro en efectivo. El ticket se compartirá como PDF.");
   } else {
     mostrarMensajeCobro("");
   }
@@ -4368,6 +4524,10 @@ async function imprimirHtmlDocumento(html, titulo = "Ticket de venta") {
 }
 
 function imprimirTicket() {
+  if (ultimoResultadoVenta?.offline && ultimoResultadoVenta.venta_local) {
+    window.PosOffline?.compartirTicketVenta?.(ultimoResultadoVenta.venta_local);
+    return;
+  }
   if (!ultimoTicket) return;
   imprimirHtmlDocumento(construirHtmlTicketVenta(ultimoTicket), "Ticket de venta");
 }
@@ -4414,10 +4574,20 @@ function mostrarExitoCobro(resultado, imprimioAhora) {
     exitoCambio.textContent = formatearMonedaCobro(resultado.cambio);
   }
 
-  exitoTicketEstado.textContent = imprimioAhora
-    ? "Ticket impreso. Puedes imprimirlo de nuevo si lo necesitas."
-    : "No se imprimió el ticket. Puedes imprimirlo con el botón de abajo.";
-  reimprimirTicketBtn.disabled = !ultimoTicket;
+  if (resultado.offline) {
+    exitoTicketEstado.textContent =
+      "Venta guardada sin conexión. Comparte el ticket como PDF; se sincronizará al volver el servidor.";
+    reimprimirTicketBtn.disabled = false;
+    reimprimirTicketBtn.textContent = "Compartir ticket (PDF)";
+    reimprimirTicketBtn.dataset.modoOffline = "1";
+  } else {
+    exitoTicketEstado.textContent = imprimioAhora
+      ? "Ticket impreso. Puedes imprimirlo de nuevo si lo necesitas."
+      : "No se imprimió el ticket. Puedes imprimirlo con el botón de abajo.";
+    reimprimirTicketBtn.disabled = !ultimoTicket;
+    reimprimirTicketBtn.textContent = "Imprimir ticket de nuevo";
+    reimprimirTicketBtn.dataset.modoOffline = "";
+  }
 
   cerrarExitoCobroBtn.focus();
 }
@@ -4428,6 +4598,11 @@ async function ejecutarCobro() {
   const total = redondear2(carrito.reduce((suma, item) => suma + subtotalItem(item), 0));
   if (carrito.length === 0 || total <= 0) {
     mostrarMensajeCobro("La hoja de venta está vacía. Agrega productos para cobrar.");
+    return;
+  }
+
+  if (modoOfflineCaja() && metodoCobro !== "efectivo") {
+    mostrarMensajeCobro("Sin conexión solo se puede cobrar en efectivo.");
     return;
   }
 
@@ -4502,33 +4677,68 @@ async function ejecutarCobro() {
   mostrarMensajeCobro("");
 
   try {
-    const respuesta = await fetch("/api/ventas", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id_usuario: usuario.id ?? null,
-        monto_recibido: montoSeleccionado,
-        items,
-        pago: { metodo: "efectivo" },
-      }),
-    });
-    const cuerpo = await respuesta.json().catch(() => ({}));
-    if (!respuesta.ok) {
-      throw new Error(cuerpo.error || `No se pudo cobrar la venta (HTTP ${respuesta.status}).`);
+    let cuerpo = null;
+    if (modoOfflineCaja()) {
+      cuerpo = await registrarVentaOfflineDesdeCarrito(montoSeleccionado);
+    } else {
+      try {
+        const respuesta = await fetch("/api/ventas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id_usuario: usuario.id ?? null,
+            monto_recibido: montoSeleccionado,
+            items,
+            pago: { metodo: "efectivo" },
+          }),
+        });
+        cuerpo = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) {
+          throw new Error(cuerpo.error || `No se pudo cobrar la venta (HTTP ${respuesta.status}).`);
+        }
+      } catch (errorRed) {
+        // Si el servidor dejó de responder justo al cobrar, la venta en
+        // efectivo se guarda en el dispositivo en lugar de perderse.
+        if (errorRed instanceof TypeError) {
+          window.PosOffline?.marcarConexion?.(false);
+          cuerpo = await registrarVentaOfflineDesdeCarrito(montoSeleccionado);
+        } else {
+          throw errorRed;
+        }
+      }
     }
 
     ultimoResultadoVenta = cuerpo;
     ultimoTicket = cuerpo.ticket ?? null;
 
     mostrarExitoCobro(cuerpo, imprimirAhora);
+    if (cuerpo.offline && cuerpo.venta_local) {
+      // Dejar el PDF listo desde ahora para que compartir sea inmediato.
+      window.PosOffline?.prepararPdfTicket?.(cuerpo.venta_local);
+    }
 
     // La hoja activa queda vacía; las demás hojas conservan su contenido
     carrito.splice(0, carrito.length);
     renderizarCarrito();
 
-    await Promise.allSettled([cargarProductos(), cargarAlertas(), cargarEstadoCaja()]);
+    if (cuerpo.offline) {
+      // Sin servidor: refrescar solo con el catálogo local para no esperar red.
+      try {
+        const offline = await window.PosOffline?.obtenerCatalogoOffline?.();
+        if (offline?.presentaciones?.length) {
+          presentaciones = offline.presentaciones;
+          reconciliarHojasConCatalogo();
+          renderizarCarrito();
+          renderizarCatalogoActual();
+        }
+      } catch (errorCatalogoLocal) {
+        console.warn("No se pudo refrescar el catálogo local:", errorCatalogoLocal);
+      }
+    } else {
+      await Promise.allSettled([cargarProductos(), cargarAlertas(), cargarEstadoCaja()]);
+    }
 
-    if (imprimirAhora) imprimirTicket();
+    if (!cuerpo.offline && imprimirAhora) imprimirTicket();
   } catch (error) {
     console.error("Error al cobrar la venta:", error);
     mostrarMensajeCobro(error.message || "No se pudo cobrar la venta.");
@@ -4671,6 +4881,12 @@ function actualizarPreviewCorte() {
 
 async function abrirModalCorteCaja() {
   if (esPosSinDineroEnCaja() || procesandoCorte || !modalCobro.hidden) return;
+  if (modoOfflineCaja()) {
+    window.alert(
+      "Sin conexión no se puede realizar el corte de caja. Las ventas en efectivo quedan guardadas y el corte se hace al volver el servidor."
+    );
+    return;
+  }
 
   modalCorteCaja.hidden = false;
   document.body.classList.add("modalAbierto");
@@ -4853,6 +5069,24 @@ modalCorteCaja.addEventListener("click", (evento) => {
 });
 modalConfirmarCorte.addEventListener("click", (evento) => {
   if (evento.target === modalConfirmarCorte) cancelarConfirmacionCorte();
+});
+
+window.addEventListener("pos-offline-conexion", () => {
+  if (!modalCobro.hidden) {
+    aplicarRestriccionesOfflineCobro();
+    if (modoOfflineCaja() && metodoCobro !== "efectivo") {
+      aplicarMetodoCobro("efectivo");
+    }
+  }
+  if (modoOfflineCaja()) {
+    actualizarTarjetasStock();
+  }
+});
+
+window.addEventListener("pos-offline-sync", (evento) => {
+  if (Number(evento.detail?.sincronizadas) > 0) {
+    Promise.allSettled([cargarProductos(), cargarAlertas(), cargarEstadoCaja()]);
+  }
 });
 document.addEventListener("keydown", (evento) => {
   if (evento.key !== "Escape") return;

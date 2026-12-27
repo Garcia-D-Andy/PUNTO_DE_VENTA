@@ -208,6 +208,11 @@ btnCerrarSesion.addEventListener("click", async () => {
     btnCerrarSesion.textContent = "Cerrar sesión";
     return;
   }
+  try {
+    await window.PosOffline?.limpiarSesionOffline?.();
+  } catch (errorLimpieza) {
+    console.warn("No se pudo limpiar la sesión sin conexión:", errorLimpieza);
+  }
   usuarioSesion = null;
   formLogin.reset();
   mostrarFormulario();
