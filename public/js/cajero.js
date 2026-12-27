@@ -779,9 +779,28 @@ function textoContenidoPresentacion(p, esGranel) {
   return `${FORMATO_CONTENIDO_CATALOGO.format(contenido)} ${unidad}`;
 }
 
+// En la tarjeta el contenido ya se muestra en su burbuja propia; si el nombre
+// del producto termina con ese mismo contenido (ej. "CocaCola 2.5 L" + "2.5 L"),
+// se quita del título para no repetirlo debajo.
+function textoNombreProductoTarjeta(p) {
+  const producto = String(p?.producto ?? "").trim();
+  const contenido = Number(p?.contenido);
+  const unidad = String(p?.unidad_contenido || "").trim();
+  if (!producto || !Number.isFinite(contenido) || contenido <= 0 || !unidad) return producto;
+  const sufijo = `${FORMATO_CONTENIDO_CATALOGO.format(contenido)} ${unidad}`;
+  const escapado = sufijo
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\s+/g, "\\s+");
+  const patron = new RegExp(`\\s*${escapado}\\s*$`, "i");
+  if (!patron.test(producto)) return producto;
+  const recorte = producto.replace(patron, "").trim();
+  return recorte || producto;
+}
+
 function crearTarjeta(p) {
   const card = document.createElement("div");
   card.className = "productCard";
+  const nombreProductoVisible = textoNombreProductoTarjeta(p);
 
   const esGranel = Number(p.es_granel) === 1;
   const manejaStock = Number(p.maneja_stock) !== 0;
@@ -800,7 +819,11 @@ function crearTarjeta(p) {
   const imageCard = document.createElement("div");
   imageCard.className = "imageCard";
   imageCard.appendChild(
-    crearImagen(p.imagen_url, `${p.producto} ${p.presentacion}`, "imageCardProperties")
+    crearImagen(
+      p.imagen_url,
+      `${nombreProductoVisible} ${p.presentacion}`,
+      "imageCardProperties"
+    )
   );
 
   const badge = document.createElement("span");
@@ -809,7 +832,7 @@ function crearTarjeta(p) {
   badge.textContent = textoPresentacion;
   badge.title = textoPresentacion;
 
-  // Burbuja aparte a la derecha con el contenido total del kit (ml, g, kg, etc.)
+  // Burbuja aparte a la derecha con el contenido del producto (ml, g, L, etc.)
   const contenidoPresentacion = textoContenidoPresentacion(p, esGranel);
   let badgeContenido = null;
   if (contenidoPresentacion) {
@@ -824,7 +847,7 @@ function crearTarjeta(p) {
 
   const nombre = document.createElement("div");
   nombre.className = "textCard";
-  nombre.textContent = p.producto;
+  nombre.textContent = nombreProductoVisible;
 
   // Precio: menudeo centrado (fondo oscuro) y, si existe, mayoreo a la
   // derecha con los colores invertidos (fondo claro / texto oscuro).
