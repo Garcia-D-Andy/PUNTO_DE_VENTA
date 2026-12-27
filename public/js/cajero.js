@@ -832,9 +832,9 @@ function crearTarjeta(p) {
   badge.textContent = textoPresentacion;
   badge.title = textoPresentacion;
 
-  // Burbuja aparte a la derecha con el contenido del producto (ml, g, L, etc.)
+  // Burbuja del contenido del producto (ml, g, L, etc.) en la esquina
+  // inferior izquierda de la imagen.
   const contenidoPresentacion = textoContenidoPresentacion(p, esGranel);
-  if (contenidoPresentacion) card.classList.add("tieneContenidoBadge");
   let badgeContenido = null;
   if (contenidoPresentacion) {
     badgeContenido = document.createElement("span");
@@ -883,7 +883,7 @@ function crearTarjeta(p) {
 
   textContainer.append(nombre, precio);
   card.append(imageCard, badge);
-  if (badgeContenido) card.appendChild(badgeContenido);
+  if (badgeContenido) imageCard.appendChild(badgeContenido);
   card.appendChild(textContainer);
 
   // En celular/tableta:

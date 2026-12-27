@@ -645,6 +645,7 @@ h1 {
   overflow: hidden;
 }
 .imageCard {
+  position: relative;
   width: 100%;
   height: 160px;
   background-color: #ffffff;
@@ -1289,17 +1290,13 @@ body.cajeroPagina.appConNavegacion .total.totalTarjetaUnico .totalTarjetaValor {
   text-overflow: clip;
 }
 
-/* Si la tarjeta tiene burbuja de contenido a la derecha, la etiqueta de
-   presentación deja espacio para no encimarse. */
-.productCard.tieneContenidoBadge .presentacionBadge:not(.contenidoBadge) {
-  max-width: calc(65% - 9px);
-}
-
-/* Burbuja separada a la derecha: contenido total del kit (ml, g, kg, etc.) */
+/* Burbuja de contenido (ml, g, kg, etc.) abajo a la izquierda de la imagen */
 .presentacionBadge.contenidoBadge {
-  right: 6px;
-  left: auto;
-  max-width: calc(50% - 6px);
+  top: auto;
+  right: auto;
+  bottom: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
   white-space: nowrap;
 }
 .textCard {
