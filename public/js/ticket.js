@@ -45,6 +45,63 @@ function formatearPrecioUnitarioTicket(valor) {
   return numero.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
 }
 
+function escaparRegexTicket(texto) {
+  return String(texto ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Título de cada partida en el ticket:
+//  - Presentación 1 (o granel): solo el nombre del producto.
+//  - Kit (Caja, Paquete, etc.): envase + producto + especificación de piezas.
+//    Ej.: "cja Maruchan Habanero 12pz".
+function tituloProductoTicket(d) {
+  const producto = String(d?.producto ?? "").trim();
+  const factor = Number(d?.factor) || 0;
+  if (d?.es_granel || factor <= 1) return producto;
+
+  const presentacion = String(d?.presentacion ?? "").trim();
+  const partes = presentacion.split(/\s+/).filter(Boolean);
+  const prefijo = String(d?.envase_abreviatura || partes[0] || "")
+    .trim()
+    .toLowerCase();
+  const abrevUnidad = String(d?.unidad_base_abreviatura || "").trim();
+  let especificacion = partes.slice(1).join(" ").trim();
+
+  if (!especificacion) {
+    especificacion = `${formatearCantidadTicket(factor)}${(abrevUnidad || "pz").toLowerCase()}`;
+  } else if (abrevUnidad) {
+    const patron = new RegExp(`\\s+(${escaparRegexTicket(abrevUnidad)})$`, "i");
+    especificacion = especificacion.replace(patron, "$1");
+  }
+
+  return [prefijo, producto, especificacion].filter(Boolean).join(" ");
+}
+
+// Línea inferior de cada partida: unidad base · cantidad de piezas x costo
+// por unidad (por pieza en kits; en granel se conserva gramos x $/kg).
+function detalleLineaTicket(d, marcaMayoreo = "") {
+  const factor = Number(d?.factor) > 0 ? Number(d.factor) : 1;
+  const cantidad = Number(d?.cantidad) || 0;
+  const precioUnitario = Number(d?.precio_unitario) || 0;
+
+  if (d?.es_granel) {
+    return `${formatearCantidadTicket(d.gramos)} g x $${formatearPrecioUnitarioTicket(
+      precioUnitario
+    )} / kg${marcaMayoreo}`;
+  }
+
+  const cantidadBase = Number(d?.cantidad_base);
+  const piezas =
+    Number.isFinite(cantidadBase) && cantidadBase > 0 ? cantidadBase : cantidad * factor;
+  const unidadNombre = String(
+    d?.unidad_base_nombre || d?.presentacion || "Pieza"
+  ).trim();
+  const precioPorUnidad = precioUnitario / factor;
+  const precioTexto = formatearPrecioUnitarioTicket(precioPorUnidad);
+  return `${escaparHtmlTicket(unidadNombre)} · ${formatearCantidadTicket(
+    piezas
+  )} x $${precioTexto}${marcaMayoreo}`;
+}
+
 function ajustesImpresionTicket(ticket) {
   const config = ticket?.config ?? {};
 
@@ -225,15 +282,11 @@ function construirHtmlTicketVenta(ticket) {
     .map((d) => {
       const descuento = Number(d.descuento) || 0;
       const esMayoreo = d.tipo_precio === "mayoreo";
-      const precioUnitario = formatearPrecioUnitarioTicket(d.precio_unitario);
       const marcaMayoreo = esMayoreo ? " · Mayoreo" : "";
-      const detalleLinea = d.es_granel
-        ? `${formatearCantidadTicket(d.gramos)} g x $${precioUnitario} / kg${marcaMayoreo}`
-        : `${escapar(d.presentacion)} · ${formatearCantidadTicket(
-            d.cantidad
-          )} x $${precioUnitario}${marcaMayoreo}`;
+      const tituloLinea = tituloProductoTicket(d);
+      const detalleLinea = detalleLineaTicket(d, marcaMayoreo);
       return `<tr class="itemNombre">
-        <td colspan="2" class="prod">${escapar(d.producto)}</td>
+        <td colspan="2" class="prod">${escapar(tituloLinea)}</td>
       </tr>
       <tr class="itemDetalle">
         <td class="desc">${detalleLinea}</td>

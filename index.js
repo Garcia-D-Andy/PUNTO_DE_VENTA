@@ -6889,15 +6889,41 @@ async function obtenerTicketVenta(idVenta, conexion = pool) {
     `SELECT
        dv.id, dv.id_presentacion, dv.cantidad, dv.factor, dv.cantidad_base, dv.desperdicio,
        dv.precio_unitario, dv.tipo_precio, dv.descuento, dv.subtotal,
-       pr.nombre AS presentacion, pr.factor,
-       p.nombre_completo AS producto, p.es_granel
+       pr.nombre AS presentacion, pr.factor AS factor_presentacion,
+       p.nombre_completo AS producto, p.es_granel,
+       ub.unidad_nombre AS unidad_base_nombre, ub.abreviatura AS unidad_base_abreviatura
      FROM detalles_ventas dv
      INNER JOIN presentaciones pr ON pr.id = dv.id_presentacion
      INNER JOIN productos p ON p.id = pr.id_producto
+     LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
      WHERE dv.id_venta = ?
      ORDER BY dv.id ASC`,
     [idVenta]
   );
+
+  let catalogoEnvases = [];
+  try {
+    [catalogoEnvases] = await conexion.query(
+      'SELECT nombre, abreviatura FROM envase ORDER BY id ASC'
+    );
+  } catch (errorEnvase) {
+    catalogoEnvases = [];
+  }
+  const normalizarNombreEnvase = (valor) =>
+    String(valor ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  const abreviaturaEnvaseMapa = new Map();
+  for (const envase of catalogoEnvases) {
+    const abreviatura = String(envase.abreviatura ?? '').trim().toLowerCase();
+    if (!abreviatura) continue;
+    const nombreClave = normalizarNombreEnvase(envase.nombre);
+    if (nombreClave) abreviaturaEnvaseMapa.set(nombreClave, abreviatura);
+    const abrevClave = normalizarNombreEnvase(abreviatura);
+    if (abrevClave) abreviaturaEnvaseMapa.set(abrevClave, abreviatura);
+  }
 
   const { negocio, config } = await obtenerNegocioYConfigTicket(conexion);
 
@@ -6924,21 +6950,40 @@ async function obtenerTicketVenta(idVenta, conexion = pool) {
       estado: venta.estado,
       cajero: venta.cajero ?? null,
     },
-    detalles: detalles.map((d) => ({
-      id_presentacion: d.id_presentacion,
-      producto: d.producto,
-      presentacion: d.presentacion,
-      cantidad: redondear(Number(d.cantidad), 3),
-      factor: redondear(Number(d.factor), 3),
-      precio_unitario: redondear(Number(d.precio_unitario), 4),
-      tipo_precio: d.tipo_precio === 'mayoreo' ? 'mayoreo' : 'menudeo',
-      descuento: redondear(Number(d.descuento), 2),
-      subtotal: redondear(Number(d.subtotal), 2),
-      es_granel: Number(d.es_granel) === 1,
-      gramos: Number(d.es_granel) === 1 ? Math.round(Number(d.cantidad) * 1000) : null,
-      desperdicio_gramos:
-        Number(d.es_granel) === 1 ? Math.round(Number(d.desperdicio) * 1000) : 0,
-    })),
+    detalles: detalles.map((d) => {
+      const presentacionTexto = String(d.presentacion ?? '').trim();
+      const primeraPalabra = presentacionTexto.split(/\s+/)[0] || '';
+      const abreviaturaEnvase =
+        abreviaturaEnvaseMapa.get(normalizarNombreEnvase(primeraPalabra)) ||
+        primeraPalabra.toLowerCase();
+      const factorNumero = redondear(Number(d.factor), 3);
+      const cantidadNumero = redondear(Number(d.cantidad), 3);
+      const cantidadBaseNumero = redondear(
+        d.cantidad_base !== null && d.cantidad_base !== undefined
+          ? Number(d.cantidad_base)
+          : cantidadNumero * factorNumero,
+        3
+      );
+      return {
+        id_presentacion: d.id_presentacion,
+        producto: d.producto,
+        presentacion: d.presentacion,
+        cantidad: cantidadNumero,
+        cantidad_base: cantidadBaseNumero,
+        factor: factorNumero,
+        precio_unitario: redondear(Number(d.precio_unitario), 4),
+        tipo_precio: d.tipo_precio === 'mayoreo' ? 'mayoreo' : 'menudeo',
+        descuento: redondear(Number(d.descuento), 2),
+        subtotal: redondear(Number(d.subtotal), 2),
+        es_granel: Number(d.es_granel) === 1,
+        gramos: Number(d.es_granel) === 1 ? Math.round(Number(d.cantidad) * 1000) : null,
+        desperdicio_gramos:
+          Number(d.es_granel) === 1 ? Math.round(Number(d.desperdicio) * 1000) : 0,
+        envase_abreviatura: abreviaturaEnvase,
+        unidad_base_nombre: d.unidad_base_nombre || '',
+        unidad_base_abreviatura: d.unidad_base_abreviatura || '',
+      };
+    }),
   };
 }
 
