@@ -68,9 +68,14 @@ function tituloProductoTicket(d) {
 
   if (!especificacion) {
     especificacion = `${formatearCantidadTicket(factor)}${(abrevUnidad || "pz").toLowerCase()}`;
-  } else if (abrevUnidad) {
-    const patron = new RegExp(`\\s+(${escaparRegexTicket(abrevUnidad)})$`, "i");
-    especificacion = especificacion.replace(patron, "$1");
+  } else {
+    // Compacta especificaciones con espacio (ej. "Caja 12 pz" -> "12pz",
+    // "Caja 4 pqt 40 pz" -> "4pqt 40pz") para mostrarlas como en el catálogo.
+    especificacion = especificacion.replace(/(\d)\s+([a-záéíóúüñ])/gi, "$1$2");
+    if (abrevUnidad) {
+      const patron = new RegExp(`\\s+(${escaparRegexTicket(abrevUnidad)})$`, "i");
+      especificacion = especificacion.replace(patron, "$1");
+    }
   }
 
   return [prefijo, producto, especificacion].filter(Boolean).join(" ");
