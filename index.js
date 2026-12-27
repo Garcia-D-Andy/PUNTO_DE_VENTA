@@ -15,10 +15,10 @@ import {
   normalizarTemaId,
   contextoPublicoNegocio,
 } from './negocios.js';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { mkdir, writeFile, unlink, mkdtemp, rm, readFile } from 'node:fs/promises';
-import { existsSync, readFileSync, statfsSync } from 'node:fs';
+import { existsSync, readFileSync, statfsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {
@@ -1840,6 +1840,24 @@ async function sincronizarDispositivosAsignados(negocioSlug) {
   return mapa;
 }
 
+function validarZipRespaldoLocal(rutaZip) {
+  try {
+    const rutaSegura = String(rutaZip).replace(/'/g, "''");
+    const comando =
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+      `$z = [System.IO.Compression.ZipFile]::OpenRead('${rutaSegura}'); ` +
+      "$n = $z.Entries.Count; $z.Dispose(); Write-Output $n";
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', comando], {
+      encoding: 'utf8',
+      timeout: 20000,
+    });
+    if (r.status === 0) return { valido: true, entradas: Number(String(r.stdout || '').trim()) || 0 };
+    return { valido: false, error: String(r.stderr || r.stdout || '').trim().slice(0, 200) };
+  } catch (error) {
+    return { valido: false, error: error.message };
+  }
+}
+
 app.get('/api/diagnostico', async (req, res) => {
   if (!req.usuario?.esAdminGeneral) {
     return res.status(403).json({ error: 'El diagn?stico es exclusivo del administrador general.' });
@@ -1850,6 +1868,7 @@ app.get('/api/diagnostico', async (req, res) => {
     disco_libre_gb: null,
     tls_dias: null,
     respaldo: null,
+    respaldo_validacion: null,
     impresora: null,
   };
   try {
@@ -1882,6 +1901,32 @@ app.get('/api/diagnostico', async (req, res) => {
         mensaje: estado.mensaje || '',
         archivo: estado.archivo || null,
       };
+    }
+  } catch (error) {}
+  try {
+    const carpetaRespaldos =
+      process.env.POS_BACKUP_DIR || path.join(CARPETA_LOCAL_PDV, 'respaldos');
+    if (existsSync(carpetaRespaldos)) {
+      let ultimo = null;
+      for (const nombre of readdirSync(carpetaRespaldos)) {
+        if (!/\.zip$/i.test(nombre)) continue;
+        const completa = path.join(carpetaRespaldos, nombre);
+        try {
+          const info = statSync(completa);
+          if (!info.isFile()) continue;
+          if (!ultimo || info.mtimeMs > ultimo.mtimeMs) {
+            ultimo = { nombre, completa, mtimeMs: info.mtimeMs, bytes: info.size };
+          }
+        } catch (error) {}
+      }
+      if (ultimo) {
+        const validacion = validarZipRespaldoLocal(ultimo.completa);
+        resultado.respaldo_validacion = {
+          archivo: ultimo.nombre,
+          tamano_mb: Math.round((ultimo.bytes / 1048576) * 100) / 100,
+          ...validacion,
+        };
+      }
     }
   } catch (error) {}
   try {

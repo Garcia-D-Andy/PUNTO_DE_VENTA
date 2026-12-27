@@ -523,6 +523,14 @@ async function cargarDiagnosticoServidor() {
       ["Certificado HTTPS", datos.tls_dias !== null && datos.tls_dias !== undefined ? `${datos.tls_dias} d?as` : "?"],
       ["Impresora", datos.impresora || "Sin configurar"],
       ["Respaldo", datos.respaldo ? `${datos.respaldo.estado} ? ${fecha(datos.respaldo.ultimo_exito)}` : "Sin registro"],
+      [
+        "Validaci?n respaldo",
+        datos.respaldo_validacion
+          ? datos.respaldo_validacion.valido
+            ? `V?lido ? ${datos.respaldo_validacion.entradas} archivos ? ${datos.respaldo_validacion.tamano_mb} MB`
+            : "Con error"
+          : "Sin respaldo para validar",
+      ],
     ];
     diagnosticoServidorContenido.replaceChildren();
     datosPanel.forEach(([etiqueta, valor]) => {
