@@ -5,7 +5,7 @@
 // - La API nunca se cachea: las ventas sin conexión viven en IndexedDB
 //   y se sincronizan cuando el servidor vuelve a responder.
 // ============================================================
-const CACHE_POS = "pos-pwa-v93";
+const CACHE_POS = "pos-pwa-v94";
 const CORE = [
   "/offline.html",
   "/manifest.webmanifest",
@@ -82,19 +82,32 @@ self.addEventListener("fetch", (event) => {
               (await caches.match("/login.html", { ignoreSearch: true }));
             if (paginaLogin) return paginaLogin;
           }
+          if (url.pathname === "/offline.html") {
+            const paginaOffline =
+              (await caches.match("/offline.html")) ||
+              (await caches.match("/offline.html", { ignoreSearch: true }));
+            if (paginaOffline) return paginaOffline;
+          }
+          const paginaCaja =
+            (await caches.match("/cajero.html")) ||
+            (await caches.match("/cajero.html", { ignoreSearch: true }));
           if (
             url.pathname === "/" ||
             url.pathname === "/index.html" ||
             url.pathname === "/cajero.html"
           ) {
-            const paginaCaja =
-              (await caches.match("/cajero.html")) ||
-              (await caches.match("/cajero.html", { ignoreSearch: true }));
             if (paginaCaja) return paginaCaja;
             const paginaLogin =
               (await caches.match("/login.html")) ||
               (await caches.match("/login.html", { ignoreSearch: true }));
             if (paginaLogin) return paginaLogin;
+          } else if (paginaCaja) {
+            // Sin servidor solo se permite Caja: cualquier otra página
+            // redirige a Caja para evitar pantallas administrativas sin red.
+            return new Response(null, {
+              status: 302,
+              headers: { Location: "/cajero.html" },
+            });
           }
           const offline =
             (await caches.match("/offline.html")) ||

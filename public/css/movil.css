@@ -101,6 +101,14 @@ body.appConNavegacion {
   display: none !important;
 }
 
+/* Accesos a otras páginas bloqueados mientras no hay conexión (solo Caja) */
+.accesoBloqueadoOffline {
+  opacity: 0.35 !important;
+  filter: grayscale(1) !important;
+  cursor: default !important;
+  pointer-events: none !important;
+}
+
 .srOnlyConexion {
   position: absolute;
   width: 1px;

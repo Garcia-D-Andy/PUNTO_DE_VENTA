@@ -609,9 +609,55 @@
   const SVG_WIFI_OFF_SESION =
     '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.7a15 15 0 0 1 18.8 0"/><path d="M5.7 12.2a10.4 10.4 0 0 1 12.6 0"/><path d="M8.9 15.7a5.5 5.5 0 0 1 6.2 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/><path d="M3.2 3.2l17.6 17.6"/></svg>';
 
-  function actualizarConexionServidor(conectado) {
+  let redirigiendoACajaOffline = false;
+
+  function bloquearAccesosFueraDeCaja(bloquear) {
+    document.documentElement.classList.toggle("soloCajaOffline", Boolean(bloquear));
+    document.querySelectorAll(".sidebar a[href], #menuMasNavegacion a[href]").forEach((enlace) => {
+      const archivo = archivoDeHref(enlace.getAttribute("href"));
+      if (archivo === "cajero.html") return;
+      if (bloquear) {
+        enlace.classList.add("accesoBloqueadoOffline");
+        enlace.setAttribute("aria-disabled", "true");
+        enlace.tabIndex = -1;
+      } else {
+        enlace.classList.remove("accesoBloqueadoOffline");
+        enlace.removeAttribute("aria-disabled");
+        enlace.removeAttribute("tabindex");
+      }
+    });
+    const cambiador = document.querySelector("#cambiadorNegocio");
+    if (cambiador) {
+      cambiador.classList.toggle("accesoBloqueadoOffline", Boolean(bloquear));
+      if (bloquear) cambiador.setAttribute("aria-disabled", "true");
+      else cambiador.removeAttribute("aria-disabled");
+    }
+    const botonPantalla = document.querySelector("#botonPantallaCliente");
+    if (botonPantalla) {
+      botonPantalla.classList.toggle("accesoBloqueadoOffline", Boolean(bloquear));
+      if (bloquear) botonPantalla.setAttribute("aria-disabled", "true");
+      else botonPantalla.removeAttribute("aria-disabled");
+    }
+  }
+
+  function redirigirACajaSiOffline() {
+    try {
+      const archivoActual = archivoDeHref(window.location.pathname) || "cajero.html";
+      if (archivoActual === "cajero.html" || archivoActual === "login.html") return;
+      if (redirigiendoACajaOffline) return;
+      if (!tieneAcceso(window.sesionUsuario, "caja")) return;
+      redirigiendoACajaOffline = true;
+      window.location.replace("/cajero.html");
+    } catch (error) {
+      redirigiendoACajaOffline = false;
+    }
+  }
+
+  function actualizarConexionServidor(conectado, opciones = {}) {
     conexionServidor = Boolean(conectado);
-    window.PosOffline?.marcarConexion?.(conexionServidor);
+    if (!opciones.desdePosOffline) {
+      window.PosOffline?.marcarConexion?.(conexionServidor);
+    }
     if (estadoConexionEl) {
       estadoConexionEl.hidden = conexionServidor;
       if (conexionServidor) {
@@ -639,6 +685,8 @@
     if (estadoRespaldoEl) {
       estadoRespaldoEl.style.top = conexionServidor ? "10px" : "52px";
     }
+    bloquearAccesosFueraDeCaja(!conexionServidor);
+    if (!conexionServidor) redirigirACajaSiOffline();
   }
 
   async function verificarConexionServidor() {
@@ -670,6 +718,35 @@
       estadoConexionEl.hidden = true;
       document.body.appendChild(estadoConexionEl);
     }
+    window.addEventListener("pos-offline-conexion", (evento) => {
+      actualizarConexionServidor(Boolean(evento?.detail?.conectado), {
+        desdePosOffline: true,
+      });
+    });
+    document.addEventListener(
+      "click",
+      (evento) => {
+        if (conexionServidor) return;
+        const objetivo = evento.target instanceof Element ? evento.target : null;
+        if (!objetivo) return;
+        const enlace = objetivo.closest("a[href]");
+        if (enlace) {
+          const archivo = archivoDeHref(enlace.getAttribute("href"));
+          if (archivo && archivo !== "cajero.html") {
+            evento.preventDefault();
+            evento.stopPropagation();
+            evento.stopImmediatePropagation();
+            return;
+          }
+        }
+        if (objetivo.closest("#cambiadorNegocio button, .cambiadorOpcion, #botonPantallaCliente")) {
+          evento.preventDefault();
+          evento.stopPropagation();
+          evento.stopImmediatePropagation();
+        }
+      },
+      true
+    );
     actualizarConexionServidor(conexionServidor);
 
     window.addEventListener("offline", () => actualizarConexionServidor(false));
