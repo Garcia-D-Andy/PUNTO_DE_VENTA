@@ -52,4 +52,21 @@
         console.warn("No se pudo registrar el service worker de POS:", error);
       });
   });
+
+  async function reportarVersionPwa() {
+    try {
+      const claves = await caches.keys();
+      const clave = claves.find((nombre) => nombre.startsWith("pos-pwa-v"));
+      if (!clave) return;
+      await fetch("/api/version", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: clave.replace("pos-pwa-", "") }),
+      });
+    } catch (error) {}
+  }
+  window.addEventListener("load", () => window.setTimeout(reportarVersionPwa, 1500));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) reportarVersionPwa();
+  });
 })();

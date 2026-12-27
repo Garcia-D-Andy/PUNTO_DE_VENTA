@@ -52,6 +52,10 @@ async function asegurarEsquemaOfflineVentas() {
       await agregar('folio_local', 'VARCHAR(80) NULL');
       await agregar('id_dispositivo', 'INT NULL');
       await agregar('sincronizada_en', 'DATETIME NULL');
+      const [colsDisp] = await conexion.query('SHOW COLUMNS FROM dispositivos');
+      if (!colsDisp.some((columna) => columna.Field === 'app_version')) {
+        await conexion.query('ALTER TABLE dispositivos ADD COLUMN app_version VARCHAR(40) NULL');
+      }
       const [indices] = await conexion.query(
         "SHOW INDEX FROM ventas WHERE Key_name = 'uq_ventas_clave_idempotencia'"
       );
@@ -85,6 +89,7 @@ app.use(express.json({ limit: '5mb' }));
 // ============================================================
 const RUTAS_API_CON_DISPOSITIVO = new Set([
   '/api/contexto',
+  '/api/version',
   '/api/auth/login',
   '/api/auth/sesion',
   '/api/auth/logout',
@@ -707,6 +712,7 @@ function dispositivoRespuesta(fila) {
     autorizado_en: fila.autorizado_en ?? null,
     ultima_conexion: fila.ultima_conexion ?? null,
     creado_en: fila.creado_en ?? null,
+    app_version: fila.app_version ?? null,
     sesiones_activas: Number(fila.sesiones_activas) || 0,
     negocio_asignado: fila.negocio_asignado || NEGOCIO_DEFECTO,
     negocio_asignado_nombre:
@@ -1858,6 +1864,18 @@ function validarZipRespaldoLocal(rutaZip) {
   }
 }
 
+app.post('/api/version', async (req, res) => {
+  try {
+    const version = String(req.body?.version ?? '').trim().slice(0, 40);
+    const hash = req.dispositivoTokenHash;
+    if (!version || !hash) return res.json({ ok: false });
+    await pool.query('UPDATE dispositivos SET app_version = ? WHERE token_hash = ?', [version, hash]);
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message });
+  }
+});
+
 app.get('/api/diagnostico', async (req, res) => {
   if (!req.usuario?.esAdminGeneral) {
     return res.status(403).json({ error: 'El diagn?stico es exclusivo del administrador general.' });
@@ -1954,7 +1972,8 @@ app.get('/api/dispositivos', async (req, res) => {
         u.nombre AS autorizado_por_nombre,
         DATE_FORMAT(d.autorizado_en, '%Y-%m-%d %H:%i:%s') AS autorizado_en,
         DATE_FORMAT(d.ultima_conexion, '%Y-%m-%d %H:%i:%s') AS ultima_conexion,
-        DATE_FORMAT(d.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
+        DATE_FORMAT(d.app_version,
+        d.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
         (
           SELECT COUNT(*)
           FROM sesiones s

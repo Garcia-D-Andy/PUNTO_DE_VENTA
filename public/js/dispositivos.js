@@ -247,7 +247,8 @@ function crearTarjetaDispositivo(d) {
     ),
     crearMetaDispositivo("IP", d.ip || "—"),
     crearMetaDispositivo("Navegador", resumenNavegador(d.user_agent)),
-    crearMetaDispositivo("Última actividad", formatearFechaDispositivo(d.ultima_conexion))
+    crearMetaDispositivo("Última actividad", formatearFechaDispositivo(d.ultima_conexion)),
+    crearMetaDispositivo("Versi?n", d.app_version || "Sin reportar")
   );
   const slugAsignado = d.es_servidor ? "popeye" : d.negocio_asignado || "popeye";
   const nombreAsignado =
