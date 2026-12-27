@@ -768,16 +768,15 @@ const FORMATO_CONTENIDO_CATALOGO = new Intl.NumberFormat("es-MX", {
   useGrouping: false,
 });
 
-// Contenido total de la presentación (por ejemplo: Caja 12 pz · 768 g,
-// Reja 15 pz · 7095 ml, Pieza · 473 ml). Se calcula con contenido × factor.
+// Contenido por unidad base del producto (por ejemplo: Pieza · 473 ml,
+// Reja 8 pz · 2.5 L). Es el contenido capturado en el producto; no se
+// multiplica por el factor del kit.
 function textoContenidoPresentacion(p, esGranel) {
   if (esGranel) return "";
   const contenido = Number(p?.contenido);
   const unidad = String(p?.unidad_contenido || "").trim();
   if (!Number.isFinite(contenido) || contenido <= 0 || !unidad) return "";
-  const factor = Number(p?.factor) > 0 ? Number(p.factor) : 1;
-  const total = Math.round((contenido * factor + Number.EPSILON) * 1000) / 1000;
-  return `${FORMATO_CONTENIDO_CATALOGO.format(total)} ${unidad}`;
+  return `${FORMATO_CONTENIDO_CATALOGO.format(contenido)} ${unidad}`;
 }
 
 function crearTarjeta(p) {

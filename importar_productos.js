@@ -514,7 +514,6 @@ function analizarFila(fila, valorDe, contexto) {
   const nombreProducto = nombre
     ? agregarSufijoContenido(nombre, contenido, abrevUnidadContenido)
     : nombre;
-  const nombreCompletoProducto = [nombreProducto, sabor].filter(Boolean).join(' ');
 
   // --- Stock mínimo y aviso de caducidad ---
   let stockMinimo = 0;
@@ -637,9 +636,9 @@ function analizarFila(fila, valorDe, contexto) {
     }
 
     if (numero > 1 && kitOpcion && factor !== null) {
-      const candidato = `${nombreCompletoProducto} ${kitOpcion.toLowerCase()} ${formatearCantidad(
-        factor
-      )} ${abrevBaseMinuscula}`.trim();
+      // El nombre de la presentación es solo el kit (ej. "Reja 8 pz"): el
+      // nombre del producto ya se muestra aparte en la tarjeta y en el ticket.
+      const candidato = `${kitOpcion} ${formatearCantidad(factor)} ${abrevBaseMinuscula}`.trim();
       if (candidato.length > 100) {
         agregarError(
           `El nombre automático de la Presentación ${numero} no puede superar 100 caracteres.`

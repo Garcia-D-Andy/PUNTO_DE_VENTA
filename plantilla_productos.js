@@ -76,7 +76,7 @@ const AYUDAS_COLUMNAS = {
   p2_kit: {
     obligatoria: 'Si usas P2',
     descripcion:
-      'Elige el tipo de kit de la Presentación 2 en la lista: Reja, Caja, Paquete, etc. El POS arma el nombre solo: producto + contenido + kit + factor + abreviatura base (ej. "CocaCola ret 2.5 L reja 8 pz").',
+      'Elige el tipo de kit de la Presentación 2 en la lista: Reja, Caja, Paquete, etc. El POS arma el nombre solo: kit + factor + abreviatura base (ej. "Reja 8 pz"); el nombre del producto se muestra aparte.',
   },
   p2_factor: {
     obligatoria: 'Si usas P2',
@@ -539,7 +539,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     [
       '6',
       'Presentaciones 2 y 3 (kits).',
-      'Elige el tipo de kit (Reja, Caja, Paquete...), el factor y el precio. El nombre se arma solo: "CocaCola ret 2.5 L reja 8 pz".',
+      'Elige el tipo de kit (Reja, Caja, Paquete...), el factor y el precio. El nombre se arma solo como kit + factor + unidad base: "Reja 8 pz" (el nombre del producto se muestra aparte).',
     ],
     [
       '7',
