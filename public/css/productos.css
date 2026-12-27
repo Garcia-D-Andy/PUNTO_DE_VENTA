@@ -508,7 +508,7 @@ body.modalAbierto {
 
 .productoPreviewItem {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview-card-w, 160px));
   align-items: start;
   gap: 8px;
   min-width: 0;
@@ -537,8 +537,11 @@ body.modalAbierto {
   overflow-wrap: anywhere;
 }
 
+/* Las tarjetas de vista previa replican el aspecto y las medidas de Caja
+   según el ancho de pantalla (escritorio, tableta y celular). */
 .productoPreviewGrid .productCard {
-  width: 100%;
+  width: var(--preview-card-w, 160px);
+  max-width: 100%;
   border-radius: 10px;
   pointer-events: none;
 }
@@ -548,12 +551,222 @@ body.modalAbierto {
 }
 
 .productoPreviewGrid .imageCard {
-  height: 96px;
+  height: clamp(96px, 9vw, 132px);
+  overflow: hidden;
+  background-color: var(--imagenFondo);
+}
+
+.productoPreviewGrid .imageCardProperties {
+  object-fit: contain;
+}
+
+.productoPreviewGrid .textCardContainer {
+  min-width: 0;
+  gap: 3px;
+  padding: 4px;
+}
+
+.productoPreviewGrid .textCard {
+  width: 100%;
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 1.1;
+  min-height: calc(3.45em + 10px);
+  padding: 4px 5px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.productoPreviewGrid .textCard2.preciosTarjeta {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+  font-size: clamp(0.88rem, 1.25vw, 1rem);
+}
+
+.productoPreviewGrid .textCard2.precioUnico {
+  font-size: clamp(0.92rem, 1.3vw, 1.05rem);
 }
 
 .productoPreviewGrid .productoPreviewCardSinNombre .textCard {
   font-style: italic;
   opacity: 0.7;
+}
+
+/* Escritorio 1200 a 1500 px (tarjetas compactas de Caja) */
+@media (min-width: 1200px) and (max-width: 1500px) {
+  .productoPreviewGrid .imageCard {
+    height: clamp(76px, 7vw, 96px);
+  }
+
+  .productoPreviewGrid .textCardContainer {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .productoPreviewGrid .textCard {
+    min-height: calc(2.35em + 8px);
+    padding: 3px 5px;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta {
+    gap: 3px;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMenudeo,
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMayoreo,
+  .productoPreviewGrid .textCard2.precioUnico {
+    min-height: 24px;
+    padding: 1px 4px;
+  }
+
+  .productoPreviewGrid .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.74rem;
+  }
+}
+
+/* Tableta y celular: precios apilados como en Caja */
+@media (max-width: 1199px) {
+  .productoPreviewGrid .imageCard {
+    height: clamp(76px, 9vw, 104px);
+  }
+
+  .productoPreviewGrid .textCardContainer {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .productoPreviewGrid .textCard {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    min-height: calc(3.45em + 10px);
+    padding: 4px 5px;
+    font-size: 1rem;
+    line-height: 1.15;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    font-size: 1rem;
+    line-height: 1.15;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMenudeo,
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMayoreo,
+  .productoPreviewGrid .textCard2.precioUnico {
+    width: 100%;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 4px;
+    font-size: inherit;
+    line-height: 1.15;
+  }
+
+  .productoPreviewGrid .textCard2.precioUnico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+
+  .productoPreviewGrid .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.3px;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1199px) {
+  .productoPreviewGrid .textCard {
+    min-height: calc(2.3em + 8px);
+    padding: 3px 5px;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta {
+    gap: 3px;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMenudeo,
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMayoreo,
+  .productoPreviewGrid .textCard2.precioUnico {
+    min-height: 24px;
+    padding: 2px 4px;
+  }
+
+  .productoPreviewGrid .presentacionBadge {
+    padding: 2px 6px;
+    font-size: 0.74rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .productoPreviewGrid .imageCard {
+    height: clamp(96px, 14vw, 132px);
+  }
+}
+
+@media (max-width: 380px) {
+  .productoPreviewGrid .textCard {
+    font-size: 0.9rem;
+    padding: 2px 4px;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta {
+    font-size: 0.88rem;
+  }
+
+  .productoPreviewGrid .textCard2.precioUnico {
+    font-size: 0.9rem;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMenudeo,
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMayoreo {
+    padding: 2px 3px;
+  }
+}
+
+@media (max-width: 340px) {
+  .productoPreviewGrid .textCard2.preciosTarjeta {
+    font-size: 0.8rem;
+  }
+
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMenudeo,
+  .productoPreviewGrid .textCard2.preciosTarjeta .precioMayoreo {
+    padding: 2px;
+  }
+
+  .productoPreviewGrid .presentacionBadge {
+    padding: 2px 5px;
+    font-size: 0.72rem;
+    letter-spacing: 0.2px;
+  }
+}
+
+/* En Galaxia, el fondo del grid de vista previa imita el de Caja */
+html[data-tema="galaxia"] .productoPreviewGrid {
+  background-color: var(--galaxiaVidrioInterior);
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 255, 255, 0.1), transparent 46%),
+    radial-gradient(ellipse at 92% 100%, rgba(244, 162, 97, 0.12), transparent 48%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-color: var(--galaxiaVidrioBorde);
+  box-shadow:
+    inset 0 0 28px rgba(2, 3, 8, 0.38),
+    0 0 20px rgba(244, 162, 97, 0.1);
 }
 
 @media (max-width: 900px) {

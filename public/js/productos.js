@@ -1332,6 +1332,44 @@ function actualizarNombresPresentaciones() {
 // ------------------------------------------------------------
 let previsualizacionPendiente = false;
 
+// Calcula el ancho real que tienen las tarjetas en el grid de Caja para el
+// ancho de pantalla actual, y lo aplica a la vista previa.
+function calcularAnchoTarjetaCajaPreview() {
+  const w = Number(window.innerWidth) || 1400;
+  if (w <= 640) {
+    const gridW = w - 16;
+    const interior = gridW - 18;
+    return Math.max(100, (interior - 8) / 2);
+  }
+  if (w <= 899) {
+    const gridW = w - 68 - 24;
+    const interior = gridW - 18;
+    const minCol = Math.min(140, gridW * 0.46);
+    const columnas = Math.max(1, Math.floor((interior + 8) / (minCol + 8)));
+    return Math.max(100, (interior - 8 * (columnas - 1)) / columnas);
+  }
+  if (w <= 1199) {
+    const gridW = (w - 68) * 0.56 - 29;
+    const interior = gridW - 18;
+    const minCol = Math.min(140, gridW * 0.46);
+    const columnas = Math.max(1, Math.floor((interior + 8) / (minCol + 8)));
+    return Math.max(100, (interior - 8 * (columnas - 1)) / columnas);
+  }
+  const gridW = w * 0.48 * 0.92;
+  const interior = gridW - 22;
+  const columnas = Math.max(1, Math.floor((interior + 8) / 158));
+  return Math.max(100, (interior - 8 * (columnas - 1)) / columnas);
+}
+
+function actualizarAnchoTarjetaCajaPreview() {
+  if (!previsualizacionTarjetas) return;
+  const ancho = calcularAnchoTarjetaCajaPreview();
+  previsualizacionTarjetas.style.setProperty(
+    "--preview-card-w",
+    `${Math.floor(ancho * 10) / 10}px`
+  );
+}
+
 function programarActualizarPrevisualizacionTarjetas() {
   if (!previsualizacionTarjetas || previsualizacionPendiente) return;
   previsualizacionPendiente = true;
@@ -1479,6 +1517,7 @@ function crearTarjetaPrevisualizacion(datos) {
 
 function actualizarPrevisualizacionTarjetas() {
   if (!previsualizacionTarjetas || !formProducto) return;
+  actualizarAnchoTarjetaCajaPreview();
 
   const inputNombre = formProducto.querySelector('[name="nombre"]');
   const nombreProducto = String(inputNombre?.value ?? "").trim();
@@ -6410,6 +6449,9 @@ async function inicializar() {
 
 formProducto.addEventListener("input", programarActualizarPrevisualizacionTarjetas);
 formProducto.addEventListener("change", programarActualizarPrevisualizacionTarjetas);
+window.addEventListener("resize", () => {
+  if (previsualizacionTarjetas) actualizarAnchoTarjetaCajaPreview();
+});
 
 inicializar();
 
