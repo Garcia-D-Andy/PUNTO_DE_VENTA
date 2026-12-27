@@ -16,7 +16,7 @@
     <title>Códigos de barras | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
     <link rel="stylesheet" href="css/productos.css?v=20261227-movil-optimizado" />
-    <link rel="stylesheet" href="css/codigos-barras.css?v=20261227-movil-optimizado" />
+    <link rel="stylesheet" href="css/codigos-barras.css?v=20261227-filtros-linea" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -102,8 +102,8 @@
             </div>
             <div class="ordenControles codigosFiltros">
               <label class="codigosFiltro" for="filtroCodigos">
-                <span>Mostrar:</span>
-                <select id="filtroCodigos" class="codigosSelect">
+                <span class="codigosFiltroEtiqueta">Mostrar:</span>
+                <select id="filtroCodigos" class="codigosSelect" aria-label="Mostrar">
                   <option value="todos">Todos</option>
                   <option value="sin_principal">Sin código principal</option>
                   <option value="con_interno">Con código interno</option>
@@ -114,7 +114,8 @@
               </label>
               <label class="checkMostrarInactivos" title="Mostrar también productos o presentaciones dados de baja">
                 <input type="checkbox" id="mostrarInactivosCodigos" />
-                <span>Incluir dados de baja</span>
+                <span class="textoInactivosLargo">Incluir dados de baja</span>
+                <span class="textoInactivosCorto">Dados de baja</span>
               </label>
               <button
                 type="button"
