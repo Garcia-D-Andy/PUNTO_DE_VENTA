@@ -16,8 +16,10 @@
   const CACHE_SHELL = "pos-offline-v1";
   const KV_CATALOGO = "catalogo";
   const KV_SESION = "sesion";
+  const KV_CREDENCIALES = "credenciales_offline";
   const KV_DEVICE_CODE = "device_code";
   const KV_PAQUETE = "paquete_meta";
+  const ITERACIONES_PBKDF2 = 120000;
   const TAMANO_LOTE_SYNC = 50;
 
   let dbPromesa = null;
@@ -272,6 +274,190 @@
     } catch (error) {
       // ignorar
     }
+  }
+
+  // ------------------------------------------------------------
+  // Inicio de sesión sin conexión (credencial local por usuario)
+  // ------------------------------------------------------------
+  // Al iniciar sesión con contraseña y servidor, se guarda una credencial
+  // derivada con PBKDF2-SHA256 (sal aleatoria, nunca la contraseña) para
+  // que el usuario pueda entrar desde la pantalla de login sin servidor.
+  function normalizarUsuarioOffline(valor) {
+    return String(valor ?? "").trim().toLowerCase();
+  }
+
+  function bytesABase64(bytes) {
+    let binario = "";
+    for (let i = 0; i < bytes.length; i++) binario += String.fromCharCode(bytes[i]);
+    return btoa(binario);
+  }
+
+  function base64ABytes(texto) {
+    const binario = atob(String(texto ?? ""));
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+    return bytes;
+  }
+
+  async function derivarClaveOffline(clave, sal, iteraciones) {
+    if (!window.crypto?.subtle) {
+      throw new Error("Este dispositivo no permite guardar el acceso sin conexión.");
+    }
+    const material = await window.crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(String(clave)),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+    const bits = await window.crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: sal,
+        iterations: iteraciones,
+        hash: "SHA-256",
+      },
+      material,
+      256
+    );
+    return new Uint8Array(bits);
+  }
+
+  function compararBytesSeguro(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    let diferencia = 0;
+    for (let i = 0; i < a.length; i++) diferencia |= a[i] ^ b[i];
+    return diferencia === 0;
+  }
+
+  function usuarioTieneAccesoCaja(usuario) {
+    if (!usuario) return false;
+    if (usuario.es_admin) return true;
+    const permisos = Array.isArray(usuario.permisos) ? usuario.permisos : [];
+    return permisos.includes("caja");
+  }
+
+  async function registrarCredencialOffline(datosSesion, clave) {
+    if (
+      !datosSesion?.autenticado ||
+      !datosSesion.usuario?.usuario ||
+      !datosSesion.negocio?.slug ||
+      !clave
+    ) {
+      return false;
+    }
+    const usuarioNormalizado = normalizarUsuarioOffline(datosSesion.usuario.usuario);
+    const sal = window.crypto.getRandomValues(new Uint8Array(16));
+    const hash = await derivarClaveOffline(clave, sal, ITERACIONES_PBKDF2);
+    let credenciales = null;
+    try {
+      credenciales = await kvGet(KV_CREDENCIALES);
+    } catch (error) {
+      credenciales = null;
+    }
+    if (!credenciales || typeof credenciales !== "object") credenciales = {};
+    const claveRegistro = `${datosSesion.negocio.slug}|${usuarioNormalizado}`;
+    credenciales[claveRegistro] = {
+      slug: datosSesion.negocio.slug,
+      usuario: usuarioNormalizado,
+      perfil: datosSesion.usuario,
+      negocio: datosSesion.negocio,
+      negocio_asignado: datosSesion.negocio_asignado ?? datosSesion.negocio.slug,
+      es_servidor_dispositivo: Boolean(datosSesion.es_servidor_dispositivo),
+      credencial: {
+        algoritmo: "PBKDF2-SHA256",
+        iteraciones: ITERACIONES_PBKDF2,
+        salt: bytesABase64(sal),
+        hash: bytesABase64(hash),
+      },
+      guardado_en: Date.now(),
+    };
+    await kvSet(KV_CREDENCIALES, credenciales);
+    await guardarSesion(datosSesion);
+    return true;
+  }
+
+  async function iniciarSesionOffline(usuarioTexto, clave, slugPreferido) {
+    const usuarioNormalizado = normalizarUsuarioOffline(usuarioTexto);
+    const claveTexto = String(clave ?? "");
+    if (!usuarioNormalizado || !claveTexto) {
+      return { ok: false, error: "Escribe tu usuario y contraseña." };
+    }
+    let credenciales = null;
+    try {
+      credenciales = await kvGet(KV_CREDENCIALES);
+    } catch (error) {
+      credenciales = null;
+    }
+    const registros = Object.values(credenciales || {}).filter(
+      (registro) => registro && registro.usuario === usuarioNormalizado
+    );
+    if (!registros.length) {
+      return {
+        ok: false,
+        error:
+          "Sin conexión: este usuario todavía no está preparado en este dispositivo. Necesita iniciar sesión una vez con el servidor.",
+      };
+    }
+    const slugSolicitado =
+      String(slugPreferido || slugNegocioActual()).trim().toLowerCase() || "popeye";
+    const catalogo = await kvGet(KV_CATALOGO).catch(() => null);
+    const slugCatalogo = catalogo?.slug || "";
+    const registro =
+      registros.find((item) => item.slug === slugSolicitado) ||
+      registros.find((item) => item.slug === slugCatalogo) ||
+      (registros.length === 1 ? registros[0] : null);
+    if (!registro?.credencial?.salt || !registro?.credencial?.hash) {
+      return { ok: false, error: "Usuario o contraseña incorrectos." };
+    }
+    try {
+      const sal = base64ABytes(registro.credencial.salt);
+      const esperado = base64ABytes(registro.credencial.hash);
+      const iteraciones = Number(registro.credencial.iteraciones) || ITERACIONES_PBKDF2;
+      const calculado = await derivarClaveOffline(claveTexto, sal, iteraciones);
+      if (!compararBytesSeguro(esperado, calculado)) {
+        return { ok: false, error: "Usuario o contraseña incorrectos." };
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        error: "No se pudo verificar el acceso sin conexión en este dispositivo.",
+      };
+    }
+    if (!catalogo?.presentaciones?.length || catalogo.slug !== registro.slug) {
+      return {
+        ok: false,
+        error:
+          "El catálogo sin conexión de este negocio no está descargado en este dispositivo. Conéctalo al servidor e inicia sesión una vez.",
+      };
+    }
+    if (!usuarioTieneAccesoCaja(registro.perfil)) {
+      return {
+        ok: false,
+        error: "Este usuario no tiene acceso a Caja para vender.",
+      };
+    }
+    const datos = {
+      autenticado: true,
+      offline: true,
+      usuario: registro.perfil,
+      negocio: registro.negocio,
+      negocio_asignado: registro.negocio_asignado || registro.slug,
+      es_servidor_dispositivo: Boolean(registro.es_servidor_dispositivo),
+    };
+    await guardarSesion(datos);
+    conexion = false;
+    conexionConocida = true;
+    actualizarBanner();
+    window.dispatchEvent(
+      new CustomEvent("pos-offline-conexion", { detail: { conectado: false } })
+    );
+    const sesionGuardada = await obtenerSesionOffline();
+    return {
+      ok: true,
+      datos: datosSesionOffline(sesionGuardada) || datos,
+      destino: "cajero.html",
+    };
   }
 
   // ------------------------------------------------------------
@@ -642,30 +828,38 @@
 
   async function cachearShellCaja() {
     const cache = await caches.open(CACHE_SHELL);
-    let html = "";
-    let respuestaHtml = null;
-    try {
-      respuestaHtml = await fetch("/cajero.html", { cache: "no-store" });
-      if (!respuestaHtml || !respuestaHtml.ok) return false;
-      html = await respuestaHtml.clone().text();
-      await cache.put("/cajero.html", respuestaHtml.clone());
-    } catch (error) {
-      return false;
-    }
-    const doc = new DOMParser().parseFromString(html, "text/html");
+    const paginas = ["/cajero.html", "/login.html"];
     const urls = new Set([
-      normalizarUrl("/cajero.html"),
       normalizarUrl("/offline.html"),
       normalizarUrl("/js/offline.js"),
       normalizarUrl("/js/pwa.js"),
     ]);
-    const agregar = (ruta, base) => {
-      const url = normalizarUrl(ruta, base || location.origin + "/cajero.html");
-      if (url && !url.includes("/api/")) urls.add(url);
-    };
-    doc.querySelectorAll("link[href]").forEach((link) => agregar(link.getAttribute("href")));
-    doc.querySelectorAll("script[src]").forEach((script) => agregar(script.getAttribute("src")));
-    doc.querySelectorAll("img[src]").forEach((img) => agregar(img.getAttribute("src")));
+    let cajeroOk = false;
+
+    for (const pagina of paginas) {
+      let respuestaHtml = null;
+      let html = "";
+      try {
+        respuestaHtml = await fetch(pagina, { cache: "no-store" });
+        if (!respuestaHtml || !respuestaHtml.ok) continue;
+        html = await respuestaHtml.clone().text();
+        await cache.put(pagina, respuestaHtml.clone());
+        urls.add(normalizarUrl(pagina));
+        if (pagina === "/cajero.html") cajeroOk = true;
+      } catch (error) {
+        continue;
+      }
+      const base = location.origin + pagina;
+      const agregar = (ruta) => {
+        const url = normalizarUrl(ruta, base);
+        if (url && !url.includes("/api/")) urls.add(url);
+      };
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      doc.querySelectorAll("link[href]").forEach((link) => agregar(link.getAttribute("href")));
+      doc.querySelectorAll("script[src]").forEach((script) => agregar(script.getAttribute("src")));
+      doc.querySelectorAll("img[src]").forEach((img) => agregar(img.getAttribute("src")));
+    }
+    if (!cajeroOk) return false;
 
     // Los CSS pueden referenciar fuentes e imágenes con url(...).
     const cssUrls = [];
@@ -685,14 +879,15 @@
         while ((coincidencia = regex.exec(css))) {
           const ref = coincidencia[2];
           if (!ref || /^data:/i.test(ref)) continue;
-          agregar(ref, urlCss);
+          const urlRef = normalizarUrl(ref, urlCss);
+          if (urlRef && !urlRef.includes("/api/")) urls.add(urlRef);
         }
       } catch (error) {
         // continuar con los demás CSS
       }
     }
 
-    // Iconos declarados en los manifiestos enlazados desde la página.
+    // Iconos declarados en los manifiestos enlazados desde las páginas.
     for (const url of [...urls]) {
       if (!url.endsWith(".webmanifest") && !url.endsWith("manifest.json")) continue;
       try {
@@ -700,7 +895,10 @@
         const respuesta = await cache.match(url);
         if (!respuesta) continue;
         const manifiesto = JSON.parse(await respuesta.text());
-        for (const icono of manifiesto.icons || []) agregar(icono.src, url);
+        for (const icono of manifiesto.icons || []) {
+          const urlIcono = normalizarUrl(icono.src, url);
+          if (urlIcono && !urlIcono.includes("/api/")) urls.add(urlIcono);
+        }
       } catch (error) {
         // ignorar manifiestos inválidos
       }
@@ -1504,6 +1702,8 @@
     obtenerSesionOffline,
     datosSesionOffline,
     limpiarSesionOffline,
+    registrarCredencialOffline,
+    iniciarSesionOffline,
     // catálogo
     prepararPaqueteOffline,
     obtenerCatalogoOffline,

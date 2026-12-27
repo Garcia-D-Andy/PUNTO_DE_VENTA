@@ -5,7 +5,7 @@
 // - La API nunca se cachea: las ventas sin conexión viven en IndexedDB
 //   y se sincronizan cuando el servidor vuelve a responder.
 // ============================================================
-const CACHE_POS = "pos-pwa-v91";
+const CACHE_POS = "pos-pwa-v92";
 const CORE = [
   "/offline.html",
   "/manifest.webmanifest",
@@ -76,6 +76,12 @@ self.addEventListener("fetch", (event) => {
           }
           return respuesta;
         } catch (errorRed) {
+          if (url.pathname === "/login.html") {
+            const paginaLogin =
+              (await caches.match("/login.html")) ||
+              (await caches.match("/login.html", { ignoreSearch: true }));
+            if (paginaLogin) return paginaLogin;
+          }
           if (
             url.pathname === "/" ||
             url.pathname === "/index.html" ||
@@ -85,6 +91,10 @@ self.addEventListener("fetch", (event) => {
               (await caches.match("/cajero.html")) ||
               (await caches.match("/cajero.html", { ignoreSearch: true }));
             if (paginaCaja) return paginaCaja;
+            const paginaLogin =
+              (await caches.match("/login.html")) ||
+              (await caches.match("/login.html", { ignoreSearch: true }));
+            if (paginaLogin) return paginaLogin;
           }
           const offline =
             (await caches.match("/offline.html")) ||

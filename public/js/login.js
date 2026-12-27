@@ -20,6 +20,10 @@ const inputUsuario = document.querySelector("#loginUsuario");
 const inputClave = document.querySelector("#loginClave");
 const btnEntrar = document.querySelector("#loginEntrar");
 const mensajeLogin = document.querySelector("#loginMensaje");
+const loginAyuda = document.querySelector("#loginAyuda");
+const AYUDA_LOGIN_TEXTO = (
+  loginAyuda?.textContent || "Escribe tu usuario y contraseña para entrar al sistema."
+).trim();
 const cajaFormulario = document.querySelector("#loginFormularioBox");
 const cajaSesionActiva = document.querySelector("#loginSesionActiva");
 const sesionNombre = document.querySelector("#loginSesionNombre");
@@ -29,6 +33,18 @@ const btnCerrarSesion = document.querySelector("#loginCerrarSesion");
 const mensajeSesion = document.querySelector("#loginMensajeSesion");
 
 let usuarioSesion = null;
+
+function actualizarAyudaLoginSinConexion(sinConexion) {
+  if (!loginAyuda) return;
+  if (sinConexion) {
+    loginAyuda.textContent =
+      "Sin conexión: entra con un usuario que ya haya iniciado sesión en este dispositivo.";
+    loginAyuda.classList.add("loginAyudaSinConexion");
+  } else {
+    loginAyuda.textContent = AYUDA_LOGIN_TEXTO;
+    loginAyuda.classList.remove("loginAyudaSinConexion");
+  }
+}
 
 function slugNegocioLogin() {
   if (window.negocioAsignadoDispositivo) return window.negocioAsignadoDispositivo;
@@ -81,8 +97,10 @@ async function cargarContextoNegocioLogin() {
       window.esDispositivoServidor = Boolean(datos.es_servidor_dispositivo);
     }
     aplicarContextoNegocioLogin(datos.negocio);
+    actualizarAyudaLoginSinConexion(false);
   } catch (error) {
     console.error("No se pudo cargar el contexto del negocio:", error);
+    actualizarAyudaLoginSinConexion(true);
   }
 }
 
@@ -160,12 +178,14 @@ async function verificarSesion() {
   try {
     const respuesta = await fetch("/api/auth/sesion", { cache: "no-store" });
     const datos = await respuesta.json().catch(() => ({}));
+    actualizarAyudaLoginSinConexion(false);
     if (respuesta.ok && datos.autenticado && datos.usuario) {
       mostrarSesionActiva(datos.usuario);
       return;
     }
   } catch (error) {
     console.error("No se pudo verificar la sesión:", error);
+    actualizarAyudaLoginSinConexion(true);
   }
   usuarioSesion = null;
   mostrarFormulario();
@@ -238,11 +258,37 @@ formLogin.addEventListener("submit", async (evento) => {
   btnEntrar.disabled = true;
   btnEntrar.textContent = "Entrando...";
   try {
-    const respuesta = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ usuario, clave }),
-    });
+    let respuesta = null;
+    try {
+      respuesta = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usuario, clave }),
+      });
+    } catch (errorRed) {
+      // Sin servidor: validar usuario y contraseña contra la credencial local.
+      if (!(errorRed instanceof TypeError)) throw errorRed;
+      const resultadoOffline = await window.PosOffline?.iniciarSesionOffline?.(
+        usuario,
+        clave,
+        slugNegocioLogin()
+      );
+      if (resultadoOffline?.ok && resultadoOffline.datos?.usuario) {
+        if (resultadoOffline.datos.negocio_asignado) {
+          window.negocioAsignadoDispositivo = resultadoOffline.datos.negocio_asignado;
+        }
+        btnEntrar.disabled = false;
+        btnEntrar.textContent = "Entrar";
+        navegarDestinoLogin(paginaDestino(resultadoOffline.datos.usuario), {
+          reemplazar: true,
+        });
+        return;
+      }
+      throw new Error(
+        resultadoOffline?.error ||
+          "No hay conexión con el servidor y este dispositivo no tiene un inicio de sesión sin conexión listo. Inicia sesión una vez con el servidor."
+      );
+    }
     const cuerpo = await respuesta.json().catch(() => ({}));
     if (!respuesta.ok) {
       if (respuesta.status === 409 && cuerpo.sesion_activa) {
@@ -255,6 +301,19 @@ formLogin.addEventListener("submit", async (evento) => {
     if (cuerpo.negocio_asignado) {
       window.negocioAsignadoDispositivo = cuerpo.negocio_asignado;
     }
+    const datosSesion = {
+      autenticado: true,
+      negocio: cuerpo.negocio,
+      negocio_asignado: cuerpo.negocio_asignado,
+      es_servidor_dispositivo: Boolean(cuerpo.es_servidor_dispositivo),
+      usuario: cuerpo.usuario,
+    };
+    try {
+      await window.PosOffline?.registrarCredencialOffline?.(datosSesion, clave);
+      actualizarAyudaLoginSinConexion(false);
+    } catch (errorCredencial) {
+      console.warn("No se pudo preparar el inicio de sesión sin conexión:", errorCredencial);
+    }
     const destino = paginaDestino(cuerpo.usuario);
     navegarDestinoLogin(destino, { reemplazar: true });
   } catch (error) {
@@ -265,6 +324,9 @@ formLogin.addEventListener("submit", async (evento) => {
     window.enfocarCampoAutomatico?.(inputClave, { seleccionar: true });
   }
 });
+
+window.addEventListener("offline", () => actualizarAyudaLoginSinConexion(true));
+window.addEventListener("online", () => actualizarAyudaLoginSinConexion(false));
 
 cargarContextoNegocioLogin().finally(() => {
   verificarSesion();
