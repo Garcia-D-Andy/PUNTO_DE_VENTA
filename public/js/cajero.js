@@ -250,6 +250,35 @@ const IMAGEN_RESPALDO =
 
 // Lista completa que devuelve la API (para filtrarla sin volver a consultar)
 let presentaciones = [];
+const CLAVE_FAVORITOS_CAJA = "expendioPopeye.favoritosCaja.v1";
+let favoritosCaja = new Set();
+try {
+  const guardados = JSON.parse(window.localStorage.getItem(CLAVE_FAVORITOS_CAJA) || "[]");
+  if (Array.isArray(guardados)) {
+    favoritosCaja = new Set(guardados.map((id) => Number(id)).filter((id) => Number.isFinite(id)));
+  }
+} catch (error) {
+  favoritosCaja = new Set();
+}
+
+function guardarFavoritosCaja() {
+  try {
+    window.localStorage.setItem(CLAVE_FAVORITOS_CAJA, JSON.stringify([...favoritosCaja]));
+  } catch (error) {}
+}
+
+function esFavoritoCaja(p) {
+  return favoritosCaja.has(Number(p?.id_presentacion));
+}
+
+function alternarFavoritoCaja(p) {
+  const id = Number(p?.id_presentacion);
+  if (!Number.isFinite(id)) return;
+  if (favoritosCaja.has(id)) favoritosCaja.delete(id);
+  else favoritosCaja.add(id);
+  guardarFavoritosCaja();
+  renderizarCatalogoActual();
+}
 
 // Lector de códigos de barras (modo teclado / HID)
 let temporizadorAvisoEscaneo = null;
@@ -902,7 +931,30 @@ function crearTarjeta(p) {
   }
 
   textContainer.append(nombre, precio);
-  card.append(imageCard, badge);
+
+  const botonFavorito = document.createElement("button");
+  botonFavorito.type = "button";
+  botonFavorito.className = "botonFavoritoCaja";
+  const actualizarBotonFavorito = () => {
+    const activo = esFavoritoCaja(p);
+    botonFavorito.classList.toggle("activo", activo);
+    botonFavorito.setAttribute("aria-pressed", activo ? "true" : "false");
+    botonFavorito.setAttribute(
+      "aria-label",
+      activo ? `Quitar ${p.producto} de favoritos` : `Fijar ${p.producto} arriba en favoritos`
+    );
+    botonFavorito.title = activo ? "Quitar de favoritos" : "Fijar arriba en favoritos";
+    botonFavorito.textContent = activo ? "★" : "☆";
+  };
+  actualizarBotonFavorito();
+  botonFavorito.addEventListener("pointerdown", (evento) => evento.stopPropagation());
+  botonFavorito.addEventListener("click", (evento) => {
+    evento.preventDefault();
+    evento.stopPropagation();
+    alternarFavoritoCaja(p);
+  });
+
+  card.append(imageCard, badge, botonFavorito);
   if (badgeContenido) imageCard.appendChild(badgeContenido);
   card.appendChild(textContainer);
 
@@ -1155,7 +1207,11 @@ function aplicarFiltrosYOrdenCaja(lista) {
     return true;
   });
   const orden = ORDENES_CAJA[estadoFiltrosCaja.orden] || ORDENES_CAJA.nombre;
-  filtradas.sort(orden.comparar);
+  filtradas.sort((a, b) => {
+    const favoritoA = esFavoritoCaja(a) ? 0 : 1;
+    const favoritoB = esFavoritoCaja(b) ? 0 : 1;
+    return favoritoA - favoritoB || orden.comparar(a, b);
+  });
   return filtradas;
 }
 

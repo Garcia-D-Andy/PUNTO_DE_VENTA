@@ -880,6 +880,27 @@ function crearItemProducto(p) {
     presentaciones.appendChild(etiqueta);
   });
 
+  const alertasProducto = [];
+  if (productoPorCaducar(p)) {
+    alertasProducto.push({ texto: "Por caducar", clase: "productoAlertaCaducidad" });
+  }
+  if (productoSinStock(p)) {
+    alertasProducto.push({ texto: "Sin stock", clase: "productoAlertaSinStock" });
+  } else if (productoStockBajo(p)) {
+    alertasProducto.push({ texto: "Stock bajo", clase: "productoAlertaStockBajo" });
+  }
+  if (alertasProducto.length && productoActivo) {
+    const alertasEl = document.createElement("div");
+    alertasEl.className = "productoAlertas";
+    alertasProducto.forEach((alerta) => {
+      const chip = document.createElement("span");
+      chip.className = `productoAlerta ${alerta.clase}`;
+      chip.textContent = alerta.texto;
+      alertasEl.appendChild(chip);
+    });
+    info.appendChild(alertasEl);
+  }
+
   info.append(filaNombre, meta, presentaciones);
 
   // Stock disponible por cada presentación (pieza, reja, caja, kit...)

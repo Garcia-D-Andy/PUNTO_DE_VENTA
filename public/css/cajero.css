@@ -3308,3 +3308,40 @@ body.modalAbierto {
   background-color: var(--secundary);
   border-color: var(--colorOscuro);
 }
+
+/* Botón para fijar productos favoritos arriba en Caja */
+.productCard {
+  position: relative;
+}
+
+.botonFavoritoCaja {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--lineas);
+  border-radius: 50%;
+  background-color: rgba(var(--fondoRgb, 255, 255, 255), 0.86);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.botonFavoritoCaja.activo {
+  background-color: #ffd54a;
+  border-color: #b8860b;
+  color: #5b4300;
+}
+
+.botonFavoritoCaja:focus-visible {
+  outline: 2px solid var(--colorOscuro);
+  outline-offset: 1px;
+}
