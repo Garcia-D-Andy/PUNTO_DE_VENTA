@@ -66,8 +66,19 @@ const nuevaUnidadNombre = document.querySelector("#nuevaUnidadNombre");
 const nuevaUnidadAbreviatura = document.querySelector("#nuevaUnidadAbreviatura");
 const btnGuardarNuevaUnidadBase = document.querySelector("#guardarNuevaUnidadBase");
 const btnCancelarNuevaUnidadBase = document.querySelector("#cancelarNuevaUnidadBase");
+const estadoCategoria = document.querySelector("#estadoCategoria");
+const nuevaCategoriaCampos = document.querySelector("#nuevaCategoriaCampos");
+const nuevaCategoriaNombre = document.querySelector("#nuevaCategoriaNombre");
+const btnGuardarNuevaCategoria = document.querySelector("#guardarNuevaCategoria");
+const btnCancelarNuevaCategoria = document.querySelector("#cancelarNuevaCategoria");
+const modalCategorias = document.querySelector("#modalCategorias");
+const categoriasAdminLista = document.querySelector("#categoriasAdminLista");
+const mensajeCategorias = document.querySelector("#mensajeCategorias");
+const btnCerrarModalCategorias = document.querySelector("#cerrarModalCategorias");
 const OPCION_NUEVA_UNIDAD = "__nueva_unidad__";
 const OPCION_KIT_PERSONALIZADA = "__personalizada__";
+const OPCION_NUEVA_CATEGORIA = "__nueva_categoria__";
+const OPCION_ADMIN_CATEGORIAS = "__administrar_categorias__";
 const TIPOS_KIT_BASE = [
   { nombre: "Reja", abreviatura: "rja" },
   { nombre: "Caja", abreviatura: "cja" },
@@ -77,6 +88,9 @@ const TIPOS_KIT_BASE = [
   { nombre: "Costal", abreviatura: "cos" },
 ];
 let catalogoUnidades = [];
+let catalogoCategorias = [];
+let categoriaPrevia = "";
+let categoriasModificadas = false;
 let abreviaturaUnidadGuardada = "";
 let guardadoAbreviaturaEnCurso = null;
 const presentacionesContenedor = document.querySelector("#presentacionesContenedor");
@@ -1501,6 +1515,404 @@ function actualizarPrevisualizacionTarjetas() {
   }
 }
 
+// ------------------------------------------------------------
+// Categorías: alta desde el formulario y administración (renombrar/eliminar)
+// ------------------------------------------------------------
+function normalizarCategoriasCatalogo(categorias) {
+  return (categorias ?? [])
+    .map((categoria) => ({
+      id: Number(categoria.id),
+      nombre: String(categoria.nombre || categoria.categoria || "").trim(),
+      productos: Number(categoria.productos) || 0,
+    }))
+    .filter((categoria) => Number.isFinite(categoria.id) && categoria.id > 0 && categoria.nombre)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+}
+
+function renderizarSelectCategorias(valorSeleccionado = "") {
+  if (!selectCategoria) return;
+  const seleccion = String(valorSeleccionado ?? "");
+  llenarSelect(selectCategoria, catalogoCategorias, { textoVacio: "Elige categoría" });
+
+  const opcionNueva = document.createElement("option");
+  opcionNueva.value = OPCION_NUEVA_CATEGORIA;
+  opcionNueva.textContent = "+ Agregar categoría...";
+  selectCategoria.appendChild(opcionNueva);
+
+  const opcionAdmin = document.createElement("option");
+  opcionAdmin.value = OPCION_ADMIN_CATEGORIAS;
+  opcionAdmin.textContent = "Administrar categorías...";
+  selectCategoria.appendChild(opcionAdmin);
+
+  if (seleccion && [...selectCategoria.options].some((opcion) => opcion.value === seleccion)) {
+    selectCategoria.value = seleccion;
+  } else {
+    selectCategoria.value = "";
+  }
+}
+
+function mostrarEstadoCategoria(texto, esError = false) {
+  if (!estadoCategoria) return;
+  estadoCategoria.textContent = texto || "";
+  estadoCategoria.classList.toggle("error", Boolean(texto && esError));
+}
+
+function ocultarNuevaCategoria(limpiarEstado = true) {
+  if (nuevaCategoriaCampos) nuevaCategoriaCampos.hidden = true;
+  if (nuevaCategoriaNombre) nuevaCategoriaNombre.value = "";
+  if (limpiarEstado) mostrarEstadoCategoria("");
+}
+
+function actualizarCategoriaPreviaDesdeSelect() {
+  const valor = selectCategoria?.value || "";
+  categoriaPrevia =
+    valor && valor !== OPCION_NUEVA_CATEGORIA && valor !== OPCION_ADMIN_CATEGORIAS
+      ? valor
+      : "";
+}
+
+async function agregarNuevaCategoria() {
+  const nombre = String(nuevaCategoriaNombre?.value ?? "").trim();
+  if (!nombre) {
+    mostrarEstadoCategoria("Escribe el nombre de la nueva categoría.", true);
+    nuevaCategoriaNombre?.focus();
+    return;
+  }
+  if (nombre.length > 255) {
+    mostrarEstadoCategoria("El nombre no puede superar 255 caracteres.", true);
+    nuevaCategoriaNombre?.focus();
+    return;
+  }
+  const textoOriginal = btnGuardarNuevaCategoria?.textContent || "Agregar categoría";
+  if (btnGuardarNuevaCategoria) {
+    btnGuardarNuevaCategoria.disabled = true;
+    btnGuardarNuevaCategoria.textContent = "Agregando...";
+  }
+  mostrarEstadoCategoria("Agregando categoría...");
+  try {
+    const respuesta = await fetch("/api/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ categoria: nombre }),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo agregar la categoría (HTTP ${respuesta.status}).`
+      );
+    }
+    const id = Number(cuerpo.id ?? cuerpo.id_categoria);
+    const nombreFinal = String(cuerpo.categoria || cuerpo.nombre || nombre).trim();
+    if (!Number.isFinite(id) || id <= 0) {
+      throw new Error("El servidor no devolvió la categoría creada.");
+    }
+    if (!catalogoCategorias.some((categoria) => Number(categoria.id) === id)) {
+      catalogoCategorias.push({
+        id,
+        nombre: nombreFinal,
+        productos: Number(cuerpo.productos) || 0,
+      });
+    }
+    catalogoCategorias.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+    renderizarSelectCategorias(String(id));
+    categoriaPrevia = String(id);
+    selectCategoria.classList.remove("campoInvalido");
+    ocultarNuevaCategoria(false);
+    mostrarEstadoCategoria(`Categoría "${nombreFinal}" agregada.`);
+  } catch (error) {
+    mostrarEstadoCategoria(error.message || "No se pudo agregar la categoría.", true);
+  } finally {
+    if (btnGuardarNuevaCategoria) {
+      btnGuardarNuevaCategoria.disabled = false;
+      btnGuardarNuevaCategoria.textContent = textoOriginal;
+    }
+  }
+}
+
+function mostrarMensajeCategorias(texto = "", tipo = "") {
+  if (!mensajeCategorias) return;
+  mensajeCategorias.textContent = texto;
+  mensajeCategorias.className = "formMensaje" + (texto && tipo ? ` ${tipo}` : "");
+}
+
+async function refrescarCatalogoCategorias() {
+  const respuesta = await fetch("/api/catalogos", { cache: "no-store" });
+  if (!respuesta.ok) {
+    throw new Error(`No se pudieron cargar las categorías (HTTP ${respuesta.status}).`);
+  }
+  const datos = await respuesta.json();
+  catalogoCategorias = normalizarCategoriasCatalogo(datos.categorias);
+  renderizarSelectCategorias(selectCategoria.value);
+  actualizarCategoriaPreviaDesdeSelect();
+}
+
+function renderizarCategoriasAdmin() {
+  if (!categoriasAdminLista) return;
+  if (catalogoCategorias.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "categoriasAdminVacio";
+    vacio.textContent = "No hay categorías registradas.";
+    categoriasAdminLista.replaceChildren(vacio);
+    return;
+  }
+  const fragmento = document.createDocumentFragment();
+  catalogoCategorias.forEach((categoria) => {
+    const fila = document.createElement("div");
+    fila.className = "categoriaAdminFila";
+    fila.dataset.id = String(categoria.id);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "categoriaAdminInput";
+    input.value = categoria.nombre;
+    input.maxLength = 255;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", `Nombre de la categoría ${categoria.nombre}`);
+
+    const uso = document.createElement("span");
+    uso.className = "categoriaAdminUso";
+    const totalProductos = Number(categoria.productos) || 0;
+    uso.textContent =
+      totalProductos > 0
+        ? `${totalProductos} producto${totalProductos === 1 ? "" : "s"}`
+        : "Sin productos";
+    if (totalProductos > 0) uso.classList.add("categoriaAdminUsoActivo");
+
+    const botones = document.createElement("div");
+    botones.className = "categoriaAdminBotones";
+
+    const btnRenombrar = document.createElement("button");
+    btnRenombrar.type = "button";
+    btnRenombrar.className = "botonSecundario botonChico";
+    btnRenombrar.textContent = "Renombrar";
+    btnRenombrar.title = "Guardar el nuevo nombre de la categoría";
+
+    const btnEliminar = document.createElement("button");
+    btnEliminar.type = "button";
+    btnEliminar.className = "botonSecundario botonChico";
+    btnEliminar.textContent = "Eliminar";
+    btnEliminar.disabled = totalProductos > 0;
+    btnEliminar.title =
+      totalProductos > 0
+        ? `No se puede eliminar: está asignada a ${totalProductos} producto${
+            totalProductos === 1 ? "" : "s"
+          }`
+        : "Eliminar categoría";
+
+    btnRenombrar.addEventListener("click", () =>
+      renombrarCategoria(categoria.id, input, btnRenombrar)
+    );
+    btnEliminar.addEventListener("click", () =>
+      eliminarCategoria(categoria.id, btnEliminar)
+    );
+    input.addEventListener("keydown", (evento) => {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        renombrarCategoria(categoria.id, input, btnRenombrar);
+      }
+    });
+
+    botones.append(btnRenombrar, btnEliminar);
+    fila.append(input, uso, botones);
+    fragmento.appendChild(fila);
+  });
+  categoriasAdminLista.replaceChildren(fragmento);
+}
+
+async function renombrarCategoria(id, input, boton) {
+  const categoria = catalogoCategorias.find((item) => Number(item.id) === Number(id));
+  if (!categoria) return;
+  const nombre = String(input?.value ?? "").trim();
+  if (!nombre) {
+    mostrarMensajeCategorias("El nombre de la categoría es obligatorio.", "error");
+    input?.focus();
+    return;
+  }
+  if (nombre.length > 255) {
+    mostrarMensajeCategorias(
+      "El nombre de la categoría no puede superar 255 caracteres.",
+      "error"
+    );
+    input?.focus();
+    return;
+  }
+  if (nombre === categoria.nombre) {
+    mostrarMensajeCategorias("La categoría ya tiene ese nombre.", "info");
+    return;
+  }
+  const textoOriginal = boton?.textContent || "Renombrar";
+  if (boton) {
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+  }
+  mostrarMensajeCategorias("Guardando cambios...", "info");
+  try {
+    const respuesta = await fetch(`/api/categorias/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ categoria: nombre }),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo renombrar la categoría (HTTP ${respuesta.status}).`
+      );
+    }
+    categoria.nombre = String(cuerpo.categoria || cuerpo.nombre || nombre).trim();
+    catalogoCategorias.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+    renderizarSelectCategorias(selectCategoria.value);
+    actualizarCategoriaPreviaDesdeSelect();
+    renderizarCategoriasAdmin();
+    categoriasModificadas = true;
+    mostrarMensajeCategorias(`Categoría renombrada a "${categoria.nombre}".`, "exito");
+  } catch (error) {
+    mostrarMensajeCategorias(error.message || "No se pudo renombrar la categoría.", "error");
+    if (boton) {
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+    }
+  }
+}
+
+async function eliminarCategoria(id, boton) {
+  const categoria = catalogoCategorias.find((item) => Number(item.id) === Number(id));
+  if (!categoria) return;
+  const totalProductos = Number(categoria.productos) || 0;
+  if (totalProductos > 0) {
+    mostrarMensajeCategorias(
+      `No se puede eliminar "${categoria.nombre}": está asignada a ${totalProductos} producto${
+        totalProductos === 1 ? "" : "s"
+      }.`,
+      "error"
+    );
+    return;
+  }
+  if (
+    typeof window.confirm === "function" &&
+    !window.confirm(`¿Eliminar la categoría "${categoria.nombre}"?`)
+  ) {
+    return;
+  }
+  const textoOriginal = boton?.textContent || "Eliminar";
+  if (boton) {
+    boton.disabled = true;
+    boton.textContent = "Eliminando...";
+  }
+  mostrarMensajeCategorias("Eliminando categoría...", "info");
+  try {
+    const respuesta = await fetch(`/api/categorias/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo eliminar la categoría (HTTP ${respuesta.status}).`
+      );
+    }
+    catalogoCategorias = catalogoCategorias.filter(
+      (item) => Number(item.id) !== Number(id)
+    );
+    renderizarSelectCategorias(selectCategoria.value);
+    actualizarCategoriaPreviaDesdeSelect();
+    renderizarCategoriasAdmin();
+    categoriasModificadas = true;
+    mostrarMensajeCategorias(`Categoría "${categoria.nombre}" eliminada.`, "exito");
+  } catch (error) {
+    mostrarMensajeCategorias(error.message || "No se pudo eliminar la categoría.", "error");
+    if (boton) {
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+    }
+  }
+}
+
+async function abrirModalCategorias() {
+  if (!modalCategorias) return;
+  modalCategorias.hidden = false;
+  document.body.classList.add("modalAbierto");
+  if (categoriasAdminLista) categoriasAdminLista.replaceChildren();
+  mostrarMensajeCategorias("Cargando categorías...", "info");
+  try {
+    await refrescarCatalogoCategorias();
+    mostrarMensajeCategorias("");
+    renderizarCategoriasAdmin();
+  } catch (error) {
+    mostrarMensajeCategorias(
+      error.message || "No se pudieron cargar las categorías.",
+      "error"
+    );
+  }
+}
+
+function cerrarModalCategorias() {
+  if (!modalCategorias || modalCategorias.hidden) return;
+  modalCategorias.hidden = true;
+  mostrarMensajeCategorias("");
+  if (categoriasModificadas) {
+    categoriasModificadas = false;
+    cargarProductos().catch(() => {});
+  }
+  if (modalProducto && !modalProducto.hidden) selectCategoria?.focus();
+}
+
+selectCategoria?.addEventListener("change", () => {
+  const valor = selectCategoria.value;
+  if (valor === OPCION_NUEVA_CATEGORIA) {
+    selectCategoria.value = categoriaPrevia;
+    if (nuevaCategoriaCampos) nuevaCategoriaCampos.hidden = false;
+    if (nuevaCategoriaNombre) {
+      nuevaCategoriaNombre.value = "";
+      nuevaCategoriaNombre.focus();
+    }
+    mostrarEstadoCategoria("");
+    return;
+  }
+  if (valor === OPCION_ADMIN_CATEGORIAS) {
+    selectCategoria.value = categoriaPrevia;
+    abrirModalCategorias();
+    return;
+  }
+  ocultarNuevaCategoria(true);
+  categoriaPrevia = valor || "";
+});
+
+btnGuardarNuevaCategoria?.addEventListener("click", agregarNuevaCategoria);
+btnCancelarNuevaCategoria?.addEventListener("click", () => {
+  selectCategoria.value = categoriaPrevia;
+  ocultarNuevaCategoria(true);
+  selectCategoria.focus();
+});
+nuevaCategoriaNombre?.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") {
+    evento.preventDefault();
+    agregarNuevaCategoria();
+  } else if (evento.key === "Escape") {
+    evento.preventDefault();
+    selectCategoria.value = categoriaPrevia;
+    ocultarNuevaCategoria(true);
+    selectCategoria.focus();
+  }
+});
+btnCerrarModalCategorias?.addEventListener("click", cerrarModalCategorias);
+modalCategorias?.addEventListener("click", (evento) => {
+  if (evento.target === modalCategorias) cerrarModalCategorias();
+});
+
 let unidadBasePrevia = "";
 
 async function cargarCatalogos() {
@@ -1514,7 +1926,9 @@ async function cargarCatalogos() {
   }));
 
   llenarSelect(selectMarca, datos.marcas, { textoVacio: "Sin marca" });
-  llenarSelect(selectCategoria, datos.categorias, { textoVacio: "Elige categoría" });
+  catalogoCategorias = normalizarCategoriasCatalogo(datos.categorias);
+  renderizarSelectCategorias("");
+  categoriaPrevia = "";
   llenarSelectUnidades(selectUnidadBase, { permitirNueva: true });
   llenarSelectUnidades(selectUnidadContenido, { textoVacio: "Sin unidad" });
 
@@ -2230,6 +2644,7 @@ function mostrarModalProducto() {
 
 function cerrarModalProducto() {
   modalProducto.hidden = true;
+  if (modalCategorias) modalCategorias.hidden = true;
   modalConfirmarCambios.hidden = true;
   modalConfirmarStock.hidden = true;
   cambioStockPendiente = null;
@@ -2425,6 +2840,8 @@ function abrirModalEdicion(producto) {
   e.sabor.value = producto.sabor ?? "";
   seleccionarValor(selectMarca, producto.id_marca, producto.marca_nombre);
   seleccionarValor(selectCategoria, producto.id_categoria, producto.categoria);
+  actualizarCategoriaPreviaDesdeSelect();
+  ocultarNuevaCategoria(true);
   seleccionarValor(selectUnidadBase, producto.id_unidad_base, producto.unidad_base);
   unidadBasePrevia = selectUnidadBase.value;
   actualizarCampoAbreviaturaUnidad();
@@ -2573,8 +2990,21 @@ function construirPayload() {
   }
 
   const categoria = selectCategoria.value;
-  if (!categoria) {
-    return { error: "Selecciona una categoría.", campo: selectCategoria };
+  if (
+    !categoria ||
+    categoria === OPCION_NUEVA_CATEGORIA ||
+    categoria === OPCION_ADMIN_CATEGORIAS
+  ) {
+    const categoriaNuevaPendiente =
+      nuevaCategoriaCampos &&
+      !nuevaCategoriaCampos.hidden &&
+      String(nuevaCategoriaNombre?.value ?? "").trim();
+    return {
+      error: categoriaNuevaPendiente
+        ? 'Presiona "Agregar categoría" para guardar la categoría nueva.'
+        : "Selecciona una categoría o agrega una nueva.",
+      campo: selectCategoria,
+    };
   }
 
   const unidadBase = selectUnidadBase.value;
@@ -4311,6 +4741,8 @@ function reiniciarFormulario(borrarMensaje = true) {
   // Los selects con opción vacía vuelven a su placeholder
   selectMarca.value = "";
   selectCategoria.value = "";
+  categoriaPrevia = "";
+  ocultarNuevaCategoria(true);
   selectUnidadContenido.value = "";
 
   // Unidad base por defecto: Pieza

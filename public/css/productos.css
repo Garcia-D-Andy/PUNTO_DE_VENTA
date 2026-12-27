@@ -1924,3 +1924,82 @@ body.modalAbierto {
   color: var(--peligroFuerte, var(--peligro));
   opacity: 1;
 }
+
+/* ============================================================
+   Administrar categorías
+   ============================================================ */
+.modalVentana.modalCategoriasVentana {
+  width: min(680px, 100%);
+}
+
+.categoriasAdminLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.categoriaAdminFila {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--primary);
+}
+
+.categoriaAdminFila:nth-child(even) {
+  background-color: var(--secundary);
+}
+
+.categoriaAdminInput {
+  flex: 1 1 200px;
+  min-width: 140px;
+  height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+.categoriaAdminInput:focus {
+  outline: 2px solid rgba(var(--lineasRgb), 0.25);
+  border-color: var(--colorOscuro);
+}
+
+.categoriaAdminUso {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  color: var(--colorOscuro);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.categoriaAdminUsoActivo {
+  font-weight: bold;
+  opacity: 1;
+}
+
+.categoriaAdminBotones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.categoriaAdminFila .botonSecundario:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.categoriasAdminVacio {
+  margin: 8px 0;
+  font-size: 0.88rem;
+  color: var(--colorOscuro);
+  opacity: 0.8;
+}

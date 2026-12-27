@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-vertical" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-fichas-alternas" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-categorias" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -194,10 +194,38 @@
               </div>
 
               <div class="filaDos">
-                <label>
-                  Categoría *
-                  <select name="id_categoria" id="selectCategoria" required></select>
-                </label>
+                <div class="campoUnidadBase campoCategoria">
+                  <label>
+                    Categoría *
+                    <select name="id_categoria" id="selectCategoria" required></select>
+                  </label>
+                  <span class="ayudaEstadoAbreviatura" id="estadoCategoria" aria-live="polite"></span>
+                  <div class="nuevaUnidadBaseCampos" id="nuevaCategoriaCampos" hidden>
+                    <input
+                      type="text"
+                      id="nuevaCategoriaNombre"
+                      maxlength="255"
+                      placeholder="Nombre de la nueva categoría"
+                      autocomplete="off"
+                    />
+                    <div class="nuevaUnidadBaseBotones">
+                      <button
+                        type="button"
+                        class="botonSecundario botonChico"
+                        id="guardarNuevaCategoria"
+                      >
+                        Agregar categoría
+                      </button>
+                      <button
+                        type="button"
+                        class="botonSecundario botonChico"
+                        id="cancelarNuevaCategoria"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                </div>
                 <div class="campoUnidadBase">
                   <label>
                     Unidad base *
@@ -429,6 +457,46 @@
             </div>
             <div class="productoPreviewGrid" id="previsualizacionTarjetas"></div>
           </aside>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: administrar categorías
+         ============================================================ -->
+    <div class="modalFondo" id="modalCategorias" hidden>
+      <div
+        class="modalVentana modalCategoriasVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalCategorias"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloModalCategorias">Administrar categorías</h2>
+              <p>
+                Renombra una categoría o elimina las que no tengan productos asignados.
+                Los cambios también se reflejan en la plantilla de Excel.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalCategorias"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+          <div class="categoriasAdminLista" id="categoriasAdminLista"></div>
+          <div
+            class="formMensaje"
+            id="mensajeCategorias"
+            role="status"
+            aria-live="polite"
+          ></div>
         </div>
       </div>
     </div>
@@ -973,7 +1041,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-piezas-enteras"></script>
+    <script src="js/productos.js?v=20261227-categorias"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

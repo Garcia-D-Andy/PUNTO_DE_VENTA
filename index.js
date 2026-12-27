@@ -805,6 +805,7 @@ function modulosRequeridos(metodo, ruta) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
   if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
+  if (ruta === '/api/categorias' || ruta.startsWith('/api/categorias/')) return ['productos'];
   if (ruta === '/api/mermas-granel' || ruta.startsWith('/api/mermas-granel/')) {
     return ['productos', 'reportes'];
   }
@@ -3251,13 +3252,177 @@ app.put('/api/unidades/:id', async (req, res) => {
   }
 });
 
+// ============================================================
+// Categorías: alta, renombrado y eliminación (administrador general)
+// ============================================================
+app.post('/api/categorias', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Agregar categorías es exclusivo del administrador general.',
+      });
+    }
+    const nombre = limpiarTexto(req.body?.categoria ?? req.body?.nombre) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre de la categoría es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre de la categoría no puede superar 255 caracteres.' });
+    }
+    const [existentes] = await pool.query(
+      'SELECT id, categoria FROM categoria WHERE LOWER(categoria) = LOWER(?) LIMIT 1',
+      [nombre]
+    );
+    if (existentes.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe la categoría "${existentes[0].categoria}".`,
+      });
+    }
+    const [resultado] = await pool.query('INSERT INTO categoria (categoria) VALUES (?)', [
+      nombre,
+    ]);
+    await registrarAuditoria(req, {
+      accion: 'categoria_creada',
+      entidad: 'categoria',
+      idEntidad: resultado.insertId,
+      descripcion: `Creó la categoría ${nombre}.`,
+      detalle: { id_categoria: resultado.insertId, categoria: nombre },
+    });
+    return res.status(201).json({
+      id: resultado.insertId,
+      categoria: nombre,
+      nombre,
+      productos: 0,
+    });
+  } catch (error) {
+    console.error('Error al crear categoría:', error);
+    return res.status(500).json({ error: 'No se pudo crear la categoría: ' + error.message });
+  }
+});
+
+app.put('/api/categorias/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Renombrar categorías es exclusivo del administrador general.',
+      });
+    }
+    const idCategoria = aEnteroPositivo(req.params.id);
+    if (idCategoria === null) {
+      return res.status(400).json({ error: 'El id de la categoría no es válido.' });
+    }
+    const nombre = limpiarTexto(req.body?.categoria ?? req.body?.nombre) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre de la categoría es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre de la categoría no puede superar 255 caracteres.' });
+    }
+    const [categorias] = await pool.query(
+      'SELECT id, categoria FROM categoria WHERE id = ? LIMIT 1',
+      [idCategoria]
+    );
+    if (categorias.length === 0) {
+      return res.status(404).json({ error: 'La categoría no existe.' });
+    }
+    const [duplicadas] = await pool.query(
+      'SELECT id, categoria FROM categoria WHERE id <> ? AND LOWER(categoria) = LOWER(?) LIMIT 1',
+      [idCategoria, nombre]
+    );
+    if (duplicadas.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe la categoría "${duplicadas[0].categoria}".`,
+      });
+    }
+    const anterior = categorias[0].categoria;
+    await pool.query('UPDATE categoria SET categoria = ? WHERE id = ?', [nombre, idCategoria]);
+    await registrarAuditoria(req, {
+      accion: 'categoria_actualizada',
+      entidad: 'categoria',
+      idEntidad: idCategoria,
+      descripcion: `Renombró la categoría ${anterior} → ${nombre}.`,
+      detalle: { id_categoria: idCategoria, categoria_anterior: anterior, categoria_nueva: nombre },
+    });
+    return res.json({ id: idCategoria, categoria: nombre, nombre });
+  } catch (error) {
+    console.error('Error al renombrar categoría:', error);
+    return res
+      .status(500)
+      .json({ error: 'No se pudo renombrar la categoría: ' + error.message });
+  }
+});
+
+app.delete('/api/categorias/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Eliminar categorías es exclusivo del administrador general.',
+      });
+    }
+    const idCategoria = aEnteroPositivo(req.params.id);
+    if (idCategoria === null) {
+      return res.status(400).json({ error: 'El id de la categoría no es válido.' });
+    }
+    const [categorias] = await pool.query(
+      'SELECT id, categoria FROM categoria WHERE id = ? LIMIT 1',
+      [idCategoria]
+    );
+    if (categorias.length === 0) {
+      return res.status(404).json({ error: 'La categoría no existe.' });
+    }
+    const [uso] = await pool.query(
+      'SELECT COUNT(*) AS total FROM productos WHERE id_categoria = ?',
+      [idCategoria]
+    );
+    const totalProductos = Number(uso[0]?.total || 0);
+    if (totalProductos > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar la categoría "${categorias[0].categoria}" porque está asignada a ${totalProductos} producto${
+          totalProductos === 1 ? '' : 's'
+        }.`,
+      });
+    }
+    try {
+      await pool.query('DELETE FROM categoria WHERE id = ?', [idCategoria]);
+    } catch (errorDelete) {
+      if (errorDelete?.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({
+          error: `No se puede eliminar la categoría "${categorias[0].categoria}" porque tiene productos asignados.`,
+        });
+      }
+      throw errorDelete;
+    }
+    await registrarAuditoria(req, {
+      accion: 'categoria_eliminada',
+      entidad: 'categoria',
+      idEntidad: idCategoria,
+      descripcion: `Eliminó la categoría ${categorias[0].categoria}.`,
+      detalle: { id_categoria: idCategoria, categoria: categorias[0].categoria },
+    });
+    return res.json({ ok: true, id: idCategoria, categoria: categorias[0].categoria });
+  } catch (error) {
+    console.error('Error al eliminar categoría:', error);
+    return res
+      .status(500)
+      .json({ error: 'No se pudo eliminar la categoría: ' + error.message });
+  }
+});
+
 app.get('/api/catalogos', async (req, res) => {
   try {
     const [marcas] = await pool.query(
       'SELECT id, marca_nombre AS nombre FROM marca WHERE estado = 1 ORDER BY marca_nombre ASC'
     );
     const [categorias] = await pool.query(
-      'SELECT id, categoria AS nombre FROM categoria ORDER BY categoria ASC'
+      `SELECT c.id, c.categoria AS nombre, COUNT(p.id) AS productos
+       FROM categoria c
+       LEFT JOIN productos p ON p.id_categoria = c.id
+       GROUP BY c.id, c.categoria
+       ORDER BY c.categoria ASC`
     );
     const [unidades] = await pool.query(
       'SELECT id, unidad_nombre AS nombre, abreviatura FROM unidad ORDER BY unidad_nombre ASC'
