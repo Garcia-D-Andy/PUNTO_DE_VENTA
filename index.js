@@ -3612,6 +3612,7 @@ app.post(
           total_filas_datos: resultado.total_filas_datos,
           importados: resultado.importados,
           marcas_creadas: resultado.marcas_creadas,
+          categorias_creadas: resultado.categorias_creadas,
           omitidas: resultado.omitidas,
           resumen: {
             activos: resultado.resumen.activos,

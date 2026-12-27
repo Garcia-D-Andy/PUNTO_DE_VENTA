@@ -20,6 +20,13 @@ export const LIMITE_ARCHIVO_IMPORTACION = 15 * 1024 * 1024;
 const MAX_ERRORES_DETALLE = 150;
 const MAX_OMITIDAS_MUESTRA = 25;
 const MAX_MARCAS_MUESTRA = 20;
+const MAX_CATEGORIAS_MUESTRA = 20;
+
+// Tipos de kit disponibles para las presentaciones 2 y 3 en la plantilla.
+export const KIT_TIPOS = ['Reja', 'Caja', 'Paquete', 'Bolsa', 'Charola', 'Costal'];
+
+// Opción especial del menú de categorías para crear una categoría nueva.
+export const CATEGORIA_NUEVA_OPCION = '+ Nueva categoría';
 
 export class ErrorImportacion extends Error {
   constructor(mensaje, codigo = 'importacion_invalida', estadoHttp = 400) {
@@ -36,30 +43,25 @@ export const COLUMNAS = [
   ['sabor', 'Sabor (opcional)'],
   ['marca', 'Marca'],
   ['categoria', 'Categoría *'],
+  ['categoria_nueva', 'Nueva categoría (si eliges + Nueva categoría)'],
   ['unidad_base', 'Unidad base *'],
   ['contenido', 'Contenido (opcional)'],
   ['unidad_contenido', 'Unidad del contenido'],
   ['stock_minimo', 'Stock mínimo'],
   ['dias_alerta', 'Aviso caducidad (días)'],
-  ['imagen_producto', 'Imagen del producto (ruta/URL)'],
-  ['p1_nombre', 'Presentación 1 · Nombre *'],
-  ['p1_factor', 'Presentación 1 · Factor *'],
   ['p1_precio', 'Presentación 1 · Precio venta *'],
   ['p1_mayoreo', 'Presentación 1 · Precio mayoreo (opcional)'],
   ['p1_codigo', 'Presentación 1 · Código barras'],
-  ['p1_imagen', 'Presentación 1 · Imagen (ruta/URL)'],
-  ['p2_nombre', 'Presentación 2 · Nombre *'],
+  ['p2_kit', 'Presentación 2 · Kit'],
   ['p2_factor', 'Presentación 2 · Factor *'],
   ['p2_precio', 'Presentación 2 · Precio venta *'],
   ['p2_mayoreo', 'Presentación 2 · Precio mayoreo (opcional)'],
   ['p2_codigo', 'Presentación 2 · Código barras'],
-  ['p2_imagen', 'Presentación 2 · Imagen (ruta/URL)'],
-  ['p3_nombre', 'Presentación 3 · Nombre (opcional)'],
+  ['p3_kit', 'Presentación 3 · Kit (opcional)'],
   ['p3_factor', 'Presentación 3 · Factor (opcional)'],
   ['p3_precio', 'Presentación 3 · Precio venta (opcional)'],
   ['p3_mayoreo', 'Presentación 3 · Precio mayoreo (opcional)'],
   ['p3_codigo', 'Presentación 3 · Código barras (opcional)'],
-  ['p3_imagen', 'Presentación 3 · Imagen (ruta/URL)'],
   ['stock_inicial', 'Stock inicial (opcional)'],
   ['costo_unitario', 'Costo por pieza (opcional)'],
   ['proveedor', 'Proveedor (opcional)'],
@@ -71,12 +73,10 @@ export const COLUMNAS = [
 ];
 
 const CAMPOS_PRESENTACION = [
-  ['nombre', 'nombre'],
   ['factor', 'factor'],
   ['precio_venta', 'precio'],
   ['precio_mayorista', 'mayoreo'],
   ['codigo_barras', 'codigo'],
-  ['imagen_url', 'imagen'],
 ];
 
 // ------------------------------------------------------------
@@ -127,6 +127,32 @@ function aNumero(valor) {
 function redondear(valor, decimales) {
   const factor = 10 ** decimales;
   return Math.round((valor + Number.EPSILON) * factor) / factor;
+}
+
+function formatearCantidad(valor) {
+  if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return '';
+  return String(redondear(Number(valor), 3));
+}
+
+function quitarSufijoContenido(nombre, contenido, abreviatura) {
+  const texto = limpiarTexto(nombre) || '';
+  const abrev = limpiarTexto(abreviatura);
+  if (!texto || contenido === null || contenido === undefined || !abrev) return texto;
+  const sufijo = `${formatearCantidad(contenido)} ${abrev}`;
+  if (normalizarTexto(texto).endsWith(normalizarTexto(sufijo))) {
+    const recorte = texto.slice(0, texto.length - sufijo.length).trim();
+    return recorte || texto;
+  }
+  return texto;
+}
+
+function agregarSufijoContenido(nombreBase, contenido, abreviatura) {
+  const base = limpiarTexto(nombreBase) || '';
+  const abrev = limpiarTexto(abreviatura);
+  if (!base || contenido === null || contenido === undefined || !abrev) return base;
+  const sufijo = `${formatearCantidad(contenido)} ${abrev}`;
+  if (normalizarTexto(base).endsWith(normalizarTexto(sufijo))) return base;
+  return `${base} ${sufijo}`;
 }
 
 function leerBooleano(valor, defecto) {
@@ -187,7 +213,7 @@ function claveIdentidad({
   nombre,
   sabor,
   marcaClave,
-  idCategoria,
+  categoriaClave,
   idUnidadBase,
   contenido,
   idUnidadContenido,
@@ -200,7 +226,7 @@ function claveIdentidad({
     normalizarTexto(nombre),
     normalizarTexto(sabor),
     marcaClave || '',
-    idCategoria ? String(idCategoria) : '',
+    categoriaClave || '',
     idUnidadBase ? String(idUnidadBase) : '',
     contenidoClave,
     idUnidadContenido ? String(idUnidadContenido) : '',
@@ -230,6 +256,18 @@ function mapearColumnas(filaEncabezado) {
     else indices[clave] = posicion;
   }
   if (faltantes.length > 0) {
+    const esPlantillaAnterior = [
+      'Imagen del producto (ruta/URL)',
+      'Presentación 1 · Nombre *',
+      'Presentación 2 · Nombre *',
+    ].some((encabezado) => posiciones.has(normalizarTexto(encabezado)));
+    if (esPlantillaAnterior) {
+      throw new ErrorImportacion(
+        'La plantilla está desactualizada. Descarga la nueva plantilla desde el botón "Descargar plantilla de Excel" y vuelve a intentarlo.',
+        'plantilla_desactualizada',
+        400
+      );
+    }
     throw new ErrorImportacion(
       `El archivo no tiene la estructura de la plantilla. Faltan estas columnas: ${faltantes.join(
         ', '
@@ -297,9 +335,10 @@ async function cargarContextoBase(conexion) {
     "SELECT codigo_barras FROM presentaciones WHERE codigo_barras IS NOT NULL AND codigo_barras <> ''"
   );
   const [productos] = await conexion.query(
-    `SELECT id, nombre, sabor, id_marca, id_categoria, id_unidad_base, contenido,
-            id_unidad_contenido
-     FROM productos`
+    `SELECT p.id, p.nombre, p.sabor, p.id_marca, p.id_categoria, p.id_unidad_base, p.contenido,
+            p.id_unidad_contenido, uc.abreviatura AS unidad_contenido_abreviatura
+     FROM productos p
+     LEFT JOIN unidad uc ON uc.id = p.id_unidad_contenido`
   );
 
   const codigosExistentes = new Set();
@@ -312,10 +351,17 @@ async function cargarContextoBase(conexion) {
   for (const p of productos) {
     identidadesExistentes.add(
       claveIdentidad({
-        nombre: p.nombre,
+        nombre: quitarSufijoContenido(
+          p.nombre,
+          p.contenido,
+          p.unidad_contenido_abreviatura
+        ),
         sabor: p.sabor,
         marcaClave: p.id_marca === null || p.id_marca === undefined ? '' : `id:${Number(p.id_marca)}`,
-        idCategoria: Number(p.id_categoria),
+        categoriaClave:
+          p.id_categoria === null || p.id_categoria === undefined
+            ? ''
+            : `id:${Number(p.id_categoria)}`,
         idUnidadBase: Number(p.id_unidad_base),
         contenido: p.contenido,
         idUnidadContenido:
@@ -368,15 +414,57 @@ function analizarFila(fila, valorDe, contexto) {
     }
   }
 
-  // --- Categoría y unidad base ---
+  // --- Categoría (lista existente o nueva categoría explícita) ---
   const categoriaTexto = limpiarTexto(valorDe('categoria'));
-  let categoria = null;
-  if (!categoriaTexto) {
-    agregarError('La categoría es obligatoria.');
+  const categoriaNuevaTexto = limpiarTexto(valorDe('categoria_nueva'));
+  const categoriaEsNueva =
+    !!categoriaTexto && /^nueva categoria$/.test(normalizarTexto(categoriaTexto));
+  let categoriaRef = null;
+  if (categoriaNuevaTexto) {
+    if (categoriaTexto && !categoriaEsNueva) {
+      agregarError(
+        `Para una categoría nueva elige "${CATEGORIA_NUEVA_OPCION}" (o deja vacía la columna Categoría).`
+      );
+    } else if (categoriaNuevaTexto.length > 255) {
+      agregarError('La nueva categoría no puede superar 255 caracteres.');
+    } else {
+      const claveNueva = normalizarTexto(categoriaNuevaTexto);
+      const existente = contexto.categorias.get(claveNueva);
+      if (existente) {
+        // Si la categoría nueva ya fue creada (por ejemplo al reimportar el
+        // mismo archivo), se usa la existente para que la fila se omita si
+        // el producto ya existe.
+        categoriaRef = {
+          tipo: 'existente',
+          id: Number(existente.id),
+          nombre: existente.categoria,
+        };
+      } else if (!claveNueva) {
+        agregarError('El nombre de la nueva categoría no es válido.');
+      } else {
+        categoriaRef = { tipo: 'nueva', clave: claveNueva, nombre: categoriaNuevaTexto };
+      }
+    }
+  } else if (!categoriaTexto) {
+    agregarError(
+      `La categoría es obligatoria. Selecciónala de la lista o elige "${CATEGORIA_NUEVA_OPCION}" y escribe el nombre en "Nueva categoría".`
+    );
+  } else if (categoriaEsNueva) {
+    agregarError(
+      `Elegiste "${CATEGORIA_NUEVA_OPCION}": escribe el nombre de la nueva categoría en la columna "Nueva categoría".`
+    );
   } else {
-    categoria = contexto.categorias.get(normalizarTexto(categoriaTexto)) || null;
-    if (!categoria) {
-      agregarError(`La categoría "${categoriaTexto}" no existe en el catálogo.`);
+    const existente = contexto.categorias.get(normalizarTexto(categoriaTexto));
+    if (!existente) {
+      agregarError(
+        `La categoría "${categoriaTexto}" no está en la lista. Selecciona una del menú desplegable o elige "${CATEGORIA_NUEVA_OPCION}" y captura su nombre en "Nueva categoría".`
+      );
+    } else {
+      categoriaRef = {
+        tipo: 'existente',
+        id: Number(existente.id),
+        nombre: existente.categoria,
+      };
     }
   }
 
@@ -417,6 +505,17 @@ function analizarFila(fila, valorDe, contexto) {
     }
   }
 
+  const abrevUnidadBase = unidadBase
+    ? limpiarTexto(unidadBase.abreviatura) || limpiarTexto(unidadBase.unidad_nombre) || ''
+    : '';
+  const abrevUnidadContenido = unidadContenido
+    ? limpiarTexto(unidadContenido.abreviatura) || limpiarTexto(unidadContenido.unidad_nombre) || ''
+    : '';
+  const nombreProducto = nombre
+    ? agregarSufijoContenido(nombre, contenido, abrevUnidadContenido)
+    : nombre;
+  const nombreCompletoProducto = [nombreProducto, sabor].filter(Boolean).join(' ');
+
   // --- Stock mínimo y aviso de caducidad ---
   let stockMinimo = 0;
   const stockMinimoCrudo = valorDe('stock_minimo');
@@ -449,11 +548,6 @@ function analizarFila(fila, valorDe, contexto) {
     }
   }
 
-  const imagenProducto = limpiarTexto(valorDe('imagen_producto'));
-  if (imagenProducto && imagenProducto.length > 500) {
-    agregarError('La URL/ruta de la imagen del producto no puede superar 500 caracteres.');
-  }
-
   // --- Interruptores Sí/No ---
   const manejaStockLeido = leerBooleano(valorDe('maneja_stock'), true);
   if (manejaStockLeido.error) agregarError(`"Manejar stock": ${manejaStockLeido.error}.`);
@@ -472,10 +566,14 @@ function analizarFila(fila, valorDe, contexto) {
   }
 
   // --- Presentaciones (1 a 3) ---
+  // Presentación 1: automática con la abreviatura de la unidad base (ej. Pz) y factor 1.
+  // Presentaciones 2 y 3: el usuario elige el tipo de kit y el factor; el nombre se arma solo.
   const presentaciones = [];
   const nombresPresentacion = new Map();
   const codigosProducto = new Set();
   let presentacion2Presente = false;
+  const abrevBaseNombre = abrevUnidadBase || 'Pz';
+  const abrevBaseMinuscula = abrevBaseNombre.toLowerCase();
 
   for (let numero = 1; numero <= 3; numero++) {
     const prefijo = `p${numero}_`;
@@ -483,33 +581,44 @@ function analizarFila(fila, valorDe, contexto) {
     for (const [campo, sufijo] of CAMPOS_PRESENTACION) {
       datosCrudos[campo] = valorDe(`${prefijo}${sufijo}`);
     }
-    const tieneDatos = Object.values(datosCrudos).some((valor) => !esVacio(valor));
+    const kitCrudo = numero > 1 ? valorDe(`${prefijo}kit`) : null;
+    const tieneDatos =
+      numero === 1
+        ? true
+        : [kitCrudo, ...Object.values(datosCrudos)].some((valor) => !esVacio(valor));
 
-    if (!tieneDatos) {
-      if (numero === 1) agregarError('La Presentación 1 es obligatoria.');
-      continue;
-    }
+    if (!tieneDatos) continue;
     if (numero === 3 && !presentacion2Presente) {
       agregarError('La Presentación 3 no puede capturarse sin la Presentación 2.');
     }
     if (numero === 2) presentacion2Presente = true;
 
-    const nombrePres = limpiarTexto(datosCrudos.nombre);
-    if (!nombrePres) {
-      agregarError(`La Presentación ${numero} necesita un nombre.`);
-    } else if (nombrePres.length > 100) {
-      agregarError(`El nombre de la Presentación ${numero} no puede superar 100 caracteres.`);
-    } else {
-      const claveNombre = nombrePres.toLowerCase();
-      if (nombresPresentacion.has(claveNombre)) {
-        agregarError(`La presentación "${nombrePres}" está repetida en el producto.`);
+    let kitOpcion = null;
+    let nombrePres = numero === 1 ? abrevBaseNombre : null;
+    if (numero > 1) {
+      const kitTexto = limpiarTexto(kitCrudo);
+      if (!kitTexto) {
+        agregarError(
+          `La Presentación ${numero} necesita el tipo de kit (${KIT_TIPOS.join(', ')}).`
+        );
       } else {
-        nombresPresentacion.set(claveNombre, numero);
+        const kitEncontrado = KIT_TIPOS.find(
+          (opcion) => normalizarTexto(opcion) === normalizarTexto(kitTexto)
+        );
+        if (!kitEncontrado) {
+          agregarError(
+            `El tipo de kit "${kitTexto}" de la Presentación ${numero} no es válido. Usa la lista: ${KIT_TIPOS.join(', ')}.`
+          );
+        } else {
+          kitOpcion = kitEncontrado;
+        }
       }
     }
 
     let factor = null;
-    if (esVacio(datosCrudos.factor)) {
+    if (numero === 1) {
+      factor = 1;
+    } else if (esVacio(datosCrudos.factor)) {
       agregarError(`La Presentación ${numero} necesita su factor.`);
     } else {
       const numeroFactor = aNumero(datosCrudos.factor);
@@ -517,18 +626,40 @@ function analizarFila(fila, valorDe, contexto) {
         agregarError(`El factor de la Presentación ${numero} debe ser un número.`);
       } else {
         const factorRedondeado = redondear(numeroFactor, 3);
-        if (numero === 1) {
-          if (Math.abs(numeroFactor - 1) > 1e-9) {
-            agregarError('La Presentación 1 (menudeo) debe tener factor 1.');
-          } else {
-            factor = 1;
-          }
-        } else if (!(factorRedondeado > 1)) {
+        if (!(factorRedondeado > 1)) {
           agregarError(
             `La Presentación ${numero} (mayoreo/kit) debe tener un factor mayor a 1.`
           );
         } else {
           factor = factorRedondeado;
+        }
+      }
+    }
+
+    if (numero > 1 && kitOpcion && factor !== null) {
+      const candidato = `${nombreCompletoProducto} ${kitOpcion.toLowerCase()} ${formatearCantidad(
+        factor
+      )} ${abrevBaseMinuscula}`.trim();
+      if (candidato.length > 100) {
+        agregarError(
+          `El nombre automático de la Presentación ${numero} no puede superar 100 caracteres.`
+        );
+      } else {
+        nombrePres = candidato;
+      }
+    }
+
+    if (nombrePres) {
+      if (nombrePres.length > 100) {
+        agregarError(
+          `El nombre de la Presentación ${numero} no puede superar 100 caracteres.`
+        );
+      } else {
+        const claveNombre = nombrePres.toLowerCase();
+        if (nombresPresentacion.has(claveNombre)) {
+          agregarError(`La presentación "${nombrePres}" está repetida en el producto.`);
+        } else {
+          nombresPresentacion.set(claveNombre, numero);
         }
       }
     }
@@ -599,21 +730,13 @@ function analizarFila(fila, valorDe, contexto) {
       }
     }
 
-    let imagenPres = limpiarTexto(datosCrudos.imagen_url);
-    if (imagenPres && imagenPres.length > 500) {
-      agregarError(
-        `La URL/ruta de la imagen de la Presentación ${numero} no puede superar 500 caracteres.`
-      );
-      imagenPres = null;
-    }
-
     presentaciones.push({
-      nombre: nombrePres,
-      factor,
+      nombre: nombrePres || (numero === 1 ? abrevBaseNombre : `Presentación ${numero}`),
+      factor: factor ?? (numero === 1 ? 1 : null),
       precio_venta: precioVenta,
       precio_mayorista: precioMayorista,
       codigo_barras: codigoBarras,
-      imagen_url: imagenPres || imagenProducto || null,
+      imagen_url: null,
     });
   }
 
@@ -729,11 +852,20 @@ function analizarFila(fila, valorDe, contexto) {
     fila,
     filaProducto: {
       fila,
-      nombre,
+      nombre: nombreProducto,
+      nombreBase: nombre,
       sabor: sabor || null,
       marca: marcaRef,
-      id_categoria: Number(categoria.id),
-      categoria_nombre: categoria.categoria,
+      categoria: categoriaRef,
+      id_categoria:
+        categoriaRef?.tipo === 'existente' ? Number(categoriaRef.id) : null,
+      categoria_nombre: categoriaRef?.nombre || null,
+      categoria_clave:
+        categoriaRef?.tipo === 'existente'
+          ? `id:${Number(categoriaRef.id)}`
+          : categoriaRef
+            ? `nueva:${categoriaRef.clave}`
+            : '',
       id_unidad_base: Number(unidadBase.id),
       unidad_base_nombre: unidadBase.unidad_nombre,
       contenido,
@@ -744,7 +876,7 @@ function analizarFila(fila, valorDe, contexto) {
       maneja_stock: manejaStock,
       es_granel: esGranel,
       activo,
-      imagen_url: imagenProducto,
+      imagen_url: null,
       presentaciones: presentaciones.map((pr) => ({
         ...pr,
         es_agrupadora: Number(pr.factor) > 1 ? 1 : 0,
@@ -780,6 +912,7 @@ export async function analizarImportacionProductos(
   const codigosArchivo = new Set();
   const filasValidas = [];
   const marcasNuevasPorClave = new Map();
+  const categoriasNuevasPorClave = new Map();
   const categoriasConteo = new Map();
   const resumen = {
     activos: 0,
@@ -839,10 +972,10 @@ export async function analizarImportacionProductos(
         : `nueva:${producto.marca.clave}`
       : '';
     const identidad = claveIdentidad({
-      nombre: producto.nombre,
+      nombre: producto.nombreBase,
       sabor: producto.sabor,
       marcaClave,
-      idCategoria: producto.id_categoria,
+      categoriaClave: producto.categoria_clave,
       idUnidadBase: producto.id_unidad_base,
       contenido: producto.contenido,
       idUnidadContenido: producto.id_unidad_contenido,
@@ -892,9 +1025,21 @@ export async function analizarImportacionProductos(
         marcasNuevasPorClave.set(clave, { clave, nombre: producto.marca.nombre });
       }
     }
+    if (producto.categoria && producto.categoria.tipo === 'nueva') {
+      const clave = producto.categoria.clave;
+      if (!categoriasNuevasPorClave.has(clave)) {
+        categoriasNuevasPorClave.set(clave, {
+          clave,
+          nombre: producto.categoria.nombre,
+        });
+      }
+    }
   }
 
   const marcasNuevas = [...marcasNuevasPorClave.values()].sort((a, b) =>
+    a.nombre.localeCompare(b.nombre, 'es')
+  );
+  const categoriasNuevas = [...categoriasNuevasPorClave.values()].sort((a, b) =>
     a.nombre.localeCompare(b.nombre, 'es')
   );
   const categorias = [...categoriasConteo.entries()]
@@ -918,6 +1063,7 @@ export async function analizarImportacionProductos(
     totalOmitidas,
     omitidasMuestra,
     marcasNuevas,
+    categoriasNuevas,
     resumen: {
       ...resumen,
       categorias,
@@ -960,6 +1106,10 @@ export function resumenPublicoImportacion(analisis) {
       marcas_nuevas_muestra: analisis.marcasNuevas
         .slice(0, MAX_MARCAS_MUESTRA)
         .map((marca) => marca.nombre),
+      categorias_nuevas: analisis.categoriasNuevas.length,
+      categorias_nuevas_muestra: analisis.categoriasNuevas
+        .slice(0, MAX_CATEGORIAS_MUESTRA)
+        .map((categoria) => categoria.nombre),
     },
   };
 }
@@ -972,7 +1122,7 @@ export async function insertarProductosImportados(
   conexion,
   { usuarioId = null } = {}
 ) {
-  // 1) Marcas nuevas (las que no estaban en el catálogo)
+  // 1) Marcas y categorías nuevas (las que no estaban en el catálogo)
   const idsMarcasNuevas = new Map();
   for (const marca of analisis.marcasNuevas) {
     const [resultado] = await conexion.query(
@@ -980,6 +1130,14 @@ export async function insertarProductosImportados(
       [marca.nombre]
     );
     idsMarcasNuevas.set(marca.clave, resultado.insertId);
+  }
+  const idsCategoriasNuevas = new Map();
+  for (const categoria of analisis.categoriasNuevas) {
+    const [resultado] = await conexion.query(
+      'INSERT INTO categoria (categoria) VALUES (?)',
+      [categoria.nombre]
+    );
+    idsCategoriasNuevas.set(categoria.clave, resultado.insertId);
   }
 
   // 2) Productos, presentaciones y lote inicial
@@ -992,6 +1150,10 @@ export async function insertarProductosImportados(
           ? producto.marca.id
           : idsMarcasNuevas.get(producto.marca.clave) ?? null;
     }
+    const idCategoria =
+      producto.categoria.tipo === 'existente'
+        ? producto.categoria.id
+        : idsCategoriasNuevas.get(producto.categoria.clave) ?? null;
 
     const [resultadoProducto] = await conexion.query(
       `INSERT INTO productos
@@ -1003,7 +1165,7 @@ export async function insertarProductosImportados(
         producto.nombre,
         producto.sabor,
         idMarca,
-        producto.id_categoria,
+        idCategoria,
         producto.id_unidad_base,
         producto.contenido,
         producto.id_unidad_contenido,
@@ -1083,7 +1245,11 @@ export async function insertarProductosImportados(
     importados++;
   }
 
-  return { importados, marcasCreadas: analisis.marcasNuevas.length };
+  return {
+    importados,
+    marcasCreadas: analisis.marcasNuevas.length,
+    categoriasCreadas: analisis.categoriasNuevas.length,
+  };
 }
 
 // ------------------------------------------------------------
@@ -1141,6 +1307,7 @@ export async function importarProductosDesdeExcel({
         ok: true,
         importados: insercion.importados,
         marcas_creadas: insercion.marcasCreadas,
+        categorias_creadas: insercion.categoriasCreadas,
         ...publico,
       };
     } catch (error) {

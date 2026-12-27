@@ -3823,25 +3823,48 @@ function renderizarRevisionImportacion(revision) {
     importarOmitidas.hidden = true;
   }
 
-  // --- Marcas nuevas ---
+  // --- Marcas y categorías nuevas ---
   const marcasNuevas = Number(resumen.marcas_nuevas) || 0;
-  if (marcasNuevas > 0) {
-    const muestra = Array.isArray(resumen.marcas_nuevas_muestra)
-      ? resumen.marcas_nuevas_muestra
-      : [];
-    const nota =
-      marcasNuevas > muestra.length
-        ? `Se muestran ${formatearEntero(muestra.length)} de ${formatearEntero(
-            marcasNuevas
-          )} marcas nuevas.`
-        : "";
-    importarMarcas.replaceChildren(
-      crearListaImportacion(
-        `Marcas nuevas: ${formatearEntero(
+  const categoriasNuevas = Number(resumen.categorias_nuevas) || 0;
+  if (marcasNuevas > 0 || categoriasNuevas > 0) {
+    const secciones = [];
+    if (marcasNuevas > 0) {
+      const muestra = Array.isArray(resumen.marcas_nuevas_muestra)
+        ? resumen.marcas_nuevas_muestra
+        : [];
+      secciones.push({
+        titulo: `Marcas nuevas: ${formatearEntero(
           marcasNuevas
         )} (no están en el catálogo y se crearán automáticamente al importar)`,
-        muestra,
-        nota
+        elementos: muestra,
+        nota:
+          marcasNuevas > muestra.length
+            ? `Se muestran ${formatearEntero(muestra.length)} de ${formatearEntero(
+                marcasNuevas
+              )} marcas nuevas.`
+            : "",
+      });
+    }
+    if (categoriasNuevas > 0) {
+      const muestra = Array.isArray(resumen.categorias_nuevas_muestra)
+        ? resumen.categorias_nuevas_muestra
+        : [];
+      secciones.push({
+        titulo: `Categorías nuevas: ${formatearEntero(
+          categoriasNuevas
+        )} (se crearán automáticamente al importar)`,
+        elementos: muestra,
+        nota:
+          categoriasNuevas > muestra.length
+            ? `Se muestran ${formatearEntero(muestra.length)} de ${formatearEntero(
+                categoriasNuevas
+              )} categorías nuevas.`
+            : "",
+      });
+    }
+    importarMarcas.replaceChildren(
+      ...secciones.map((seccion) =>
+        crearListaImportacion(seccion.titulo, seccion.elementos, seccion.nota)
       )
     );
     importarMarcas.hidden = false;

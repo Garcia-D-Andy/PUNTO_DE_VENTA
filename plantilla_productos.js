@@ -8,7 +8,7 @@
 import XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import pool from './db.js';
-import { COLUMNAS } from './importar_productos.js';
+import { COLUMNAS, KIT_TIPOS, CATEGORIA_NUEVA_OPCION } from './importar_productos.js';
 
 const AYUDAS_COLUMNAS = {
   nombre: {
@@ -26,21 +26,28 @@ const AYUDAS_COLUMNAS = {
   },
   categoria: {
     obligatoria: 'Sí',
-    descripcion: 'Categoría existente en el catálogo (ver hoja Catálogos).',
+    descripcion:
+      'Elige una categoría de la lista desplegable (hoja Catálogos). Para una categoría nueva elige "+ Nueva categoría" y escribe su nombre en la columna siguiente.',
+  },
+  categoria_nueva: {
+    obligatoria: 'No',
+    descripcion:
+      'Escribe aquí el nombre de la categoría nueva solo si en Categoría elegiste "+ Nueva categoría" (o la dejaste vacía). Se creará automáticamente al importar.',
   },
   unidad_base: {
     obligatoria: 'Sí',
-    descripcion: 'Unidad base existente, por ejemplo Pieza o Kilogramo (ver hoja Catálogos).',
+    descripcion:
+      'Elige la unidad base de la lista desplegable, por ejemplo Pieza o Kilogramo. El sistema usa su abreviatura para la Presentación 1.',
   },
   contenido: {
     obligatoria: 'No',
     descripcion:
-      'Contenido numérico mayor a 0 (ej. 473). Si lo capturas, indica también la unidad del contenido.',
+      'Cantidad numérica mayor a 0 (ej. 2.5). Si la capturas, elige también la Unidad del contenido. Se agrega al nombre completo: "CocaCola ret" + 2.5 Litro (L) = "CocaCola ret 2.5 L".',
   },
   unidad_contenido: {
     obligatoria: 'No',
     descripcion:
-      'Unidad del contenido existente (ej. Mililitro o Gramo). Va junto con la columna Contenido.',
+      'Elige la unidad del contenido de la lista desplegable (ej. Litro o Mililitro). Va junto con la columna Contenido; el POS agrega su abreviatura al nombre.',
   },
   stock_minimo: {
     obligatoria: 'No',
@@ -51,21 +58,10 @@ const AYUDAS_COLUMNAS = {
     descripcion:
       'Días antes de caducar para mostrar el aviso (entero entre 1 y 3650). Por defecto 30.',
   },
-  imagen_producto: {
-    obligatoria: 'No',
-    descripcion: 'Ruta o URL de la imagen del producto (máximo 500 caracteres).',
-  },
-  p1_nombre: {
-    obligatoria: 'Sí',
-    descripcion: 'Nombre de la Presentación 1, por ejemplo Pz. La Presentación 1 es obligatoria.',
-  },
-  p1_factor: {
-    obligatoria: 'Sí',
-    descripcion: 'Factor de la Presentación 1. Debe ser 1.',
-  },
   p1_precio: {
     obligatoria: 'Sí (activo)',
-    descripcion: 'Precio de venta de la Presentación 1 (menudeo). Obligatorio en productos activos.',
+    descripcion:
+      'Precio de venta de la Presentación 1 (menudeo). El nombre de la Presentación 1 se arma solo con la abreviatura de la unidad base (ej. Pz) y su factor siempre es 1.',
   },
   p1_mayoreo: {
     obligatoria: 'No',
@@ -77,19 +73,15 @@ const AYUDAS_COLUMNAS = {
     descripcion:
       'Código de barras de la Presentación 1 (máximo 64 caracteres). Escríbelo como texto si tiene muchos dígitos.',
   },
-  p1_imagen: {
-    obligatoria: 'No',
-    descripcion: 'Ruta o URL de la imagen de la Presentación 1.',
-  },
-  p2_nombre: {
-    obligatoria: 'Opcional',
+  p2_kit: {
+    obligatoria: 'Si usas P2',
     descripcion:
-      'Nombre de la Presentación 2 (ej. Caja 12 pz). Deja vacías las columnas de Presentación 2 si el producto solo vende por Pz.',
+      'Elige el tipo de kit de la Presentación 2 en la lista: Reja, Caja, Paquete, etc. El POS arma el nombre solo: producto + contenido + kit + factor + abreviatura base (ej. "CocaCola ret 2.5 L reja 8 pz").',
   },
   p2_factor: {
     obligatoria: 'Si usas P2',
     descripcion:
-      'Total de piezas que contiene la Presentación 2 (mayor a 1; ej. 12 para una caja de 12 pz).',
+      'Total de piezas que contiene la Presentación 2 (mayor a 1; ej. 8 para una reja de 8 piezas).',
   },
   p2_precio: {
     obligatoria: 'Si usas P2',
@@ -103,14 +95,10 @@ const AYUDAS_COLUMNAS = {
     obligatoria: 'No',
     descripcion: 'Código de barras de la Presentación 2 (opcional).',
   },
-  p2_imagen: {
-    obligatoria: 'No',
-    descripcion: 'Ruta o URL de la imagen de la Presentación 2 (opcional).',
-  },
-  p3_nombre: {
-    obligatoria: 'Opcional',
+  p3_kit: {
+    obligatoria: 'Si usas P3',
     descripcion:
-      'Nombre de la Presentación 3 (opcional; úsala solo si también llenas la Presentación 2).',
+      'Elige el tipo de kit de la Presentación 3 (opcional; úsala solo si también llenas la Presentación 2).',
   },
   p3_factor: {
     obligatoria: 'Si usas P3',
@@ -127,10 +115,6 @@ const AYUDAS_COLUMNAS = {
   p3_codigo: {
     obligatoria: 'No',
     descripcion: 'Código de barras de la Presentación 3 (opcional).',
-  },
-  p3_imagen: {
-    obligatoria: 'No',
-    descripcion: 'Ruta o URL de la imagen de la Presentación 3 (opcional).',
   },
   stock_inicial: {
     obligatoria: 'No',
@@ -225,9 +209,11 @@ function estiloEncabezado(celda) {
   celda.border = BORDE_PLANTILLA;
 }
 
-function aplicarEstilosPlantilla(libro) {
+function aplicarEstilosPlantilla(libro, catalogos = {}) {
   const FILAS_DISENO = 500;
   const FILAS_VALIDACION = 2000;
+  const totalCategorias = Number(catalogos.totalCategorias) || 0;
+  const totalUnidades = Number(catalogos.totalUnidades) || 0;
 
   // La base generada por SheetJS no trae sheetFormatPr; ExcelJS necesita
   // defaultRowHeight para escribir un XML valido para Excel.
@@ -280,7 +266,73 @@ function aplicarEstilosPlantilla(libro) {
         error: 'Selecciona Sí o No de la lista.',
       });
     }
+
+    // Listas desplegables de catálogos (categorías, unidades y tipos de kit).
+    const agregarValidacionLista = (clave, formula, prompt, error) => {
+      const indice = COLUMNAS.findIndex(([nombre]) => nombre === clave);
+      if (indice < 0) return;
+      const letra = letraColumna(indice + 1);
+      hojaProductos.dataValidations.add(`${letra}2:${letra}${FILAS_VALIDACION}`, {
+        type: 'list',
+        allowBlank: true,
+        formulae: [formula],
+        showInputMessage: true,
+        promptTitle: 'Selecciona una opción',
+        prompt,
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Valor no válido',
+        error,
+      });
+    };
+    agregarValidacionLista(
+      'categoria',
+      'ListaCategorias',
+      'Elige una categoría de la lista. Si es nueva, elige "+ Nueva categoría" y escribe su nombre en la columna Nueva categoría.',
+      'Selecciona una categoría de la lista. Para una categoría nueva elige "+ Nueva categoría" y captura su nombre en la columna Nueva categoría.'
+    );
+    agregarValidacionLista(
+      'unidad_base',
+      'ListaUnidades',
+      'Elige la unidad base de la lista desplegable.',
+      'Selecciona una unidad base de la lista.'
+    );
+    agregarValidacionLista(
+      'unidad_contenido',
+      'ListaUnidades',
+      'Elige la unidad del contenido de la lista (solo si capturaste contenido).',
+      'Selecciona una unidad del contenido de la lista.'
+    );
+    agregarValidacionLista(
+      'p2_kit',
+      'ListaKits',
+      'Elige el tipo de kit de la Presentación 2.',
+      'Selecciona un tipo de kit de la lista.'
+    );
+    agregarValidacionLista(
+      'p3_kit',
+      'ListaKits',
+      'Elige el tipo de kit de la Presentación 3 (opcional).',
+      'Selecciona un tipo de kit de la lista.'
+    );
+
+    // Nombres definidos para las listas desplegables (hoja oculta Listas).
+    if (totalCategorias > 0) {
+      libro.definedNames.add(
+        `'Listas'!$A$2:$A$${totalCategorias + 1}`,
+        'ListaCategorias'
+      );
+    }
+    if (totalUnidades > 0) {
+      libro.definedNames.add(`'Listas'!$B$2:$B$${totalUnidades + 1}`, 'ListaUnidades');
+    }
+    if (KIT_TIPOS.length > 0) {
+      libro.definedNames.add(`'Listas'!$C$2:$C$${KIT_TIPOS.length + 1}`, 'ListaKits');
+    }
   }
+
+  const hojaListas = libro.getWorksheet('Listas');
+  if (hojaListas) hojaListas.state = 'hidden';
 
   // ---------------- Hoja Instrucciones ----------------
   const hojaInstrucciones = libro.getWorksheet('Instrucciones');
@@ -359,11 +411,11 @@ function aplicarEstilosPlantilla(libro) {
   if (hojaCatalogos) {
     const encabezado = hojaCatalogos.getRow(1);
     encabezado.height = 24;
-    for (let c = 1; c <= 3; c++) estiloEncabezado(encabezado.getCell(c));
+    for (let c = 1; c <= 5; c++) estiloEncabezado(encabezado.getCell(c));
     for (let r = 2; r <= hojaCatalogos.rowCount; r++) {
       const fila = hojaCatalogos.getRow(r);
       const color = r % 2 === 0 ? 'FFF7F1EB' : 'FFFFFFFF';
-      for (let c = 1; c <= 3; c++) {
+      for (let c = 1; c <= 5; c++) {
         const celda = fila.getCell(c);
         celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
         celda.border = BORDE_PLANTILLA;
@@ -386,6 +438,14 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   const marcas = listaUnica(marcasFilas, 'marca_nombre');
   const categorias = listaUnica(categoriasFilas, 'categoria');
   const unidades = listaUnica(unidadesFilas, 'unidad_nombre');
+  const abreviaturaUnidad = new Map();
+  for (const fila of unidadesFilas) {
+    const claveUnidad = normalizarTexto(fila.unidad_nombre);
+    if (claveUnidad && !abreviaturaUnidad.has(claveUnidad)) {
+      abreviaturaUnidad.set(claveUnidad, textoLimpio(fila.abreviatura));
+    }
+  }
+  const listaCategorias = [...categorias, CATEGORIA_NUEVA_OPCION];
 
   const categoriaEjemplo = categorias[0] || 'Abarrotes';
   const unidadBaseEjemplo =
@@ -401,33 +461,28 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   // La fila de ejemplo se ignora al importar porque el nombre empieza con EJEMPLO.
   const ejemploPorClave = {
     nombre: 'EJEMPLO (borrar esta fila)',
-    sabor: 'Guarana',
+    sabor: null,
     marca: marcaEjemplo,
     categoria: categoriaEjemplo,
+    categoria_nueva: null,
     unidad_base: unidadBaseEjemplo,
     contenido: 473,
     unidad_contenido: unidadContenidoEjemplo,
     stock_minimo: 5,
     dias_alerta: 30,
-    imagen_producto: null,
-    p1_nombre: 'Pz',
-    p1_factor: 1,
     p1_precio: 15,
     p1_mayoreo: 13.5,
     p1_codigo: '7500000000001',
-    p1_imagen: null,
-    p2_nombre: 'Caja 12 pz',
+    p2_kit: 'Caja',
     p2_factor: 12,
     p2_precio: 157,
     p2_mayoreo: 152,
     p2_codigo: null,
-    p2_imagen: null,
-    p3_nombre: null,
+    p3_kit: null,
     p3_factor: null,
     p3_precio: null,
     p3_mayoreo: null,
     p3_codigo: null,
-    p3_imagen: null,
     stock_inicial: 24,
     costo_unitario: 12.25,
     proveedor: 'Proveedor de ejemplo',
@@ -468,38 +523,48 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     ],
     [
       '3',
-      'Revisa la hoja "Catálogos".',
-      'Categorías y unidades deben existir tal como aparecen ahí. Las marcas nuevas se crean solas.',
+      'Categoría, Unidad base y Unidad del contenido se eligen de la lista.',
+      `No escribas valores fuera de la lista. Para una categoría nueva elige "${CATEGORIA_NUEVA_OPCION}" y escribe su nombre en la columna "Nueva categoría". Las marcas nuevas se crean solas.`,
     ],
     [
       '4',
+      'Nombre completo automático.',
+      'El producto se muestra como Nombre base + contenido + abreviatura de la unidad del contenido. Ejemplo: "CocaCola ret" + 2.5 Litro (L) = "CocaCola ret 2.5 L".',
+    ],
+    [
+      '5',
+      'Presentación 1 (menudeo).',
+      'Es automática: usa la abreviatura de la unidad base (ej. Pz) y factor 1. Solo captura precio, mayoreo y código.',
+    ],
+    [
+      '6',
+      'Presentaciones 2 y 3 (kits).',
+      'Elige el tipo de kit (Reja, Caja, Paquete...), el factor y el precio. El nombre se arma solo: "CocaCola ret 2.5 L reja 8 pz".',
+    ],
+    [
+      '7',
       'Si el producto solo vende por pieza (Pz),',
       'deja vacías todas las columnas de Presentación 2 y Presentación 3.',
     ],
     [
-      '5',
-      'Presentación 2 (Caja/Paquete) es opcional.',
-      'Su factor debe ser mayor a 1 (ej. 12). La Presentación 3 solo se usa si también hay Presentación 2.',
-    ],
-    [
-      '6',
+      '8',
       'Precios de mayoreo son opcionales.',
       'El precio de mayoreo por pieza no puede ser menor al costo ni al precio del kit entre sus piezas.',
     ],
     [
-      '7',
+      '9',
       'Productos activos vs. dados de baja.',
-      'Un producto activo necesita Presentación 1 y precio. Si Activo = No puede quedar incompleto y completarse después.',
+      'Un producto activo necesita precio en Presentación 1. Si Activo = No puede quedar incompleto y completarse después.',
     ],
     [
-      '8',
+      '10',
       'Fechas y códigos.',
       'Fecha de caducidad en formato AAAA-MM-DD. Códigos de barras como texto para no perder ceros.',
     ],
     [
-      '9',
+      '11',
       'Antes de importar, usa "Revisar archivo".',
-      'La revisión muestra filas con errores, productos que ya existen y marcas nuevas; todavía no guarda nada.',
+      'La revisión muestra filas con errores, productos que ya existen, marcas y categorías nuevas; todavía no guarda nada.',
     ],
     ['', '', ''],
     ['Columna', 'Obligatoria', 'Descripción / ejemplo'],
@@ -511,25 +576,59 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   const hojaInstrucciones = XLSX.utils.aoa_to_sheet(filasInstrucciones);
   hojaInstrucciones['!cols'] = [{ wch: 46 }, { wch: 22 }, { wch: 95 }];
 
-  const maximoCatalogo = Math.max(marcas.length, categorias.length, unidades.length, 1);
-  const filasCatalogos = [['Marcas', 'Categorías', 'Unidades']];
+  const maximoCatalogo = Math.max(
+    marcas.length,
+    categorias.length,
+    unidades.length,
+    KIT_TIPOS.length,
+    1
+  );
+  const filasCatalogos = [['Marcas', 'Categorías', 'Unidades', 'Abreviatura', 'Tipos de kit']];
   for (let i = 0; i < maximoCatalogo; i++) {
-    filasCatalogos.push([marcas[i] ?? '', categorias[i] ?? '', unidades[i] ?? '']);
+    const unidadNombre = unidades[i] ?? '';
+    filasCatalogos.push([
+      marcas[i] ?? '',
+      categorias[i] ?? '',
+      unidadNombre,
+      unidadNombre ? abreviaturaUnidad.get(normalizarTexto(unidadNombre)) || '' : '',
+      KIT_TIPOS[i] ?? '',
+    ]);
   }
   const hojaCatalogos = XLSX.utils.aoa_to_sheet(filasCatalogos);
-  hojaCatalogos['!cols'] = [{ wch: 30 }, { wch: 30 }, { wch: 30 }];
+  hojaCatalogos['!cols'] = [{ wch: 30 }, { wch: 30 }, { wch: 24 }, { wch: 14 }, { wch: 18 }];
+
+  // Hoja oculta con las listas que alimentan los menús desplegables.
+  const maximoLista = Math.max(
+    listaCategorias.length,
+    unidades.length,
+    KIT_TIPOS.length,
+    1
+  );
+  const filasListas = [['Categorías', 'Unidades', 'Tipos de kit']];
+  for (let i = 0; i < maximoLista; i++) {
+    filasListas.push([
+      listaCategorias[i] ?? '',
+      unidades[i] ?? '',
+      KIT_TIPOS[i] ?? '',
+    ]);
+  }
+  const hojaListas = XLSX.utils.aoa_to_sheet(filasListas);
 
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hojaProductos, 'Productos');
   XLSX.utils.book_append_sheet(libro, hojaInstrucciones, 'Instrucciones');
   XLSX.utils.book_append_sheet(libro, hojaCatalogos, 'Catálogos');
+  XLSX.utils.book_append_sheet(libro, hojaListas, 'Listas');
 
   const bufferBase = XLSX.write(libro, { type: 'buffer', bookType: 'xlsx', compression: true });
 
-  // Se aplican colores, filas alternadas y listas desplegables Sí/No con ExcelJS.
+  // Se aplican colores, filas alternadas y listas desplegables con ExcelJS.
   const libroEstilizado = new ExcelJS.Workbook();
   await libroEstilizado.xlsx.load(bufferBase);
-  aplicarEstilosPlantilla(libroEstilizado);
+  aplicarEstilosPlantilla(libroEstilizado, {
+    totalCategorias: listaCategorias.length,
+    totalUnidades: unidades.length,
+  });
   const buffer = Buffer.from(await libroEstilizado.xlsx.writeBuffer());
 
   return {
