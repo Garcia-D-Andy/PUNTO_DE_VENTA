@@ -415,6 +415,12 @@ function crearTarjetaVenta(venta) {
     () => reimprimirTicketVenta(venta, reimprimirBtn)
   );
   acciones.appendChild(reimprimirBtn);
+  const compartirPdfBtn = crearBotonAccion(
+    "ventaBotonSecundario",
+    "Compartir ticket PDF",
+    () => compartirTicketPdfVenta(venta, compartirPdfBtn)
+  );
+  acciones.appendChild(compartirPdfBtn);
   if (tipo !== "total") {
     const devolverBtn = crearBotonAccion(
       "ventaBotonDevolver",
@@ -1167,3 +1173,73 @@ async function exportarVentasExcel() {
 }
 
 exportarVentasBtn?.addEventListener("click", exportarVentasExcel);
+
+// Compartir o descargar el ticket de una venta como PDF (usa el generador local)
+async function compartirTicketPdfVenta(venta, boton) {
+  if (!window.PosOffline?.compartirTicketVenta) {
+    mostrarMensajeVentas("El generador de ticket PDF no est? disponible.", "error");
+    return;
+  }
+  const textoOriginal = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = "Generando PDF...";
+  try {
+    const respuestaTicket = await fetch(`/api/ventas/${venta.id}/ticket`, { cache: "no-store" });
+    const ticket = await respuestaTicket.json().catch(() => ({}));
+    if (!respuestaTicket.ok) {
+      throw new Error(
+        ticket.error || `No se pudo obtener el ticket (HTTP ${respuestaTicket.status}).`
+      );
+    }
+    const datosVenta = ticket.venta || {};
+    const detalles = Array.isArray(ticket.detalles) ? ticket.detalles : [];
+    const ventaLocal = {
+      uuid: `venta-${venta.id}`,
+      folio_local: datosVenta.folio || venta.folio || "",
+      fecha_local: datosVenta.fecha || venta.fecha || "",
+      usuario_nombre: datosVenta.cajero || venta.cajero || "",
+      negocio_nombre: ticket.negocio?.nombre_comercial || "",
+      items: detalles.map((d) => {
+        const esGranel = Boolean(d.es_granel);
+        const cantidad = Number(d.cantidad) || 0;
+        const precio = Number(d.precio_unitario) || 0;
+        const descuentoLinea = Number(d.descuento) || 0;
+        return {
+          producto: d.producto || "",
+          presentacion: d.presentacion || "",
+          es_granel: esGranel,
+          cantidad: esGranel ? cantidad : cantidad,
+          gramos: esGranel ? Math.round(cantidad * 1000) : 0,
+          precio_unitario: precio,
+          descuento_unitario: !esGranel && cantidad > 0 ? descuentoLinea / cantidad : 0,
+          importe: Number(d.subtotal) || 0,
+          tipo_precio: d.tipo_precio === "mayoreo" ? "mayoreo" : "menudeo",
+        };
+      }),
+      subtotal: Number(datosVenta.subtotal) || 0,
+      descuento: Number(datosVenta.descuento) || 0,
+      total: Number(datosVenta.total) || 0,
+      monto_recibido: Number(datosVenta.monto_recibido) || 0,
+      cambio: Number(datosVenta.cambio) || 0,
+      ticket_snapshot: {
+        negocio: ticket.negocio || {},
+        config: ticket.config || {},
+      },
+    };
+    const resultado = await window.PosOffline.compartirTicketVenta(ventaLocal);
+    if (resultado?.error) {
+      throw new Error("No se pudo generar el ticket PDF.");
+    }
+    if (resultado?.descargado) {
+      mostrarMensajeVentas(`Ticket PDF de ${venta.folio} descargado.`, "exito");
+    } else if (resultado?.compartido) {
+      mostrarMensajeVentas(`Ticket PDF de ${venta.folio} listo para compartir.`, "exito");
+    }
+  } catch (error) {
+    console.error("Error al generar ticket PDF:", error);
+    mostrarMensajeVentas(error.message || "No se pudo generar el ticket PDF.", "error");
+  } finally {
+    boton.disabled = false;
+    boton.textContent = textoOriginal;
+  }
+}
