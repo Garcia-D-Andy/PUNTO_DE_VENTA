@@ -807,6 +807,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
   if (ruta === '/api/marcas' || ruta.startsWith('/api/marcas/')) return ['productos'];
   if (ruta === '/api/envases' || ruta.startsWith('/api/envases/')) return ['productos'];
+  if (ruta === '/api/proveedores' || ruta.startsWith('/api/proveedores/')) return ['productos'];
   if (ruta === '/api/categorias' || ruta.startsWith('/api/categorias/')) return ['productos'];
   if (ruta === '/api/mermas-granel' || ruta.startsWith('/api/mermas-granel/')) {
     return ['productos', 'reportes'];
@@ -3665,6 +3666,165 @@ app.delete('/api/envases/:id', async (req, res) => {
 });
 
 // ============================================================
+// Proveedores: alta, renombrado y eliminación (administrador general)
+// ============================================================
+app.post('/api/proveedores', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Agregar proveedores es exclusivo del administrador general.',
+      });
+    }
+    const nombre = limpiarTexto(req.body?.nombre ?? req.body?.proveedor) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre del proveedor es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre del proveedor no puede superar 255 caracteres.' });
+    }
+    const [existentes] = await pool.query(
+      'SELECT id, nombre FROM proveedor WHERE LOWER(nombre) = LOWER(?) LIMIT 1',
+      [nombre]
+    );
+    if (existentes.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe el proveedor "${existentes[0].nombre}".`,
+      });
+    }
+    const [resultado] = await pool.query('INSERT INTO proveedor (nombre) VALUES (?)', [
+      nombre,
+    ]);
+    await registrarAuditoria(req, {
+      accion: 'proveedor_creado',
+      entidad: 'proveedor',
+      idEntidad: resultado.insertId,
+      descripcion: `Creó el proveedor ${nombre}.`,
+      detalle: { id_proveedor: resultado.insertId, nombre },
+    });
+    return res.status(201).json({ id: resultado.insertId, nombre });
+  } catch (error) {
+    console.error('Error al crear proveedor:', error);
+    return res.status(500).json({ error: 'No se pudo crear el proveedor: ' + error.message });
+  }
+});
+
+app.put('/api/proveedores/:id', async (req, res) => {
+  let conexion = null;
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Editar proveedores es exclusivo del administrador general.',
+      });
+    }
+    const idProveedor = aEnteroPositivo(req.params.id);
+    if (idProveedor === null) {
+      return res.status(400).json({ error: 'El id del proveedor no es válido.' });
+    }
+    const nombre = limpiarTexto(req.body?.nombre ?? req.body?.proveedor) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre del proveedor es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre del proveedor no puede superar 255 caracteres.' });
+    }
+    const [proveedores] = await pool.query(
+      'SELECT id, nombre FROM proveedor WHERE id = ? LIMIT 1',
+      [idProveedor]
+    );
+    if (proveedores.length === 0) {
+      return res.status(404).json({ error: 'El proveedor no existe.' });
+    }
+    const [duplicados] = await pool.query(
+      'SELECT id, nombre FROM proveedor WHERE id <> ? AND LOWER(nombre) = LOWER(?) LIMIT 1',
+      [idProveedor, nombre]
+    );
+    if (duplicados.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe el proveedor "${duplicados[0].nombre}".`,
+      });
+    }
+    const anterior = proveedores[0].nombre;
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+    await conexion.query('UPDATE proveedor SET nombre = ? WHERE id = ?', [
+      nombre,
+      idProveedor,
+    ]);
+    // Mantener sincronizados los lotes y compras que usaban el nombre anterior.
+    await conexion.query('UPDATE lotes SET proveedor = ? WHERE proveedor = ?', [
+      nombre,
+      anterior,
+    ]);
+    await conexion.query('UPDATE compras SET proveedor = ? WHERE proveedor = ?', [
+      nombre,
+      anterior,
+    ]);
+    await conexion.commit();
+    await registrarAuditoria(req, {
+      accion: 'proveedor_actualizado',
+      entidad: 'proveedor',
+      idEntidad: idProveedor,
+      descripcion: `Renombró el proveedor ${anterior} → ${nombre}.`,
+      detalle: {
+        id_proveedor: idProveedor,
+        nombre_anterior: anterior,
+        nombre_nuevo: nombre,
+      },
+    });
+    return res.json({ id: idProveedor, nombre });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {}
+    }
+    console.error('Error al renombrar proveedor:', error);
+    return res
+      .status(500)
+      .json({ error: 'No se pudo renombrar el proveedor: ' + error.message });
+  } finally {
+    if (conexion) conexion.release();
+  }
+});
+
+app.delete('/api/proveedores/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Eliminar proveedores es exclusivo del administrador general.',
+      });
+    }
+    const idProveedor = aEnteroPositivo(req.params.id);
+    if (idProveedor === null) {
+      return res.status(400).json({ error: 'El id del proveedor no es válido.' });
+    }
+    const [proveedores] = await pool.query(
+      'SELECT id, nombre FROM proveedor WHERE id = ? LIMIT 1',
+      [idProveedor]
+    );
+    if (proveedores.length === 0) {
+      return res.status(404).json({ error: 'El proveedor no existe.' });
+    }
+    await pool.query('DELETE FROM proveedor WHERE id = ?', [idProveedor]);
+    await registrarAuditoria(req, {
+      accion: 'proveedor_eliminado',
+      entidad: 'proveedor',
+      idEntidad: idProveedor,
+      descripcion: `Eliminó el proveedor ${proveedores[0].nombre}.`,
+      detalle: { id_proveedor: idProveedor, nombre: proveedores[0].nombre },
+    });
+    return res.json({ ok: true, id: idProveedor });
+  } catch (error) {
+    console.error('Error al eliminar proveedor:', error);
+    return res.status(500).json({ error: 'No se pudo eliminar el proveedor: ' + error.message });
+  }
+});
+
+// ============================================================
 // Categorías: alta, renombrado y eliminación (administrador general)
 // ============================================================
 app.post('/api/categorias', async (req, res) => {
@@ -3864,7 +4024,15 @@ app.get('/api/catalogos', async (req, res) => {
         { id: 6, nombre: 'Costal', abreviatura: 'cos' },
       ];
     }
-    res.json({ marcas, categorias, unidades, envases });
+    let proveedores = [];
+    try {
+      [proveedores] = await pool.query(
+        'SELECT id, nombre FROM proveedor ORDER BY nombre ASC'
+      );
+    } catch (errorProveedor) {
+      proveedores = [];
+    }
+    res.json({ marcas, categorias, unidades, envases, proveedores });
   } catch (error) {
     console.error('Error al consultar catálogos:', error);
     res.status(500).json({ error: 'Error al consultar catálogos: ' + error.message });

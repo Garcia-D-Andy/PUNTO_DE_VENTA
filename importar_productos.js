@@ -1287,6 +1287,16 @@ export async function insertarProductosImportados(
       );
     }
 
+    if (producto.lote?.proveedor) {
+      try {
+        await conexion.query('INSERT IGNORE INTO proveedor (nombre) VALUES (?)', [
+          producto.lote.proveedor,
+        ]);
+      } catch (errorProveedor) {
+        // Si aún no existe la tabla del catálogo, el lote conserva el texto.
+      }
+    }
+
     if (producto.maneja_stock) {
       const lote = producto.lote ?? {
         stock_inicial: 0,

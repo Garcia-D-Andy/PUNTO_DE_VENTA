@@ -58,6 +58,7 @@ const selectMarca = document.querySelector("#selectMarca");
 const selectCategoria = document.querySelector("#selectCategoria");
 const selectUnidadBase = document.querySelector("#selectUnidadBase");
 const selectUnidadContenido = document.querySelector("#selectUnidadContenido");
+const selectProveedor = document.querySelector("#selectProveedor");
 const unidadBaseAbreviaturaEl = document.querySelector("#unidadBaseAbreviatura");
 const btnGuardarAbreviaturaUnidad = document.querySelector("#guardarAbreviaturaUnidad");
 const estadoAbreviaturaUnidad = document.querySelector("#estadoAbreviaturaUnidad");
@@ -94,6 +95,8 @@ const OPCION_NUEVA_MARCA = "__nueva_marca__";
 const OPCION_ADMIN_MARCAS = "__administrar_marcas__";
 const OPCION_NUEVA_ENVASE = "__nuevo_envase__";
 const OPCION_ADMIN_ENVASES = "__administrar_envases__";
+const OPCION_NUEVO_PROVEEDOR = "__nuevo_proveedor__";
+const OPCION_ADMIN_PROVEEDORES = "__administrar_proveedores__";
 const TIPOS_KIT_BASE = [
   { nombre: "Reja", abreviatura: "rja" },
   { nombre: "Caja", abreviatura: "cja" },
@@ -106,8 +109,10 @@ let catalogoUnidades = [];
 let catalogoCategorias = [];
 let catalogoMarcas = [];
 let catalogoEnvases = [];
+let catalogoProveedores = [];
 let marcaPrevia = "";
 let unidadContenidoPrevia = "";
+let proveedorPrevio = "";
 let categoriaPrevia = "";
 let categoriasModificadas = false;
 let abreviaturaUnidadGuardada = "";
@@ -2047,6 +2052,19 @@ const CONFIG_CATALOGO = {
     muestraUso: false,
     bloqueaEliminarPorUso: false,
   },
+  proveedores: {
+    titulo: "Administrar proveedores",
+    descripcion:
+      "Agrega, renombra o elimina proveedores. Los cambios se reflejan en la plantilla de Excel y en los lotes que usan el proveedor.",
+    singular: "proveedor",
+    endpoint: "/api/proveedores",
+    campoNombre: "nombre",
+    usaAbreviatura: false,
+    maxNombre: 255,
+    placeholderNombre: "Nombre del proveedor (ej. Coca-Cola)",
+    muestraUso: false,
+    bloqueaEliminarPorUso: false,
+  },
 };
 
 let tipoCatalogoActual = null;
@@ -2087,10 +2105,21 @@ function normalizarEnvasesCatalogo(envases) {
     .filter((envase) => Number.isFinite(envase.id) && envase.id > 0 && envase.nombre);
 }
 
+function normalizarProveedoresCatalogo(proveedores) {
+  return (proveedores ?? [])
+    .map((proveedor) => ({
+      id: Number(proveedor.id),
+      nombre: String(proveedor.nombre || proveedor.proveedor || "").trim(),
+    }))
+    .filter((proveedor) => Number.isFinite(proveedor.id) && proveedor.id > 0 && proveedor.nombre)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+}
+
 function obtenerListaCatalogo(tipo) {
   if (tipo === "marcas") return catalogoMarcas;
   if (tipo === "unidades") return catalogoUnidades;
   if (tipo === "envases") return catalogoEnvases;
+  if (tipo === "proveedores") return catalogoProveedores;
   return [];
 }
 
@@ -2098,6 +2127,45 @@ function asignarListaCatalogo(tipo, lista) {
   if (tipo === "marcas") catalogoMarcas = lista;
   else if (tipo === "unidades") catalogoUnidades = lista;
   else if (tipo === "envases") catalogoEnvases = lista;
+  else if (tipo === "proveedores") catalogoProveedores = lista;
+}
+
+function renderizarSelectProveedores(valorSeleccionado = "") {
+  if (!selectProveedor) return;
+  const seleccion = String(valorSeleccionado ?? "");
+  selectProveedor.replaceChildren();
+  const opcionVacia = document.createElement("option");
+  opcionVacia.value = "";
+  opcionVacia.textContent = "Sin proveedor";
+  selectProveedor.appendChild(opcionVacia);
+  catalogoProveedores.forEach((proveedor) => {
+    const opcion = document.createElement("option");
+    opcion.value = proveedor.nombre;
+    opcion.textContent = proveedor.nombre;
+    selectProveedor.appendChild(opcion);
+  });
+  if (
+    seleccion &&
+    ![...selectProveedor.options].some((opcion) => opcion.value === seleccion)
+  ) {
+    const opcionLegacy = document.createElement("option");
+    opcionLegacy.value = seleccion;
+    opcionLegacy.textContent = seleccion;
+    selectProveedor.appendChild(opcionLegacy);
+  }
+  const opcionNueva = document.createElement("option");
+  opcionNueva.value = OPCION_NUEVO_PROVEEDOR;
+  opcionNueva.textContent = "+ Agregar proveedor...";
+  selectProveedor.appendChild(opcionNueva);
+  const opcionAdmin = document.createElement("option");
+  opcionAdmin.value = OPCION_ADMIN_PROVEEDORES;
+  opcionAdmin.textContent = "Administrar proveedores...";
+  selectProveedor.appendChild(opcionAdmin);
+  selectProveedor.value =
+    seleccion &&
+    [...selectProveedor.options].some((opcion) => opcion.value === seleccion)
+      ? seleccion
+      : "";
 }
 
 function renderizarSelectMarcas(valorSeleccionado = "") {
@@ -2154,7 +2222,7 @@ function refrescarSelectsEnvase(mapaRenombres = null) {
   recalcularFactoresPresentaciones();
 }
 
-function refrescarSelectsPorCatalogos({ mapaEnvases = null } = {}) {
+function refrescarSelectsPorCatalogos({ mapaEnvases = null, mapaProveedores = null } = {}) {
   // Marcas
   const marcaActual =
     selectMarca.value &&
@@ -2203,6 +2271,19 @@ function refrescarSelectsPorCatalogos({ mapaEnvases = null } = {}) {
 
   // Envases
   refrescarSelectsEnvase(mapaEnvases);
+
+  // Proveedores
+  let proveedorActual =
+    selectProveedor?.value &&
+    selectProveedor.value !== OPCION_NUEVO_PROVEEDOR &&
+    selectProveedor.value !== OPCION_ADMIN_PROVEEDORES
+      ? selectProveedor.value
+      : proveedorPrevio;
+  if (mapaProveedores instanceof Map && mapaProveedores.has(proveedorActual)) {
+    proveedorActual = mapaProveedores.get(proveedorActual);
+  }
+  renderizarSelectProveedores(proveedorActual);
+  proveedorPrevio = selectProveedor?.value || "";
 }
 
 function mostrarMensajeCatalogo(texto = "", tipo = "") {
@@ -2223,6 +2304,9 @@ async function recargarCatalogosAdministrados(opciones = {}) {
   }
   if (Array.isArray(datos.envases)) {
     catalogoEnvases = normalizarEnvasesCatalogo(datos.envases);
+  }
+  if (Array.isArray(datos.proveedores)) {
+    catalogoProveedores = normalizarProveedoresCatalogo(datos.proveedores);
   }
   refrescarSelectsPorCatalogos(opciones);
 }
@@ -2375,6 +2459,16 @@ function aplicarElementoCatalogoCreado(tipo, item, objetivo) {
         recalcularFactoresPresentaciones();
       }
     }
+    return;
+  }
+  if (tipo === "proveedores") {
+    if (
+      selectProveedor &&
+      [...selectProveedor.options].some((opcion) => opcion.value === item.nombre)
+    ) {
+      selectProveedor.value = item.nombre;
+      proveedorPrevio = selectProveedor.value;
+    }
   }
 }
 
@@ -2456,6 +2550,9 @@ async function guardarElementoCatalogo(tipo, id, { inputNombre, inputAbreviatura
     const opciones = {};
     if (tipo === "envases" && nombreFinal !== item.nombre) {
       opciones.mapaEnvases = new Map([[item.nombre, nombreFinal]]);
+    }
+    if (tipo === "proveedores" && nombreFinal !== item.nombre) {
+      opciones.mapaProveedores = new Map([[item.nombre, nombreFinal]]);
     }
     await recargarCatalogosAdministrados(opciones);
     renderizarCatalogoAdmin();
@@ -2614,6 +2711,10 @@ async function eliminarElementoCatalogo(tipo, id, boton) {
         cuerpo.error || `No se pudo eliminar (HTTP ${respuesta.status}).`
       );
     }
+    if (tipo === "proveedores" && selectProveedor?.value === item.nombre) {
+      selectProveedor.value = "";
+      proveedorPrevio = "";
+    }
     await recargarCatalogosAdministrados();
     renderizarCatalogoAdmin();
     catalogoModificado = true;
@@ -2731,6 +2832,24 @@ selectUnidadContenido?.addEventListener("change", () => {
   unidadContenidoPrevia = valor || "";
 });
 
+selectProveedor?.addEventListener("change", () => {
+  const valor = selectProveedor.value;
+  if (valor === OPCION_NUEVO_PROVEEDOR) {
+    selectProveedor.value = proveedorPrevio;
+    abrirModalCatalogo("proveedores", {
+      modoNuevo: true,
+      objetivo: { select: selectProveedor },
+    });
+    return;
+  }
+  if (valor === OPCION_ADMIN_PROVEEDORES) {
+    selectProveedor.value = proveedorPrevio;
+    abrirModalCatalogo("proveedores", { objetivo: { select: selectProveedor } });
+    return;
+  }
+  proveedorPrevio = valor || "";
+});
+
 catalogoAgregarBtn?.addEventListener("click", agregarElementoCatalogo);
 btnCerrarModalCatalogo?.addEventListener("click", cerrarModalCatalogo);
 modalCatalogo?.addEventListener("click", (evento) => {
@@ -2757,6 +2876,7 @@ async function cargarCatalogos() {
   const datos = await respuesta.json();
   catalogoUnidades = normalizarUnidadesCatalogo(datos.unidades);
   catalogoMarcas = normalizarMarcasCatalogo(datos.marcas);
+  catalogoProveedores = normalizarProveedoresCatalogo(datos.proveedores);
   catalogoEnvases =
     Array.isArray(datos.envases) && datos.envases.length > 0
       ? normalizarEnvasesCatalogo(datos.envases)
@@ -2768,6 +2888,8 @@ async function cargarCatalogos() {
 
   renderizarSelectMarcas("");
   marcaPrevia = "";
+  renderizarSelectProveedores("");
+  proveedorPrevio = "";
   catalogoCategorias = normalizarCategoriasCatalogo(datos.categorias);
   renderizarSelectCategorias("");
   categoriaPrevia = "";
@@ -3767,7 +3889,8 @@ function abrirModalEdicion(producto) {
   const costoInicial =
     Number(producto.lote?.costo_unitario ?? producto.ultimo_costo ?? 0) || 0;
   e.costo_unitario.value = aTextoNumero(costoInicial) || "0";
-  e.proveedor.value = lote?.proveedor ?? "";
+  seleccionarValor(selectProveedor, lote?.proveedor || null);
+  proveedorPrevio = selectProveedor.value || "";
   e.codigo_lote.value = lote?.codigo_lote ?? "";
   e.fecha_caducidad.value = aFechaInput(lote?.fecha_caducidad);
 
@@ -5619,6 +5742,8 @@ function reiniciarFormulario(borrarMensaje = true) {
   ocultarNuevaCategoria(true);
   selectUnidadContenido.value = "";
   unidadContenidoPrevia = "";
+  selectProveedor.value = "";
+  proveedorPrevio = "";
 
   // Unidad base por defecto: Pieza
   const opcionPieza = [...selectUnidadBase.options].find(

@@ -216,6 +216,7 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
   const totalCategorias = Number(catalogos.totalCategorias) || 0;
   const totalUnidades = Number(catalogos.totalUnidades) || 0;
   const totalKits = Number(catalogos.totalKits) || 0;
+  const totalProveedores = Number(catalogos.totalProveedores) || 0;
 
   // La base generada por SheetJS no trae sheetFormatPr; ExcelJS necesita
   // defaultRowHeight para escribir un XML valido para Excel.
@@ -270,7 +271,13 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
     }
 
     // Listas desplegables de catálogos (categorías, unidades y tipos de kit).
-    const agregarValidacionLista = (clave, formula, prompt, error) => {
+    const agregarValidacionLista = (
+      clave,
+      formula,
+      prompt,
+      error,
+      errorStyle = 'stop'
+    ) => {
       const indice = COLUMNAS.findIndex(([nombre]) => nombre === clave);
       if (indice < 0) return;
       const letra = letraColumna(indice + 1);
@@ -282,7 +289,7 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
         promptTitle: 'Selecciona una opción',
         prompt,
         showErrorMessage: true,
-        errorStyle: 'stop',
+        errorStyle,
         errorTitle: 'Valor no válido',
         error,
       });
@@ -317,6 +324,15 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
       'Elige el tipo de kit de la Presentación 3 (opcional).',
       'Selecciona un tipo de kit de la lista.'
     );
+    if (totalProveedores > 0) {
+      agregarValidacionLista(
+        'proveedor',
+        'ListaProveedores',
+        'Elige un proveedor de la lista o escribe uno nuevo.',
+        'El proveedor no está en la lista; puedes agregarlo desde Productos.',
+        'warning'
+      );
+    }
 
     // Nombres definidos para las listas desplegables (hoja oculta Listas).
     if (totalCategorias > 0) {
@@ -330,6 +346,12 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
     }
     if (totalKits > 0) {
       libro.definedNames.add(`'Listas'!$C$2:$C$${totalKits + 1}`, 'ListaKits');
+    }
+    if (totalProveedores > 0) {
+      libro.definedNames.add(
+        `'Listas'!$D$2:$D$${totalProveedores + 1}`,
+        'ListaProveedores'
+      );
     }
   }
 
@@ -447,6 +469,15 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   const tiposKitCatalogo = listaUnica(envasesFilas, 'nombre');
   const tiposKit =
     tiposKitCatalogo.length > 0 ? tiposKitCatalogo : [...KIT_TIPOS];
+  let proveedoresFilas = [];
+  try {
+    [proveedoresFilas] = await conexion.query(
+      'SELECT nombre FROM proveedor ORDER BY nombre ASC'
+    );
+  } catch (errorProveedores) {
+    proveedoresFilas = [];
+  }
+  const proveedores = listaUnica(proveedoresFilas, 'nombre');
 
   const marcas = listaUnica(marcasFilas, 'marca_nombre');
   const categorias = listaUnica(categoriasFilas, 'categoria');
@@ -594,9 +625,12 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     categorias.length,
     unidades.length,
     tiposKit.length,
+    proveedores.length,
     1
   );
-  const filasCatalogos = [['Marcas', 'Categorías', 'Unidades', 'Abreviatura', 'Tipos de kit']];
+  const filasCatalogos = [
+    ['Marcas', 'Categorías', 'Unidades', 'Abreviatura', 'Tipos de kit', 'Proveedores'],
+  ];
   for (let i = 0; i < maximoCatalogo; i++) {
     const unidadNombre = unidades[i] ?? '';
     filasCatalogos.push([
@@ -605,24 +639,34 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
       unidadNombre,
       unidadNombre ? abreviaturaUnidad.get(normalizarTexto(unidadNombre)) || '' : '',
       tiposKit[i] ?? '',
+      proveedores[i] ?? '',
     ]);
   }
   const hojaCatalogos = XLSX.utils.aoa_to_sheet(filasCatalogos);
-  hojaCatalogos['!cols'] = [{ wch: 30 }, { wch: 30 }, { wch: 24 }, { wch: 14 }, { wch: 18 }];
+  hojaCatalogos['!cols'] = [
+    { wch: 30 },
+    { wch: 30 },
+    { wch: 24 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 30 },
+  ];
 
   // Hoja oculta con las listas que alimentan los menús desplegables.
   const maximoLista = Math.max(
     listaCategorias.length,
     unidades.length,
     tiposKit.length,
+    proveedores.length,
     1
   );
-  const filasListas = [['Categorías', 'Unidades', 'Tipos de kit']];
+  const filasListas = [['Categorías', 'Unidades', 'Tipos de kit', 'Proveedores']];
   for (let i = 0; i < maximoLista; i++) {
     filasListas.push([
       listaCategorias[i] ?? '',
       unidades[i] ?? '',
       tiposKit[i] ?? '',
+      proveedores[i] ?? '',
     ]);
   }
   const hojaListas = XLSX.utils.aoa_to_sheet(filasListas);
@@ -642,6 +686,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     totalCategorias: listaCategorias.length,
     totalUnidades: unidades.length,
     totalKits: tiposKit.length,
+    totalProveedores: proveedores.length,
   });
   const buffer = Buffer.from(await libroEstilizado.xlsx.writeBuffer());
 

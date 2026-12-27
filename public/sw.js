@@ -4,7 +4,7 @@
 // - Las páginas HTML y las API siempre van a la red: si la PC
 //   servidor no responde, muestra offline.html. NO hay ventas offline.
 // ============================================================
-const CACHE_POS = "pos-pwa-v73";
+const CACHE_POS = "pos-pwa-v74";
 const CORE = [
   "/offline.html",
   "/manifest.webmanifest",
