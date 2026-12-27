@@ -901,6 +901,55 @@ function crearItemProducto(p) {
     info.appendChild(alertasEl);
   }
 
+  // Ficha compacta y plegable: costo, margen, proveedor e historial de ventas
+  const presentacionRef = (p.presentaciones || []).find((pr) => Number(pr.precio_venta) > 0);
+  const precioRef = presentacionRef ? Number(presentacionRef.precio_venta) || 0 : 0;
+  const ultimoCosto = p.ultimo_costo !== null && p.ultimo_costo !== undefined ? Number(p.ultimo_costo) : null;
+  const proveedorFicha = p.lote?.proveedor || "";
+  const vendidosHistorial = Number(p.vendidos) || 0;
+  const ficha = document.createElement("details");
+  ficha.className = "productoFicha";
+  const fichaResumen = document.createElement("summary");
+  fichaResumen.textContent = "Ver ficha";
+  const fichaGrid = document.createElement("div");
+  fichaGrid.className = "productoFichaGrid";
+  const agregarDatoFicha = (etiqueta, valor, titulo = "") => {
+    const caja = document.createElement("div");
+    caja.className = "productoFichaDato";
+    if (titulo) caja.title = titulo;
+    const lbl = document.createElement("span");
+    lbl.className = "productoFichaLabel";
+    lbl.textContent = etiqueta;
+    const val = document.createElement("span");
+    val.className = "productoFichaValor";
+    val.textContent = valor;
+    caja.append(lbl, val);
+    fichaGrid.appendChild(caja);
+  };
+  agregarDatoFicha(
+    "?ltimo costo",
+    ultimoCosto !== null && Number.isFinite(ultimoCosto) ? `$${ultimoCosto.toFixed(2)}` : "Sin costo"
+  );
+  if (ultimoCosto !== null && Number.isFinite(ultimoCosto) && precioRef > 0) {
+    const margenUnitario = precioRef - ultimoCosto;
+    const margenPorcentaje = (margenUnitario / precioRef) * 100;
+    agregarDatoFicha(
+      "Margen",
+      `${margenPorcentaje.toFixed(1)}%`,
+      `${presentacionRef?.nombre || "Presentaci?n"}: ${margenUnitario >= 0 ? "+" : ""}$${margenUnitario.toFixed(2)} por unidad`
+    );
+  } else {
+    agregarDatoFicha("Margen", "?");
+  }
+  agregarDatoFicha("Proveedor", proveedorFicha || "Sin proveedor");
+  agregarDatoFicha(
+    "Historial de ventas",
+    `${formatearUnidades(vendidosHistorial)} ${p.unidad_base_abreviatura || "Pz"} vendidas`,
+    "Total vendido hist?ricamente en unidades base"
+  );
+  ficha.append(fichaResumen, fichaGrid);
+  info.appendChild(ficha);
+
   info.append(filaNombre, meta, presentaciones);
 
   // Stock disponible por cada presentación (pieza, reja, caja, kit...)

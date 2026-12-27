@@ -2803,3 +2803,22 @@ html[data-tema="galaxia"] .productoPreviewGrid {
   background-color: #b91c1c;
   border-color: #b91c1c;
 }
+
+.productoFicha { margin-top: 6px; font-size: 0.8rem; }
+.productoFicha > summary {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 8px;
+  border: 1px dashed var(--lineas); border-radius: 7px; cursor: pointer; user-select: none;
+  color: var(--colorOscuro); font-weight: 700; list-style: none;
+}
+.productoFicha > summary::-webkit-details-marker { display: none; }
+.productoFicha > summary::before { content: "+"; margin-right: 5px; }
+.productoFicha[open] > summary::before { content: "?"; }
+.productoFichaGrid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px;
+}
+.productoFichaDato {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px;
+  border-radius: 8px; background-color: rgba(var(--lineasRgb, 128, 128, 128), 0.14);
+}
+.productoFichaLabel { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; opacity: 0.7; }
+.productoFichaValor { font-size: 0.8rem; font-weight: 700; overflow-wrap: anywhere; }
