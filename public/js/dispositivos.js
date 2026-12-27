@@ -6,24 +6,6 @@ const listaDispositivos = document.querySelector("#listaDispositivos");
 const resumenDispositivos = document.querySelector("#resumenDispositivos");
 const mensajeDispositivos = document.querySelector("#dispositivosMensaje");
 const btnActualizarDispositivos = document.querySelector("#actualizarDispositivos");
-const toggleAyudaDispositivos = document.querySelector("#toggleAyudaDispositivos");
-const ayudaDispositivos = document.querySelector("#ayudaDispositivos");
-
-function actualizarAyudaDispositivos(abierta) {
-  if (!ayudaDispositivos || !toggleAyudaDispositivos) return;
-  const estaAbierta = Boolean(abierta);
-  ayudaDispositivos.classList.toggle("abierto", estaAbierta);
-  toggleAyudaDispositivos.setAttribute("aria-expanded", estaAbierta ? "true" : "false");
-}
-
-toggleAyudaDispositivos?.addEventListener("click", () => {
-  const abierta = Boolean(ayudaDispositivos?.classList.contains("abierto"));
-  actualizarAyudaDispositivos(!abierta);
-});
-
-window.addEventListener("resize", () => {
-  if (Number(window.innerWidth) > 700) actualizarAyudaDispositivos(false);
-});
 
 let cargandoDispositivos = false;
 let temporizadorMensajeDispositivos = null;

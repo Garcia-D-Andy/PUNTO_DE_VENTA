@@ -11,24 +11,6 @@ const abrirNuevoBtn = document.querySelector("#abrirNuevoEmpleado");
 const usuariosLista = document.querySelector("#usuariosLista");
 const usuariosResumen = document.querySelector("#usuariosResumen");
 const usuariosMensaje = document.querySelector("#usuariosMensaje");
-const toggleAyudaUsuarios = document.querySelector("#toggleAyudaUsuarios");
-const ayudaUsuarios = document.querySelector("#ayudaUsuarios");
-
-function actualizarAyudaUsuarios(abierta) {
-  if (!ayudaUsuarios || !toggleAyudaUsuarios) return;
-  const estaAbierta = Boolean(abierta);
-  ayudaUsuarios.classList.toggle("abierto", estaAbierta);
-  toggleAyudaUsuarios.setAttribute("aria-expanded", estaAbierta ? "true" : "false");
-}
-
-toggleAyudaUsuarios?.addEventListener("click", () => {
-  const abierta = Boolean(ayudaUsuarios?.classList.contains("abierto"));
-  actualizarAyudaUsuarios(!abierta);
-});
-
-window.addEventListener("resize", () => {
-  if (Number(window.innerWidth) > 700) actualizarAyudaUsuarios(false);
-});
 
 const modalEmpleado = document.querySelector("#modalEmpleado");
 const modalVentana = modalEmpleado.querySelector(".usuariosModalVentana");
