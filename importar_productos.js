@@ -146,15 +146,6 @@ function quitarSufijoContenido(nombre, contenido, abreviatura) {
   return texto;
 }
 
-function agregarSufijoContenido(nombreBase, contenido, abreviatura) {
-  const base = limpiarTexto(nombreBase) || '';
-  const abrev = limpiarTexto(abreviatura);
-  if (!base || contenido === null || contenido === undefined || !abrev) return base;
-  const sufijo = `${formatearCantidad(contenido)} ${abrev}`;
-  if (normalizarTexto(base).endsWith(normalizarTexto(sufijo))) return base;
-  return `${base} ${sufijo}`;
-}
-
 function leerBooleano(valor, defecto) {
   if (esVacio(valor)) return { valor: defecto };
   if (typeof valor === 'boolean') return { valor };
@@ -511,9 +502,9 @@ function analizarFila(fila, valorDe, contexto) {
   const abrevUnidadContenido = unidadContenido
     ? limpiarTexto(unidadContenido.abreviatura) || limpiarTexto(unidadContenido.unidad_nombre) || ''
     : '';
-  const nombreProducto = nombre
-    ? agregarSufijoContenido(nombre, contenido, abrevUnidadContenido)
-    : nombre;
+  // El nombre del producto es exactamente el Nombre base capturado; el
+  // contenido (ej. 2.5 L) se guarda en sus propios campos y se muestra aparte.
+  const nombreProducto = nombre;
 
   // --- Stock mínimo y aviso de caducidad ---
   let stockMinimo = 0;

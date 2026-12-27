@@ -42,7 +42,7 @@ const AYUDAS_COLUMNAS = {
   contenido: {
     obligatoria: 'No',
     descripcion:
-      'Cantidad numérica mayor a 0 (ej. 2.5). Si la capturas, elige también la Unidad del contenido. Se agrega al nombre completo: "CocaCola ret" + 2.5 Litro (L) = "CocaCola ret 2.5 L".',
+      'Cantidad numérica mayor a 0 (ej. 2.5). Si la capturas, elige también la Unidad del contenido. No modifica el nombre del producto: el contenido se muestra aparte (ej. 2.5 L).',
   },
   unidad_contenido: {
     obligatoria: 'No',
@@ -528,8 +528,8 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     ],
     [
       '4',
-      'Nombre completo automático.',
-      'El producto se muestra como Nombre base + contenido + abreviatura de la unidad del contenido. Ejemplo: "CocaCola ret" + 2.5 Litro (L) = "CocaCola ret 2.5 L".',
+      'Contenido separado del nombre.',
+      'El Nombre base se guarda tal cual lo escribes (ej. "CocaCola ret"). El contenido y su unidad se muestran aparte en la tarjeta: captura 2.5 y elige Litro (L) para ver "2.5 L" en su burbuja.',
     ],
     [
       '5',
