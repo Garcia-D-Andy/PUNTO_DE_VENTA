@@ -75,10 +75,25 @@ const modalCategorias = document.querySelector("#modalCategorias");
 const categoriasAdminLista = document.querySelector("#categoriasAdminLista");
 const mensajeCategorias = document.querySelector("#mensajeCategorias");
 const btnCerrarModalCategorias = document.querySelector("#cerrarModalCategorias");
+const modalCatalogo = document.querySelector("#modalCatalogo");
+const tituloModalCatalogo = document.querySelector("#tituloModalCatalogo");
+const descripcionModalCatalogo = document.querySelector("#descripcionModalCatalogo");
+const catalogoAdminNuevo = document.querySelector("#catalogoAdminNuevo");
+const catalogoNuevoNombre = document.querySelector("#catalogoNuevoNombre");
+const catalogoNuevoAbreviatura = document.querySelector("#catalogoNuevoAbreviatura");
+const catalogoAgregarBtn = document.querySelector("#catalogoAgregarBtn");
+const catalogoAdminLista = document.querySelector("#catalogoAdminLista");
+const mensajeCatalogo = document.querySelector("#mensajeCatalogo");
+const btnCerrarModalCatalogo = document.querySelector("#cerrarModalCatalogo");
 const OPCION_NUEVA_UNIDAD = "__nueva_unidad__";
+const OPCION_ADMIN_UNIDADES = "__administrar_unidades__";
 const OPCION_KIT_PERSONALIZADA = "__personalizada__";
 const OPCION_NUEVA_CATEGORIA = "__nueva_categoria__";
 const OPCION_ADMIN_CATEGORIAS = "__administrar_categorias__";
+const OPCION_NUEVA_MARCA = "__nueva_marca__";
+const OPCION_ADMIN_MARCAS = "__administrar_marcas__";
+const OPCION_NUEVA_ENVASE = "__nuevo_envase__";
+const OPCION_ADMIN_ENVASES = "__administrar_envases__";
 const TIPOS_KIT_BASE = [
   { nombre: "Reja", abreviatura: "rja" },
   { nombre: "Caja", abreviatura: "cja" },
@@ -89,6 +104,10 @@ const TIPOS_KIT_BASE = [
 ];
 let catalogoUnidades = [];
 let catalogoCategorias = [];
+let catalogoMarcas = [];
+let catalogoEnvases = [];
+let marcaPrevia = "";
+let unidadContenidoPrevia = "";
 let categoriaPrevia = "";
 let categoriasModificadas = false;
 let abreviaturaUnidadGuardada = "";
@@ -1002,12 +1021,18 @@ function llenarSelectUnidades(select, { textoVacio = null, permitirNueva = false
       : unidad.nombre;
     select.appendChild(opcion);
   });
-  if (permitirNueva) {
-    const opcion = document.createElement("option");
-    opcion.value = OPCION_NUEVA_UNIDAD;
-    opcion.textContent = "+ Agregar unidad base...";
-    select.appendChild(opcion);
-  }
+  const opcionNueva = document.createElement("option");
+  opcionNueva.value = OPCION_NUEVA_UNIDAD;
+  opcionNueva.textContent = permitirNueva
+    ? "+ Agregar unidad base..."
+    : "+ Agregar unidad...";
+  select.appendChild(opcionNueva);
+
+  const opcionAdmin = document.createElement("option");
+  opcionAdmin.value = OPCION_ADMIN_UNIDADES;
+  opcionAdmin.textContent = "Administrar unidades...";
+  select.appendChild(opcionAdmin);
+
   if (valorPrevio && [...select.options].some((o) => o.value === valorPrevio)) {
     select.value = valorPrevio;
   }
@@ -1015,7 +1040,12 @@ function llenarSelectUnidades(select, { textoVacio = null, permitirNueva = false
 
 function obtenerUnidadBaseSeleccionada() {
   const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
-  if (!opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD) {
+  if (
+    !opcion ||
+    !opcion.value ||
+    opcion.value === OPCION_NUEVA_UNIDAD ||
+    opcion.value === OPCION_ADMIN_UNIDADES
+  ) {
     return { id: null, nombre: "", abreviatura: "" };
   }
   const nombre =
@@ -1066,12 +1096,17 @@ function filaRequiereCantidadEntera(fila) {
 }
 
 function obtenerTiposKit() {
-  const abreviaturasCatalogo = new Map(
-    catalogoUnidades.map((u) => [normalizarComparacion(u.nombre), u.abreviatura || ""])
-  );
+  if (Array.isArray(catalogoEnvases) && catalogoEnvases.length > 0) {
+    return catalogoEnvases.map((envase) => ({
+      id: envase.id,
+      nombre: envase.nombre,
+      abreviatura: envase.abreviatura || "",
+    }));
+  }
   return TIPOS_KIT_BASE.map((tipo) => ({
+    id: null,
     nombre: tipo.nombre,
-    abreviatura: abreviaturasCatalogo.get(normalizarComparacion(tipo.nombre)) || tipo.abreviatura,
+    abreviatura: tipo.abreviatura,
   }));
 }
 
@@ -1086,30 +1121,43 @@ function obtenerTipoKitPorValor(valor) {
 function detectarTipoKit(nombre) {
   const texto = normalizarComparacion(nombre);
   if (!texto) return null;
-  if (/^reja\b/.test(texto) || /\brja\b/.test(texto)) return "Reja";
-  if (/^caja\b/.test(texto) || /\bcj\b/.test(texto) || /\bcja\b/.test(texto)) return "Caja";
-  if (/^paquete/.test(texto) || /\bpqtes?\b/.test(texto) || /\bpqt\b/.test(texto)) {
-    return "Paquete";
+  for (const tipo of obtenerTiposKit()) {
+    const nombreEnvase = normalizarComparacion(tipo.nombre);
+    const abreviatura = normalizarComparacion(tipo.abreviatura);
+    if (nombreEnvase && (texto === nombreEnvase || texto.startsWith(`${nombreEnvase} `))) {
+      return tipo.nombre;
+    }
+    if (abreviatura && (texto === abreviatura || texto.startsWith(`${abreviatura} `))) {
+      return tipo.nombre;
+    }
   }
-  if (/^bolsa\b/.test(texto) || /\bbol\b/.test(texto)) return "Bolsa";
-  if (/^charola\b/.test(texto) || /\bchr\b/.test(texto)) return "Charola";
-  if (/^costal\b/.test(texto) || /\bcos\b/.test(texto)) return "Costal";
   return null;
 }
 
 function inicializarOpcionesKit(selectKit, valorSeleccionado = "Caja") {
   selectKit.replaceChildren();
-  for (const tipo of obtenerTiposKit()) {
+  const tipos = obtenerTiposKit();
+  for (const tipo of tipos) {
     const opcion = document.createElement("option");
     opcion.value = tipo.nombre;
     opcion.dataset.abreviatura = tipo.abreviatura;
     opcion.textContent = `${tipo.nombre} (${tipo.abreviatura})`;
     selectKit.appendChild(opcion);
   }
-  if ([...selectKit.options].some((o) => o.value === valorSeleccionado)) {
+  const opcionNueva = document.createElement("option");
+  opcionNueva.value = OPCION_NUEVA_ENVASE;
+  opcionNueva.textContent = "+ Agregar envase...";
+  selectKit.appendChild(opcionNueva);
+  const opcionAdmin = document.createElement("option");
+  opcionAdmin.value = OPCION_ADMIN_ENVASES;
+  opcionAdmin.textContent = "Administrar envases...";
+  selectKit.appendChild(opcionAdmin);
+
+  const valoresReales = tipos.map((tipo) => tipo.nombre);
+  if (valorSeleccionado && valoresReales.includes(valorSeleccionado)) {
     selectKit.value = valorSeleccionado;
-  } else if (selectKit.options.length > 0) {
-    selectKit.value = selectKit.options[0].value;
+  } else if (valoresReales.length > 0) {
+    selectKit.value = valoresReales[0];
   }
 }
 
@@ -1913,19 +1961,774 @@ modalCategorias?.addEventListener("click", (evento) => {
   if (evento.target === modalCategorias) cerrarModalCategorias();
 });
 
+// ------------------------------------------------------------
+// Catálogos administrables: marcas, unidades y envases
+// ------------------------------------------------------------
+const CONFIG_CATALOGO = {
+  marcas: {
+    titulo: "Administrar marcas",
+    descripcion:
+      "Agrega, renombra o elimina marcas. Las que tienen productos asignados no se pueden eliminar. Los cambios se reflejan en la plantilla de Excel.",
+    singular: "marca",
+    endpoint: "/api/marcas",
+    campoNombre: "marca_nombre",
+    usaAbreviatura: false,
+    maxNombre: 255,
+    placeholderNombre: "Nombre de la marca (ej. Coca-Cola)",
+    muestraUso: true,
+    bloqueaEliminarPorUso: true,
+  },
+  unidades: {
+    titulo: "Administrar unidades",
+    descripcion:
+      "Agrega, renombra o cambia la abreviatura de las unidades base y de contenido. Las que tienen productos asignados no se pueden eliminar.",
+    singular: "unidad",
+    endpoint: "/api/unidades",
+    campoNombre: "unidad_nombre",
+    usaAbreviatura: true,
+    maxNombre: 20,
+    maxAbreviatura: 10,
+    placeholderNombre: "Nombre (ej. Bolsa)",
+    placeholderAbreviatura: "Abreviatura (ej. bol)",
+    muestraUso: true,
+    bloqueaEliminarPorUso: true,
+  },
+  envases: {
+    titulo: "Administrar envases",
+    descripcion:
+      "Agrega, renombra o cambia la abreviatura de los envases disponibles en las presentaciones 2 y 3. Los cambios se reflejan en la plantilla de Excel.",
+    singular: "envase",
+    endpoint: "/api/envases",
+    campoNombre: "nombre",
+    usaAbreviatura: true,
+    maxNombre: 80,
+    maxAbreviatura: 10,
+    placeholderNombre: "Nombre (ej. Botella)",
+    placeholderAbreviatura: "Abreviatura (ej. bot)",
+    muestraUso: false,
+    bloqueaEliminarPorUso: false,
+  },
+};
+
+let tipoCatalogoActual = null;
+let objetivoCatalogo = null;
+let modoNuevoCatalogo = false;
+let catalogoModificado = false;
+
+function normalizarMarcasCatalogo(marcas) {
+  return (marcas ?? [])
+    .map((marca) => ({
+      id: Number(marca.id),
+      nombre: String(marca.nombre || marca.marca_nombre || "").trim(),
+      productos: Number(marca.productos) || 0,
+    }))
+    .filter((marca) => Number.isFinite(marca.id) && marca.id > 0 && marca.nombre)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+}
+
+function normalizarUnidadesCatalogo(unidades) {
+  return (unidades ?? [])
+    .map((unidad) => ({
+      id: Number(unidad.id),
+      nombre: String(unidad.nombre || unidad.unidad_nombre || "").trim(),
+      abreviatura: String(unidad.abreviatura || "").trim(),
+      productos: Number(unidad.productos) || 0,
+    }))
+    .filter((unidad) => Number.isFinite(unidad.id) && unidad.id > 0 && unidad.nombre)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+}
+
+function normalizarEnvasesCatalogo(envases) {
+  return (envases ?? [])
+    .map((envase) => ({
+      id: Number(envase.id),
+      nombre: String(envase.nombre || "").trim(),
+      abreviatura: String(envase.abreviatura || "").trim(),
+    }))
+    .filter((envase) => Number.isFinite(envase.id) && envase.id > 0 && envase.nombre);
+}
+
+function obtenerListaCatalogo(tipo) {
+  if (tipo === "marcas") return catalogoMarcas;
+  if (tipo === "unidades") return catalogoUnidades;
+  if (tipo === "envases") return catalogoEnvases;
+  return [];
+}
+
+function asignarListaCatalogo(tipo, lista) {
+  if (tipo === "marcas") catalogoMarcas = lista;
+  else if (tipo === "unidades") catalogoUnidades = lista;
+  else if (tipo === "envases") catalogoEnvases = lista;
+}
+
+function renderizarSelectMarcas(valorSeleccionado = "") {
+  if (!selectMarca) return;
+  const seleccion = String(valorSeleccionado ?? "");
+  llenarSelect(selectMarca, catalogoMarcas, { textoVacio: "Sin marca" });
+  const opcionNueva = document.createElement("option");
+  opcionNueva.value = OPCION_NUEVA_MARCA;
+  opcionNueva.textContent = "+ Agregar marca...";
+  selectMarca.appendChild(opcionNueva);
+  const opcionAdmin = document.createElement("option");
+  opcionAdmin.value = OPCION_ADMIN_MARCAS;
+  opcionAdmin.textContent = "Administrar marcas...";
+  selectMarca.appendChild(opcionAdmin);
+  if (seleccion && [...selectMarca.options].some((opcion) => opcion.value === seleccion)) {
+    selectMarca.value = seleccion;
+  } else {
+    selectMarca.value = "";
+  }
+}
+
+function refrescarSelectsEnvase(mapaRenombres = null) {
+  [...presentacionesContenedor.children].forEach((fila) => {
+    const selectKit = fila.querySelector(".presKit");
+    if (!selectKit) return;
+    const valorPrevio = selectKit.value;
+    const esPersonalizada = valorPrevio === OPCION_KIT_PERSONALIZADA;
+    inicializarOpcionesKit(selectKit, valorPrevio);
+    if (esPersonalizada) {
+      let opcionLegacy = [...selectKit.options].find(
+        (opcion) => opcion.value === OPCION_KIT_PERSONALIZADA
+      );
+      if (!opcionLegacy) {
+        opcionLegacy = document.createElement("option");
+        opcionLegacy.value = OPCION_KIT_PERSONALIZADA;
+        opcionLegacy.textContent = `Personalizada (${
+          fila.dataset.nombreLegacy || "Kit actual"
+        })`;
+        selectKit.appendChild(opcionLegacy);
+      }
+      selectKit.value = OPCION_KIT_PERSONALIZADA;
+    } else {
+      let objetivo = valorPrevio;
+      if (mapaRenombres instanceof Map && mapaRenombres.has(valorPrevio)) {
+        objetivo = mapaRenombres.get(valorPrevio);
+      }
+      if (objetivo && [...selectKit.options].some((opcion) => opcion.value === objetivo)) {
+        selectKit.value = objetivo;
+      }
+    }
+    fila.dataset.kitPrevio = selectKit.value;
+  });
+  actualizarNombresPresentaciones();
+  recalcularFactoresPresentaciones();
+}
+
+function refrescarSelectsPorCatalogos({ mapaEnvases = null } = {}) {
+  // Marcas
+  const marcaActual =
+    selectMarca.value &&
+    selectMarca.value !== OPCION_NUEVA_MARCA &&
+    selectMarca.value !== OPCION_ADMIN_MARCAS
+      ? selectMarca.value
+      : marcaPrevia;
+  renderizarSelectMarcas(marcaActual);
+  marcaPrevia = selectMarca.value;
+
+  // Unidades base y contenido
+  const baseActual =
+    selectUnidadBase.value &&
+    selectUnidadBase.value !== OPCION_NUEVA_UNIDAD &&
+    selectUnidadBase.value !== OPCION_ADMIN_UNIDADES
+      ? selectUnidadBase.value
+      : unidadBasePrevia;
+  const contenidoActual =
+    selectUnidadContenido.value &&
+    selectUnidadContenido.value !== OPCION_NUEVA_UNIDAD &&
+    selectUnidadContenido.value !== OPCION_ADMIN_UNIDADES
+      ? selectUnidadContenido.value
+      : unidadContenidoPrevia;
+  llenarSelectUnidades(selectUnidadBase, { permitirNueva: true });
+  llenarSelectUnidades(selectUnidadContenido, { textoVacio: "Sin unidad" });
+  selectUnidadBase.value =
+    baseActual && [...selectUnidadBase.options].some((opcion) => opcion.value === baseActual)
+      ? baseActual
+      : "";
+  if (!selectUnidadBase.value && catalogoUnidades.length > 0) {
+    const opcionPieza = [...selectUnidadBase.options].find(
+      (opcion) => normalizarComparacion(opcion.dataset.nombre || "") === "pieza"
+    );
+    selectUnidadBase.value = opcionPieza
+      ? opcionPieza.value
+      : String(catalogoUnidades[0].id);
+  }
+  selectUnidadContenido.value =
+    contenidoActual &&
+    [...selectUnidadContenido.options].some((opcion) => opcion.value === contenidoActual)
+      ? contenidoActual
+      : "";
+  unidadBasePrevia = selectUnidadBase.value;
+  unidadContenidoPrevia = selectUnidadContenido.value || "";
+  actualizarCampoAbreviaturaUnidad();
+
+  // Envases
+  refrescarSelectsEnvase(mapaEnvases);
+}
+
+function mostrarMensajeCatalogo(texto = "", tipo = "") {
+  if (!mensajeCatalogo) return;
+  mensajeCatalogo.textContent = texto;
+  mensajeCatalogo.className = "formMensaje" + (texto && tipo ? ` ${tipo}` : "");
+}
+
+async function recargarCatalogosAdministrados(opciones = {}) {
+  const respuesta = await fetch("/api/catalogos", { cache: "no-store" });
+  if (!respuesta.ok) {
+    throw new Error(`No se pudieron cargar los catálogos (HTTP ${respuesta.status}).`);
+  }
+  const datos = await respuesta.json();
+  if (Array.isArray(datos.marcas)) catalogoMarcas = normalizarMarcasCatalogo(datos.marcas);
+  if (Array.isArray(datos.unidades)) {
+    catalogoUnidades = normalizarUnidadesCatalogo(datos.unidades);
+  }
+  if (Array.isArray(datos.envases)) {
+    catalogoEnvases = normalizarEnvasesCatalogo(datos.envases);
+  }
+  refrescarSelectsPorCatalogos(opciones);
+}
+
+function renderizarCatalogoAdmin() {
+  if (!catalogoAdminLista || !tipoCatalogoActual) return;
+  const config = CONFIG_CATALOGO[tipoCatalogoActual];
+  const lista = obtenerListaCatalogo(tipoCatalogoActual);
+  if (!lista || lista.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "categoriasAdminVacio";
+    vacio.textContent = "No hay opciones registradas.";
+    catalogoAdminLista.replaceChildren(vacio);
+    return;
+  }
+  const fragmento = document.createDocumentFragment();
+  lista.forEach((item) => {
+    const fila = document.createElement("div");
+    fila.className = "categoriaAdminFila";
+    fila.dataset.id = String(item.id);
+
+    const inputNombre = document.createElement("input");
+    inputNombre.type = "text";
+    inputNombre.className = "categoriaAdminInput";
+    inputNombre.value = item.nombre;
+    inputNombre.maxLength = config.maxNombre;
+    inputNombre.autocomplete = "off";
+    inputNombre.setAttribute("aria-label", `Nombre de ${config.singular} ${item.nombre}`);
+
+    let inputAbreviatura = null;
+    if (config.usaAbreviatura) {
+      inputAbreviatura = document.createElement("input");
+      inputAbreviatura.type = "text";
+      inputAbreviatura.className = "categoriaAdminInput categoriaAdminInputAbrev";
+      inputAbreviatura.value = item.abreviatura || "";
+      inputAbreviatura.maxLength = config.maxAbreviatura;
+      inputAbreviatura.autocomplete = "off";
+      inputAbreviatura.placeholder = config.placeholderAbreviatura;
+      inputAbreviatura.setAttribute(
+        "aria-label",
+        `Abreviatura de ${config.singular} ${item.nombre}`
+      );
+    }
+
+    let uso = null;
+    const totalProductos = Number(item.productos) || 0;
+    if (config.muestraUso) {
+      uso = document.createElement("span");
+      uso.className = "categoriaAdminUso";
+      uso.textContent =
+        totalProductos > 0
+          ? `${totalProductos} producto${totalProductos === 1 ? "" : "s"}`
+          : "Sin productos";
+      if (totalProductos > 0) uso.classList.add("categoriaAdminUsoActivo");
+    }
+
+    const botones = document.createElement("div");
+    botones.className = "categoriaAdminBotones";
+
+    const btnGuardar = document.createElement("button");
+    btnGuardar.type = "button";
+    btnGuardar.className = "botonSecundario botonChico";
+    btnGuardar.textContent = "Guardar";
+    btnGuardar.title = "Guardar cambios";
+
+    const btnEliminar = document.createElement("button");
+    btnEliminar.type = "button";
+    btnEliminar.className = "botonSecundario botonChico";
+    btnEliminar.textContent = "Eliminar";
+    const bloqueadoPorUso = config.bloqueaEliminarPorUso && totalProductos > 0;
+    btnEliminar.disabled = bloqueadoPorUso;
+    btnEliminar.title = bloqueadoPorUso
+      ? `No se puede eliminar: está asignada a ${totalProductos} producto${
+          totalProductos === 1 ? "" : "s"
+        }`
+      : `Eliminar ${config.singular}`;
+
+    const guardar = () =>
+      guardarElementoCatalogo(tipoCatalogoActual, item.id, {
+        inputNombre,
+        inputAbreviatura,
+        boton: btnGuardar,
+      });
+    btnGuardar.addEventListener("click", guardar);
+    inputNombre.addEventListener("keydown", (evento) => {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        guardar();
+      }
+    });
+    if (inputAbreviatura) {
+      inputAbreviatura.addEventListener("keydown", (evento) => {
+        if (evento.key === "Enter") {
+          evento.preventDefault();
+          guardar();
+        }
+      });
+    }
+    btnEliminar.addEventListener("click", () =>
+      eliminarElementoCatalogo(tipoCatalogoActual, item.id, btnEliminar)
+    );
+
+    botones.append(btnGuardar, btnEliminar);
+    fila.append(inputNombre);
+    if (inputAbreviatura) fila.append(inputAbreviatura);
+    if (uso) fila.append(uso);
+    fila.append(botones);
+    fragmento.appendChild(fila);
+  });
+  catalogoAdminLista.replaceChildren(fragmento);
+}
+
+function aplicarElementoCatalogoCreado(tipo, item, objetivo) {
+  if (!item) return;
+  if (tipo === "marcas") {
+    if ([...selectMarca.options].some((opcion) => opcion.value === String(item.id))) {
+      selectMarca.value = String(item.id);
+      marcaPrevia = selectMarca.value;
+    }
+    return;
+  }
+  if (tipo === "unidades") {
+    const esContenido = objetivo?.select === selectUnidadContenido;
+    const select = esContenido ? selectUnidadContenido : selectUnidadBase;
+    if ([...select.options].some((opcion) => opcion.value === String(item.id))) {
+      select.value = String(item.id);
+      if (esContenido) {
+        unidadContenidoPrevia = select.value;
+      } else {
+        unidadBasePrevia = select.value;
+        if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+        actualizarCampoAbreviaturaUnidad();
+        actualizarNombresPresentaciones();
+      }
+    }
+    return;
+  }
+  if (tipo === "envases") {
+    const fila = objetivo?.fila;
+    if (fila && fila.isConnected) {
+      const selectKit = fila.querySelector(".presKit");
+      if (
+        selectKit &&
+        [...selectKit.options].some((opcion) => opcion.value === item.nombre)
+      ) {
+        selectKit.value = item.nombre;
+        fila.dataset.kitPrevio = item.nombre;
+        delete fila.dataset.nombreLegacy;
+        actualizarNombresPresentaciones();
+        recalcularFactoresPresentaciones();
+      }
+    }
+  }
+}
+
+async function guardarElementoCatalogo(tipo, id, { inputNombre, inputAbreviatura, boton }) {
+  const config = CONFIG_CATALOGO[tipo];
+  if (!config) return;
+  const lista = obtenerListaCatalogo(tipo);
+  const item = lista.find((elemento) => Number(elemento.id) === Number(id));
+  if (!item) return;
+  const nombre = String(inputNombre?.value ?? "").trim();
+  if (!nombre) {
+    mostrarMensajeCatalogo(`El nombre de la ${config.singular} es obligatorio.`, "error");
+    inputNombre?.focus();
+    return;
+  }
+  if (nombre.length > config.maxNombre) {
+    mostrarMensajeCatalogo(
+      `El nombre no puede superar ${config.maxNombre} caracteres.`,
+      "error"
+    );
+    inputNombre?.focus();
+    return;
+  }
+  let abreviatura = "";
+  if (config.usaAbreviatura) {
+    abreviatura = String(inputAbreviatura?.value ?? "").trim();
+    if (!abreviatura) {
+      mostrarMensajeCatalogo(
+        `La abreviatura de la ${config.singular} es obligatoria.`,
+        "error"
+      );
+      inputAbreviatura?.focus();
+      return;
+    }
+    if (abreviatura.length > config.maxAbreviatura) {
+      mostrarMensajeCatalogo(
+        `La abreviatura no puede superar ${config.maxAbreviatura} caracteres.`,
+        "error"
+      );
+      inputAbreviatura?.focus();
+      return;
+    }
+  }
+  if (
+    nombre === item.nombre &&
+    (!config.usaAbreviatura || abreviatura === (item.abreviatura || ""))
+  ) {
+    mostrarMensajeCatalogo(`No hay cambios por guardar en esta ${config.singular}.`, "info");
+    return;
+  }
+  const textoOriginal = boton?.textContent || "Guardar";
+  if (boton) {
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+  }
+  mostrarMensajeCatalogo("Guardando cambios...", "info");
+  try {
+    const payload = { [config.campoNombre]: nombre };
+    if (config.usaAbreviatura) payload.abreviatura = abreviatura;
+    const respuesta = await fetch(`${config.endpoint}/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo actualizar (HTTP ${respuesta.status}).`
+      );
+    }
+    const nombreFinal = String(
+      cuerpo[config.campoNombre] || cuerpo.nombre || nombre
+    ).trim();
+    const opciones = {};
+    if (tipo === "envases" && nombreFinal !== item.nombre) {
+      opciones.mapaEnvases = new Map([[item.nombre, nombreFinal]]);
+    }
+    await recargarCatalogosAdministrados(opciones);
+    renderizarCatalogoAdmin();
+    catalogoModificado = true;
+    mostrarMensajeCatalogo(
+      `Se guardó ${config.singular} "${nombreFinal}".`,
+      "exito"
+    );
+  } catch (error) {
+    mostrarMensajeCatalogo(error.message || "No se pudo guardar el cambio.", "error");
+    if (boton) {
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+    }
+  }
+}
+
+async function agregarElementoCatalogo() {
+  const config = CONFIG_CATALOGO[tipoCatalogoActual];
+  if (!config) return;
+  const nombre = String(catalogoNuevoNombre?.value ?? "").trim();
+  if (!nombre) {
+    mostrarMensajeCatalogo(`Escribe el nombre de la nueva ${config.singular}.`, "error");
+    catalogoNuevoNombre?.focus();
+    return;
+  }
+  if (nombre.length > config.maxNombre) {
+    mostrarMensajeCatalogo(
+      `El nombre no puede superar ${config.maxNombre} caracteres.`,
+      "error"
+    );
+    catalogoNuevoNombre?.focus();
+    return;
+  }
+  let abreviatura = "";
+  if (config.usaAbreviatura) {
+    abreviatura = String(catalogoNuevoAbreviatura?.value ?? "").trim();
+    if (!abreviatura) {
+      mostrarMensajeCatalogo(
+        `Escribe la abreviatura de la nueva ${config.singular}.`,
+        "error"
+      );
+      catalogoNuevoAbreviatura?.focus();
+      return;
+    }
+    if (abreviatura.length > config.maxAbreviatura) {
+      mostrarMensajeCatalogo(
+        `La abreviatura no puede superar ${config.maxAbreviatura} caracteres.`,
+        "error"
+      );
+      catalogoNuevoAbreviatura?.focus();
+      return;
+    }
+  }
+  const textoOriginal = catalogoAgregarBtn?.textContent || "Agregar";
+  if (catalogoAgregarBtn) {
+    catalogoAgregarBtn.disabled = true;
+    catalogoAgregarBtn.textContent = "Agregando...";
+  }
+  mostrarMensajeCatalogo("Agregando...", "info");
+  try {
+    const payload = { [config.campoNombre]: nombre };
+    if (config.usaAbreviatura) payload.abreviatura = abreviatura;
+    const respuesta = await fetch(config.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo agregar (HTTP ${respuesta.status}).`);
+    }
+    const nuevo = {
+      id: Number(cuerpo.id),
+      nombre: String(
+        cuerpo[config.campoNombre] || cuerpo.nombre || nombre
+      ).trim(),
+      abreviatura: config.usaAbreviatura
+        ? String(cuerpo.abreviatura || abreviatura).trim()
+        : "",
+      productos: 0,
+    };
+    const tipo = tipoCatalogoActual;
+    const objetivo = objetivoCatalogo;
+    const eraModoNuevo = modoNuevoCatalogo;
+    await recargarCatalogosAdministrados();
+    catalogoModificado = true;
+    if (eraModoNuevo) {
+      cerrarModalCatalogo();
+      aplicarElementoCatalogoCreado(tipo, nuevo, objetivo);
+    } else {
+      renderizarCatalogoAdmin();
+      if (catalogoNuevoNombre) catalogoNuevoNombre.value = "";
+      if (catalogoNuevoAbreviatura) catalogoNuevoAbreviatura.value = "";
+      mostrarMensajeCatalogo(
+        `Se agregó ${config.singular} "${nuevo.nombre}".`,
+        "exito"
+      );
+      catalogoNuevoNombre?.focus();
+    }
+  } catch (error) {
+    mostrarMensajeCatalogo(error.message || "No se pudo agregar.", "error");
+  } finally {
+    if (catalogoAgregarBtn) {
+      catalogoAgregarBtn.disabled = false;
+      catalogoAgregarBtn.textContent = textoOriginal;
+    }
+  }
+}
+
+async function eliminarElementoCatalogo(tipo, id, boton) {
+  const config = CONFIG_CATALOGO[tipo];
+  if (!config) return;
+  const lista = obtenerListaCatalogo(tipo);
+  const item = lista.find((elemento) => Number(elemento.id) === Number(id));
+  if (!item) return;
+  const totalProductos = Number(item.productos) || 0;
+  if (config.bloqueaEliminarPorUso && totalProductos > 0) {
+    mostrarMensajeCatalogo(
+      `No se puede eliminar "${item.nombre}": está asignada a ${totalProductos} producto${
+        totalProductos === 1 ? "" : "s"
+      }.`,
+      "error"
+    );
+    return;
+  }
+  if (
+    typeof window.confirm === "function" &&
+    !window.confirm(`¿Eliminar ${config.singular} "${item.nombre}"?`)
+  ) {
+    return;
+  }
+  const textoOriginal = boton?.textContent || "Eliminar";
+  if (boton) {
+    boton.disabled = true;
+    boton.textContent = "Eliminando...";
+  }
+  mostrarMensajeCatalogo("Eliminando...", "info");
+  try {
+    const respuesta = await fetch(`${config.endpoint}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo eliminar (HTTP ${respuesta.status}).`
+      );
+    }
+    await recargarCatalogosAdministrados();
+    renderizarCatalogoAdmin();
+    catalogoModificado = true;
+    mostrarMensajeCatalogo(
+      `Se eliminó ${config.singular} "${item.nombre}".`,
+      "exito"
+    );
+  } catch (error) {
+    mostrarMensajeCatalogo(error.message || "No se pudo eliminar.", "error");
+    if (boton) {
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+    }
+  }
+}
+
+async function abrirModalCatalogo(tipo, { modoNuevo = false, objetivo = null } = {}) {
+  const config = CONFIG_CATALOGO[tipo];
+  if (!config || !modalCatalogo) return;
+  tipoCatalogoActual = tipo;
+  objetivoCatalogo = objetivo;
+  modoNuevoCatalogo = Boolean(modoNuevo);
+  if (tituloModalCatalogo) tituloModalCatalogo.textContent = config.titulo;
+  if (descripcionModalCatalogo) {
+    descripcionModalCatalogo.textContent = config.descripcion;
+  }
+  if (catalogoNuevoNombre) {
+    catalogoNuevoNombre.maxLength = config.maxNombre;
+    catalogoNuevoNombre.placeholder = config.placeholderNombre;
+    catalogoNuevoNombre.value = "";
+  }
+  if (catalogoNuevoAbreviatura) {
+    catalogoNuevoAbreviatura.hidden = !config.usaAbreviatura;
+    catalogoNuevoAbreviatura.maxLength = config.maxAbreviatura || 10;
+    catalogoNuevoAbreviatura.placeholder = config.placeholderAbreviatura || "Abreviatura";
+    catalogoNuevoAbreviatura.value = "";
+  }
+  if (catalogoAgregarBtn) {
+    catalogoAgregarBtn.disabled = false;
+    catalogoAgregarBtn.textContent = "Agregar";
+  }
+  modalCatalogo.hidden = false;
+  document.body.classList.add("modalAbierto");
+  if (catalogoAdminLista) catalogoAdminLista.replaceChildren();
+  mostrarMensajeCatalogo("Cargando catálogo...", "info");
+  try {
+    await recargarCatalogosAdministrados();
+    mostrarMensajeCatalogo("");
+    renderizarCatalogoAdmin();
+    if (modoNuevoCatalogo) {
+      window.setTimeout(() => catalogoNuevoNombre?.focus(), 0);
+    }
+  } catch (error) {
+    mostrarMensajeCatalogo(
+      error.message || "No se pudieron cargar los catálogos.",
+      "error"
+    );
+  }
+}
+
+function cerrarModalCatalogo() {
+  if (!modalCatalogo || modalCatalogo.hidden) return;
+  const objetivo = objetivoCatalogo;
+  modalCatalogo.hidden = true;
+  mostrarMensajeCatalogo("");
+  tipoCatalogoActual = null;
+  objetivoCatalogo = null;
+  modoNuevoCatalogo = false;
+  if (catalogoModificado) {
+    catalogoModificado = false;
+    cargarProductos().catch(() => {});
+  }
+  if (modalProducto && !modalProducto.hidden) {
+    const foco =
+      objetivo?.select || objetivo?.fila?.querySelector(".presKit") || null;
+    foco?.focus?.();
+  }
+}
+
+selectMarca?.addEventListener("change", () => {
+  const valor = selectMarca.value;
+  if (valor === OPCION_NUEVA_MARCA) {
+    selectMarca.value = marcaPrevia;
+    abrirModalCatalogo("marcas", {
+      modoNuevo: true,
+      objetivo: { select: selectMarca },
+    });
+    return;
+  }
+  if (valor === OPCION_ADMIN_MARCAS) {
+    selectMarca.value = marcaPrevia;
+    abrirModalCatalogo("marcas", { objetivo: { select: selectMarca } });
+    return;
+  }
+  marcaPrevia = valor || "";
+});
+
+selectUnidadContenido?.addEventListener("change", () => {
+  const valor = selectUnidadContenido.value;
+  if (valor === OPCION_NUEVA_UNIDAD) {
+    selectUnidadContenido.value = unidadContenidoPrevia;
+    abrirModalCatalogo("unidades", {
+      modoNuevo: true,
+      objetivo: { select: selectUnidadContenido },
+    });
+    return;
+  }
+  if (valor === OPCION_ADMIN_UNIDADES) {
+    selectUnidadContenido.value = unidadContenidoPrevia;
+    abrirModalCatalogo("unidades", {
+      objetivo: { select: selectUnidadContenido },
+    });
+    return;
+  }
+  unidadContenidoPrevia = valor || "";
+});
+
+catalogoAgregarBtn?.addEventListener("click", agregarElementoCatalogo);
+btnCerrarModalCatalogo?.addEventListener("click", cerrarModalCatalogo);
+modalCatalogo?.addEventListener("click", (evento) => {
+  if (evento.target === modalCatalogo) cerrarModalCatalogo();
+});
+catalogoNuevoNombre?.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") {
+    evento.preventDefault();
+    agregarElementoCatalogo();
+  }
+});
+catalogoNuevoAbreviatura?.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") {
+    evento.preventDefault();
+    agregarElementoCatalogo();
+  }
+});
+
 let unidadBasePrevia = "";
 
 async function cargarCatalogos() {
   const respuesta = await fetch("/api/catalogos");
   if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
   const datos = await respuesta.json();
-  catalogoUnidades = (datos.unidades ?? []).map((unidad) => ({
-    id: unidad.id,
-    nombre: unidad.nombre || unidad.unidad_nombre || "",
-    abreviatura: unidad.abreviatura || "",
-  }));
+  catalogoUnidades = normalizarUnidadesCatalogo(datos.unidades);
+  catalogoMarcas = normalizarMarcasCatalogo(datos.marcas);
+  catalogoEnvases =
+    Array.isArray(datos.envases) && datos.envases.length > 0
+      ? normalizarEnvasesCatalogo(datos.envases)
+      : TIPOS_KIT_BASE.map((tipo) => ({
+          id: null,
+          nombre: tipo.nombre,
+          abreviatura: tipo.abreviatura,
+        }));
 
-  llenarSelect(selectMarca, datos.marcas, { textoVacio: "Sin marca" });
+  renderizarSelectMarcas("");
+  marcaPrevia = "";
   catalogoCategorias = normalizarCategoriasCatalogo(datos.categorias);
   renderizarSelectCategorias("");
   categoriaPrevia = "";
@@ -1938,6 +2741,7 @@ async function cargarCatalogos() {
   );
   if (opcionPieza) selectUnidadBase.value = opcionPieza.value;
   unidadBasePrevia = selectUnidadBase.value;
+  unidadContenidoPrevia = selectUnidadContenido.value || "";
   actualizarCampoAbreviaturaUnidad();
   actualizarNombresPresentaciones();
 
@@ -1946,7 +2750,11 @@ async function cargarCatalogos() {
 
 function actualizarCampoAbreviaturaUnidad() {
   const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
-  const esNueva = !opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD;
+  const esNueva =
+    !opcion ||
+    !opcion.value ||
+    opcion.value === OPCION_NUEVA_UNIDAD ||
+    opcion.value === OPCION_ADMIN_UNIDADES;
   const abreviatura = esNueva ? "" : opcion.dataset.abreviatura || "";
   abreviaturaUnidadGuardada = abreviatura;
   if (unidadBaseAbreviaturaEl) {
@@ -1962,7 +2770,14 @@ function actualizarCampoAbreviaturaUnidad() {
 
 async function guardarAbreviaturaUnidadBase() {
   const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
-  if (!opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD) return true;
+  if (
+    !opcion ||
+    !opcion.value ||
+    opcion.value === OPCION_NUEVA_UNIDAD ||
+    opcion.value === OPCION_ADMIN_UNIDADES
+  ) {
+    return true;
+  }
   const nueva = String(unidadBaseAbreviaturaEl?.value ?? "").trim();
   if (!nueva) {
     if (estadoAbreviaturaUnidad) {
@@ -2039,6 +2854,13 @@ async function guardarAbreviaturaUnidadBase() {
 }
 
 selectUnidadBase.addEventListener("change", () => {
+  if (selectUnidadBase.value === OPCION_ADMIN_UNIDADES) {
+    selectUnidadBase.value = unidadBasePrevia;
+    if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+    actualizarCampoAbreviaturaUnidad();
+    abrirModalCatalogo("unidades", { objetivo: { select: selectUnidadBase } });
+    return;
+  }
   if (selectUnidadBase.value === OPCION_NUEVA_UNIDAD) {
     if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = false;
     actualizarCampoAbreviaturaUnidad();
@@ -2138,6 +2960,7 @@ btnGuardarNuevaUnidadBase?.addEventListener("click", async () => {
     }
     selectUnidadBase.value = String(nueva.id);
     unidadBasePrevia = selectUnidadBase.value;
+    unidadContenidoPrevia = selectUnidadContenido.value || "";
     if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
     if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
     if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
@@ -2216,6 +3039,7 @@ function crearFilaPresentacion(datos = {}) {
     selectKit.appendChild(opcionLegacy);
     selectKit.value = OPCION_KIT_PERSONALIZADA;
   }
+  fila.dataset.kitPrevio = selectKit.value;
   const kitAbreviatura = document.createElement("span");
   kitAbreviatura.className = "presKitAbreviatura";
   campoPresKit.append(etiquetaKit, selectKit, kitAbreviatura);
@@ -2404,6 +3228,17 @@ function crearFilaPresentacion(datos = {}) {
   inputContiene.addEventListener("input", recalcularFactoresPresentaciones);
   selectDe.addEventListener("change", recalcularFactoresPresentaciones);
   selectKit.addEventListener("change", () => {
+    if (selectKit.value === OPCION_NUEVA_ENVASE) {
+      selectKit.value = fila.dataset.kitPrevio || "Caja";
+      abrirModalCatalogo("envases", { modoNuevo: true, objetivo: { fila } });
+      return;
+    }
+    if (selectKit.value === OPCION_ADMIN_ENVASES) {
+      selectKit.value = fila.dataset.kitPrevio || "Caja";
+      abrirModalCatalogo("envases", { objetivo: { fila } });
+      return;
+    }
+    fila.dataset.kitPrevio = selectKit.value;
     if (selectKit.value !== OPCION_KIT_PERSONALIZADA) {
       // Si se elige un kit estándar ya no se conserva el nombre personalizado.
       delete fila.dataset.nombreLegacy;
@@ -2645,6 +3480,7 @@ function mostrarModalProducto() {
 function cerrarModalProducto() {
   modalProducto.hidden = true;
   if (modalCategorias) modalCategorias.hidden = true;
+  if (modalCatalogo) modalCatalogo.hidden = true;
   modalConfirmarCambios.hidden = true;
   modalConfirmarStock.hidden = true;
   cambioStockPendiente = null;
@@ -2842,6 +3678,7 @@ function abrirModalEdicion(producto) {
   e.nombre.value = producto.nombre ?? "";
   e.sabor.value = producto.sabor ?? "";
   seleccionarValor(selectMarca, producto.id_marca, producto.marca_nombre);
+  marcaPrevia = selectMarca.value || "";
   seleccionarValor(selectCategoria, producto.id_categoria, producto.categoria);
   actualizarCategoriaPreviaDesdeSelect();
   ocultarNuevaCategoria(true);
@@ -2857,6 +3694,7 @@ function abrirModalEdicion(producto) {
   if (producto.id_unidad_contenido === null || producto.id_unidad_contenido === undefined) {
     selectUnidadContenido.value = "";
   }
+  unidadContenidoPrevia = selectUnidadContenido.value || "";
   e.stock_minimo.value = aTextoNumero(producto.stock_minimo) || "0";
   e.dias_alerta_caducidad.value = String(producto.dias_alerta_caducidad ?? 30);
 
@@ -4736,10 +5574,12 @@ function reiniciarFormulario(borrarMensaje = true) {
 
   // Los selects con opción vacía vuelven a su placeholder
   selectMarca.value = "";
+  marcaPrevia = "";
   selectCategoria.value = "";
   categoriaPrevia = "";
   ocultarNuevaCategoria(true);
   selectUnidadContenido.value = "";
+  unidadContenidoPrevia = "";
 
   // Unidad base por defecto: Pieza
   const opcionPieza = [...selectUnidadBase.options].find(

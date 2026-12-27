@@ -805,6 +805,8 @@ function modulosRequeridos(metodo, ruta) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
   if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
+  if (ruta === '/api/marcas' || ruta.startsWith('/api/marcas/')) return ['productos'];
+  if (ruta === '/api/envases' || ruta.startsWith('/api/envases/')) return ['productos'];
   if (ruta === '/api/categorias' || ruta.startsWith('/api/categorias/')) return ['productos'];
   if (ruta === '/api/mermas-granel' || ruta.startsWith('/api/mermas-granel/')) {
     return ['productos', 'reportes'];
@@ -3192,24 +3194,17 @@ app.post('/api/unidades', async (req, res) => {
   }
 });
 
-// Actualizar la abreviatura de una unidad existente (administrador general)
+// Actualizar nombre y/o abreviatura de una unidad existente (administrador general)
 app.put('/api/unidades/:id', async (req, res) => {
   try {
     if (!req.usuario?.esAdminGeneral) {
       return res.status(403).json({
-        error: 'Editar las abreviaturas de unidades es exclusivo del administrador general.',
+        error: 'Editar unidades es exclusivo del administrador general.',
       });
     }
     const idUnidad = aEnteroPositivo(req.params.id);
     if (idUnidad === null) {
       return res.status(400).json({ error: 'El id de la unidad no es válido.' });
-    }
-    const abreviatura = limpiarTexto(req.body?.abreviatura) || '';
-    if (!abreviatura) {
-      return res.status(400).json({ error: 'La abreviatura de la unidad es obligatoria.' });
-    }
-    if (abreviatura.length > 10) {
-      return res.status(400).json({ error: 'La abreviatura no puede superar 10 caracteres.' });
     }
     const [unidades] = await pool.query(
       'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE id = ? LIMIT 1',
@@ -3218,37 +3213,454 @@ app.put('/api/unidades/:id', async (req, res) => {
     if (unidades.length === 0) {
       return res.status(404).json({ error: 'La unidad no existe.' });
     }
+    const nombreCrudo = req.body?.unidad_nombre ?? req.body?.nombre;
+    const nombre =
+      nombreCrudo === undefined
+        ? unidades[0].unidad_nombre
+        : limpiarTexto(nombreCrudo) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre de la unidad es obligatorio.' });
+    }
+    if (nombre.length > 20) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre de la unidad no puede superar 20 caracteres.' });
+    }
+    const abreviatura =
+      req.body?.abreviatura === undefined
+        ? unidades[0].abreviatura
+        : limpiarTexto(req.body.abreviatura) || '';
+    if (!abreviatura) {
+      return res.status(400).json({ error: 'La abreviatura de la unidad es obligatoria.' });
+    }
+    if (abreviatura.length > 10) {
+      return res.status(400).json({ error: 'La abreviatura no puede superar 10 caracteres.' });
+    }
     const [duplicadas] = await pool.query(
-      'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE id <> ? AND LOWER(abreviatura) = LOWER(?) LIMIT 1',
-      [idUnidad, abreviatura]
+      `SELECT id, unidad_nombre, abreviatura
+       FROM unidad
+       WHERE id <> ? AND (LOWER(unidad_nombre) = LOWER(?) OR LOWER(abreviatura) = LOWER(?))
+       LIMIT 1`,
+      [idUnidad, nombre, abreviatura]
     );
     if (duplicadas.length > 0) {
       return res.status(409).json({
-        error: `La abreviatura "${abreviatura}" ya la usa la unidad "${duplicadas[0].unidad_nombre}".`,
+        error: `Ya existe la unidad "${duplicadas[0].unidad_nombre}" (${duplicadas[0].abreviatura}).`,
       });
     }
-    await pool.query('UPDATE unidad SET abreviatura = ? WHERE id = ?', [abreviatura, idUnidad]);
+    await pool.query(
+      'UPDATE unidad SET unidad_nombre = ?, abreviatura = ? WHERE id = ?',
+      [nombre, abreviatura, idUnidad]
+    );
     await registrarAuditoria(req, {
       accion: 'unidad_actualizada',
       entidad: 'unidad',
       idEntidad: idUnidad,
-      descripcion: `Actualizó la abreviatura de ${unidades[0].unidad_nombre}: ${unidades[0].abreviatura} → ${abreviatura}.`,
+      descripcion: `Actualizó la unidad ${unidades[0].unidad_nombre} (${unidades[0].abreviatura}) → ${nombre} (${abreviatura}).`,
       detalle: {
         id_unidad: idUnidad,
-        unidad_nombre: unidades[0].unidad_nombre,
+        unidad_nombre_anterior: unidades[0].unidad_nombre,
+        unidad_nombre_nueva: nombre,
         abreviatura_anterior: unidades[0].abreviatura,
         abreviatura_nueva: abreviatura,
       },
     });
     return res.json({
       id: idUnidad,
-      unidad_nombre: unidades[0].unidad_nombre,
-      nombre: unidades[0].unidad_nombre,
+      unidad_nombre: nombre,
+      nombre,
       abreviatura,
     });
   } catch (error) {
-    console.error('Error al actualizar abreviatura de unidad:', error);
-    return res.status(500).json({ error: 'No se pudo actualizar la abreviatura: ' + error.message });
+    console.error('Error al actualizar unidad:', error);
+    return res.status(500).json({ error: 'No se pudo actualizar la unidad: ' + error.message });
+  }
+});
+
+// Eliminar una unidad sin productos asignados (administrador general)
+app.delete('/api/unidades/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Eliminar unidades es exclusivo del administrador general.',
+      });
+    }
+    const idUnidad = aEnteroPositivo(req.params.id);
+    if (idUnidad === null) {
+      return res.status(400).json({ error: 'El id de la unidad no es válido.' });
+    }
+    const [unidades] = await pool.query(
+      'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE id = ? LIMIT 1',
+      [idUnidad]
+    );
+    if (unidades.length === 0) {
+      return res.status(404).json({ error: 'La unidad no existe.' });
+    }
+    const [uso] = await pool.query(
+      `SELECT COUNT(*) AS total FROM productos
+       WHERE id_unidad_base = ? OR id_unidad_contenido = ?`,
+      [idUnidad, idUnidad]
+    );
+    const totalProductos = Number(uso[0]?.total || 0);
+    if (totalProductos > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar la unidad "${unidades[0].unidad_nombre}" porque está asignada a ${totalProductos} producto${
+          totalProductos === 1 ? '' : 's'
+        }.`,
+      });
+    }
+    await pool.query('DELETE FROM unidad WHERE id = ?', [idUnidad]);
+    await registrarAuditoria(req, {
+      accion: 'unidad_eliminada',
+      entidad: 'unidad',
+      idEntidad: idUnidad,
+      descripcion: `Eliminó la unidad ${unidades[0].unidad_nombre} (${unidades[0].abreviatura}).`,
+      detalle: {
+        id_unidad: idUnidad,
+        unidad_nombre: unidades[0].unidad_nombre,
+        abreviatura: unidades[0].abreviatura,
+      },
+    });
+    return res.json({ ok: true, id: idUnidad });
+  } catch (error) {
+    console.error('Error al eliminar unidad:', error);
+    return res.status(500).json({ error: 'No se pudo eliminar la unidad: ' + error.message });
+  }
+});
+
+// ============================================================
+// Marcas: alta, renombrado y eliminación (administrador general)
+// ============================================================
+app.post('/api/marcas', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Agregar marcas es exclusivo del administrador general.',
+      });
+    }
+    const nombre = limpiarTexto(req.body?.marca_nombre ?? req.body?.nombre) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre de la marca es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre de la marca no puede superar 255 caracteres.' });
+    }
+    const [existentes] = await pool.query(
+      'SELECT id, marca_nombre FROM marca WHERE LOWER(marca_nombre) = LOWER(?) LIMIT 1',
+      [nombre]
+    );
+    if (existentes.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe la marca "${existentes[0].marca_nombre}".`,
+      });
+    }
+    const [resultado] = await pool.query(
+      'INSERT INTO marca (marca_nombre, estado) VALUES (?, 1)',
+      [nombre]
+    );
+    await registrarAuditoria(req, {
+      accion: 'marca_creada',
+      entidad: 'marca',
+      idEntidad: resultado.insertId,
+      descripcion: `Creó la marca ${nombre}.`,
+      detalle: { id_marca: resultado.insertId, marca_nombre: nombre },
+    });
+    return res.status(201).json({
+      id: resultado.insertId,
+      marca_nombre: nombre,
+      nombre,
+      productos: 0,
+    });
+  } catch (error) {
+    console.error('Error al crear marca:', error);
+    return res.status(500).json({ error: 'No se pudo crear la marca: ' + error.message });
+  }
+});
+
+app.put('/api/marcas/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Editar marcas es exclusivo del administrador general.',
+      });
+    }
+    const idMarca = aEnteroPositivo(req.params.id);
+    if (idMarca === null) {
+      return res.status(400).json({ error: 'El id de la marca no es válido.' });
+    }
+    const nombre = limpiarTexto(req.body?.marca_nombre ?? req.body?.nombre) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre de la marca es obligatorio.' });
+    }
+    if (nombre.length > 255) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre de la marca no puede superar 255 caracteres.' });
+    }
+    const [marcas] = await pool.query(
+      'SELECT id, marca_nombre FROM marca WHERE id = ? LIMIT 1',
+      [idMarca]
+    );
+    if (marcas.length === 0) {
+      return res.status(404).json({ error: 'La marca no existe.' });
+    }
+    const [duplicadas] = await pool.query(
+      'SELECT id, marca_nombre FROM marca WHERE id <> ? AND LOWER(marca_nombre) = LOWER(?) LIMIT 1',
+      [idMarca, nombre]
+    );
+    if (duplicadas.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe la marca "${duplicadas[0].marca_nombre}".`,
+      });
+    }
+    await pool.query('UPDATE marca SET marca_nombre = ? WHERE id = ?', [nombre, idMarca]);
+    await registrarAuditoria(req, {
+      accion: 'marca_actualizada',
+      entidad: 'marca',
+      idEntidad: idMarca,
+      descripcion: `Renombró la marca ${marcas[0].marca_nombre} → ${nombre}.`,
+      detalle: {
+        id_marca: idMarca,
+        marca_nombre_anterior: marcas[0].marca_nombre,
+        marca_nombre_nueva: nombre,
+      },
+    });
+    return res.json({ id: idMarca, marca_nombre: nombre, nombre });
+  } catch (error) {
+    console.error('Error al renombrar marca:', error);
+    return res.status(500).json({ error: 'No se pudo renombrar la marca: ' + error.message });
+  }
+});
+
+app.delete('/api/marcas/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Eliminar marcas es exclusivo del administrador general.',
+      });
+    }
+    const idMarca = aEnteroPositivo(req.params.id);
+    if (idMarca === null) {
+      return res.status(400).json({ error: 'El id de la marca no es válido.' });
+    }
+    const [marcas] = await pool.query(
+      'SELECT id, marca_nombre FROM marca WHERE id = ? LIMIT 1',
+      [idMarca]
+    );
+    if (marcas.length === 0) {
+      return res.status(404).json({ error: 'La marca no existe.' });
+    }
+    const [uso] = await pool.query(
+      'SELECT COUNT(*) AS total FROM productos WHERE id_marca = ?',
+      [idMarca]
+    );
+    const totalProductos = Number(uso[0]?.total || 0);
+    if (totalProductos > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar la marca "${marcas[0].marca_nombre}" porque está asignada a ${totalProductos} producto${
+          totalProductos === 1 ? '' : 's'
+        }.`,
+      });
+    }
+    try {
+      await pool.query('DELETE FROM marca WHERE id = ?', [idMarca]);
+    } catch (errorDelete) {
+      if (errorDelete?.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({
+          error: `No se puede eliminar la marca "${marcas[0].marca_nombre}" porque tiene productos asignados.`,
+        });
+      }
+      throw errorDelete;
+    }
+    await registrarAuditoria(req, {
+      accion: 'marca_eliminada',
+      entidad: 'marca',
+      idEntidad: idMarca,
+      descripcion: `Eliminó la marca ${marcas[0].marca_nombre}.`,
+      detalle: { id_marca: idMarca, marca_nombre: marcas[0].marca_nombre },
+    });
+    return res.json({ ok: true, id: idMarca });
+  } catch (error) {
+    console.error('Error al eliminar marca:', error);
+    return res.status(500).json({ error: 'No se pudo eliminar la marca: ' + error.message });
+  }
+});
+
+// ============================================================
+// Envases (presentaciones 2 y 3): alta, edición y eliminación
+// ============================================================
+app.post('/api/envases', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Agregar envases es exclusivo del administrador general.',
+      });
+    }
+    const nombre = limpiarTexto(req.body?.nombre ?? req.body?.envase_nombre) || '';
+    const abreviatura = limpiarTexto(req.body?.abreviatura) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre del envase es obligatorio.' });
+    }
+    if (nombre.length > 80) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre del envase no puede superar 80 caracteres.' });
+    }
+    if (!abreviatura) {
+      return res.status(400).json({ error: 'La abreviatura del envase es obligatoria.' });
+    }
+    if (abreviatura.length > 10) {
+      return res
+        .status(400)
+        .json({ error: 'La abreviatura no puede superar 10 caracteres.' });
+    }
+    const [existentes] = await pool.query(
+      `SELECT id, nombre, abreviatura FROM envase
+       WHERE LOWER(nombre) = LOWER(?) OR LOWER(abreviatura) = LOWER(?)
+       LIMIT 1`,
+      [nombre, abreviatura]
+    );
+    if (existentes.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe el envase "${existentes[0].nombre}" (${existentes[0].abreviatura}).`,
+      });
+    }
+    const [resultado] = await pool.query(
+      'INSERT INTO envase (nombre, abreviatura) VALUES (?, ?)',
+      [nombre, abreviatura]
+    );
+    await registrarAuditoria(req, {
+      accion: 'envase_creado',
+      entidad: 'envase',
+      idEntidad: resultado.insertId,
+      descripcion: `Creó el envase ${nombre} (${abreviatura}).`,
+      detalle: { id_envase: resultado.insertId, nombre, abreviatura },
+    });
+    return res.status(201).json({
+      id: resultado.insertId,
+      nombre,
+      abreviatura,
+      productos: 0,
+    });
+  } catch (error) {
+    console.error('Error al crear envase:', error);
+    return res.status(500).json({ error: 'No se pudo crear el envase: ' + error.message });
+  }
+});
+
+app.put('/api/envases/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Editar envases es exclusivo del administrador general.',
+      });
+    }
+    const idEnvase = aEnteroPositivo(req.params.id);
+    if (idEnvase === null) {
+      return res.status(400).json({ error: 'El id del envase no es válido.' });
+    }
+    const [envases] = await pool.query(
+      'SELECT id, nombre, abreviatura FROM envase WHERE id = ? LIMIT 1',
+      [idEnvase]
+    );
+    if (envases.length === 0) {
+      return res.status(404).json({ error: 'El envase no existe.' });
+    }
+    const nombreCrudo = req.body?.nombre ?? req.body?.envase_nombre;
+    const nombre =
+      nombreCrudo === undefined ? envases[0].nombre : limpiarTexto(nombreCrudo) || '';
+    if (!nombre) {
+      return res.status(400).json({ error: 'El nombre del envase es obligatorio.' });
+    }
+    if (nombre.length > 80) {
+      return res
+        .status(400)
+        .json({ error: 'El nombre del envase no puede superar 80 caracteres.' });
+    }
+    const abreviatura =
+      req.body?.abreviatura === undefined
+        ? envases[0].abreviatura
+        : limpiarTexto(req.body.abreviatura) || '';
+    if (!abreviatura) {
+      return res.status(400).json({ error: 'La abreviatura del envase es obligatoria.' });
+    }
+    if (abreviatura.length > 10) {
+      return res
+        .status(400)
+        .json({ error: 'La abreviatura no puede superar 10 caracteres.' });
+    }
+    const [duplicados] = await pool.query(
+      `SELECT id, nombre, abreviatura FROM envase
+       WHERE id <> ? AND (LOWER(nombre) = LOWER(?) OR LOWER(abreviatura) = LOWER(?))
+       LIMIT 1`,
+      [idEnvase, nombre, abreviatura]
+    );
+    if (duplicados.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe el envase "${duplicados[0].nombre}" (${duplicados[0].abreviatura}).`,
+      });
+    }
+    await pool.query('UPDATE envase SET nombre = ?, abreviatura = ? WHERE id = ?', [
+      nombre,
+      abreviatura,
+      idEnvase,
+    ]);
+    await registrarAuditoria(req, {
+      accion: 'envase_actualizado',
+      entidad: 'envase',
+      idEntidad: idEnvase,
+      descripcion: `Actualizó el envase ${envases[0].nombre} (${envases[0].abreviatura}) → ${nombre} (${abreviatura}).`,
+      detalle: {
+        id_envase: idEnvase,
+        nombre_anterior: envases[0].nombre,
+        abreviatura_anterior: envases[0].abreviatura,
+        nombre_nuevo: nombre,
+        abreviatura_nueva: abreviatura,
+      },
+    });
+    return res.json({ id: idEnvase, nombre, abreviatura });
+  } catch (error) {
+    console.error('Error al actualizar envase:', error);
+    return res.status(500).json({ error: 'No se pudo actualizar el envase: ' + error.message });
+  }
+});
+
+app.delete('/api/envases/:id', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Eliminar envases es exclusivo del administrador general.',
+      });
+    }
+    const idEnvase = aEnteroPositivo(req.params.id);
+    if (idEnvase === null) {
+      return res.status(400).json({ error: 'El id del envase no es válido.' });
+    }
+    const [envases] = await pool.query(
+      'SELECT id, nombre, abreviatura FROM envase WHERE id = ? LIMIT 1',
+      [idEnvase]
+    );
+    if (envases.length === 0) {
+      return res.status(404).json({ error: 'El envase no existe.' });
+    }
+    await pool.query('DELETE FROM envase WHERE id = ?', [idEnvase]);
+    await registrarAuditoria(req, {
+      accion: 'envase_eliminado',
+      entidad: 'envase',
+      idEntidad: idEnvase,
+      descripcion: `Eliminó el envase ${envases[0].nombre} (${envases[0].abreviatura}).`,
+      detalle: {
+        id_envase: idEnvase,
+        nombre: envases[0].nombre,
+        abreviatura: envases[0].abreviatura,
+      },
+    });
+    return res.json({ ok: true, id: idEnvase });
+  } catch (error) {
+    console.error('Error al eliminar envase:', error);
+    return res.status(500).json({ error: 'No se pudo eliminar el envase: ' + error.message });
   }
 });
 
@@ -3415,7 +3827,12 @@ app.delete('/api/categorias/:id', async (req, res) => {
 app.get('/api/catalogos', async (req, res) => {
   try {
     const [marcas] = await pool.query(
-      'SELECT id, marca_nombre AS nombre FROM marca WHERE estado = 1 ORDER BY marca_nombre ASC'
+      `SELECT m.id, m.marca_nombre AS nombre, COUNT(p.id) AS productos
+       FROM marca m
+       LEFT JOIN productos p ON p.id_marca = m.id
+       WHERE m.estado = 1
+       GROUP BY m.id, m.marca_nombre
+       ORDER BY m.marca_nombre ASC`
     );
     const [categorias] = await pool.query(
       `SELECT c.id, c.categoria AS nombre, COUNT(p.id) AS productos
@@ -3425,9 +3842,29 @@ app.get('/api/catalogos', async (req, res) => {
        ORDER BY c.categoria ASC`
     );
     const [unidades] = await pool.query(
-      'SELECT id, unidad_nombre AS nombre, abreviatura FROM unidad ORDER BY unidad_nombre ASC'
+      `SELECT u.id, u.unidad_nombre AS nombre, u.abreviatura, COUNT(p.id) AS productos
+       FROM unidad u
+       LEFT JOIN productos p ON p.id_unidad_base = u.id OR p.id_unidad_contenido = u.id
+       GROUP BY u.id, u.unidad_nombre, u.abreviatura
+       ORDER BY u.unidad_nombre ASC`
     );
-    res.json({ marcas, categorias, unidades });
+    let envases;
+    try {
+      [envases] = await pool.query(
+        'SELECT id, nombre, abreviatura FROM envase ORDER BY id ASC'
+      );
+    } catch (errorEnvase) {
+      // Respaldo si todavía no se ha aplicado la migración de la tabla envase.
+      envases = [
+        { id: 1, nombre: 'Reja', abreviatura: 'rja' },
+        { id: 2, nombre: 'Caja', abreviatura: 'cja' },
+        { id: 3, nombre: 'Paquete', abreviatura: 'pqt' },
+        { id: 4, nombre: 'Bolsa', abreviatura: 'bol' },
+        { id: 5, nombre: 'Charola', abreviatura: 'chr' },
+        { id: 6, nombre: 'Costal', abreviatura: 'cos' },
+      ];
+    }
+    res.json({ marcas, categorias, unidades, envases });
   } catch (error) {
     console.error('Error al consultar catálogos:', error);
     res.status(500).json({ error: 'Error al consultar catálogos: ' + error.message });

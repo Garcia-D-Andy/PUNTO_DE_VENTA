@@ -215,6 +215,7 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
   const FILAS_VALIDACION = 2000;
   const totalCategorias = Number(catalogos.totalCategorias) || 0;
   const totalUnidades = Number(catalogos.totalUnidades) || 0;
+  const totalKits = Number(catalogos.totalKits) || 0;
 
   // La base generada por SheetJS no trae sheetFormatPr; ExcelJS necesita
   // defaultRowHeight para escribir un XML valido para Excel.
@@ -327,8 +328,8 @@ function aplicarEstilosPlantilla(libro, catalogos = {}) {
     if (totalUnidades > 0) {
       libro.definedNames.add(`'Listas'!$B$2:$B$${totalUnidades + 1}`, 'ListaUnidades');
     }
-    if (KIT_TIPOS.length > 0) {
-      libro.definedNames.add(`'Listas'!$C$2:$C$${KIT_TIPOS.length + 1}`, 'ListaKits');
+    if (totalKits > 0) {
+      libro.definedNames.add(`'Listas'!$C$2:$C$${totalKits + 1}`, 'ListaKits');
     }
   }
 
@@ -435,6 +436,17 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   const [unidadesFilas] = await conexion.query(
     'SELECT unidad_nombre, abreviatura FROM unidad ORDER BY unidad_nombre ASC'
   );
+  let envasesFilas = [];
+  try {
+    [envasesFilas] = await conexion.query(
+      'SELECT nombre FROM envase ORDER BY id ASC'
+    );
+  } catch (errorEnvases) {
+    envasesFilas = [];
+  }
+  const tiposKitCatalogo = listaUnica(envasesFilas, 'nombre');
+  const tiposKit =
+    tiposKitCatalogo.length > 0 ? tiposKitCatalogo : [...KIT_TIPOS];
 
   const marcas = listaUnica(marcasFilas, 'marca_nombre');
   const categorias = listaUnica(categoriasFilas, 'categoria');
@@ -581,7 +593,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     marcas.length,
     categorias.length,
     unidades.length,
-    KIT_TIPOS.length,
+    tiposKit.length,
     1
   );
   const filasCatalogos = [['Marcas', 'Categorías', 'Unidades', 'Abreviatura', 'Tipos de kit']];
@@ -592,7 +604,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
       categorias[i] ?? '',
       unidadNombre,
       unidadNombre ? abreviaturaUnidad.get(normalizarTexto(unidadNombre)) || '' : '',
-      KIT_TIPOS[i] ?? '',
+      tiposKit[i] ?? '',
     ]);
   }
   const hojaCatalogos = XLSX.utils.aoa_to_sheet(filasCatalogos);
@@ -602,7 +614,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   const maximoLista = Math.max(
     listaCategorias.length,
     unidades.length,
-    KIT_TIPOS.length,
+    tiposKit.length,
     1
   );
   const filasListas = [['Categorías', 'Unidades', 'Tipos de kit']];
@@ -610,7 +622,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
     filasListas.push([
       listaCategorias[i] ?? '',
       unidades[i] ?? '',
-      KIT_TIPOS[i] ?? '',
+      tiposKit[i] ?? '',
     ]);
   }
   const hojaListas = XLSX.utils.aoa_to_sheet(filasListas);
@@ -629,6 +641,7 @@ export async function generarPlantillaImportacionProductos({ conexion = pool } =
   aplicarEstilosPlantilla(libroEstilizado, {
     totalCategorias: listaCategorias.length,
     totalUnidades: unidades.length,
+    totalKits: tiposKit.length,
   });
   const buffer = Buffer.from(await libroEstilizado.xlsx.writeBuffer());
 

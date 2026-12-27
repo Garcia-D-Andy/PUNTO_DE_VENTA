@@ -2003,3 +2003,33 @@ body.modalAbierto {
   color: var(--colorOscuro);
   opacity: 0.8;
 }
+
+.catalogoAdminNuevo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--secundary);
+}
+
+.catalogoAdminNuevo .categoriaAdminInput {
+  flex: 1 1 180px;
+}
+
+.categoriaAdminInputAbrev,
+.catalogoAdminNuevo .categoriaAdminInputAbrev {
+  flex: 0 1 120px;
+  min-width: 96px;
+}
+
+.categoriaAdminInput[hidden] {
+  display: none !important;
+}
+
+.catalogoAdminNuevo .botonPrimario {
+  flex: 0 0 auto;
+}

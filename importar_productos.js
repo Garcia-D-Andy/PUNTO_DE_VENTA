@@ -38,8 +38,8 @@ export const KIT_ABREVIATURAS = {
 
 function abreviaturaKit(kit, contexto) {
   const clave = normalizarTexto(kit);
-  const unidad = contexto.unidades.get(clave);
-  const abreviatura = unidad ? limpiarTexto(unidad.abreviatura) : '';
+  const envase = contexto.envases?.get(clave);
+  const abreviatura = envase ? limpiarTexto(envase.abreviatura) : '';
   return (abreviatura || KIT_ABREVIATURAS[clave] || '').toLowerCase();
 }
 
@@ -364,6 +364,21 @@ async function cargarContextoBase(conexion) {
   const [unidades] = await conexion.query(
     'SELECT id, unidad_nombre, abreviatura FROM unidad ORDER BY id ASC'
   );
+  let envases = [];
+  try {
+    [envases] = await conexion.query(
+      'SELECT id, nombre, abreviatura FROM envase ORDER BY id ASC'
+    );
+  } catch (errorEnvase) {
+    envases = [];
+  }
+  if (!Array.isArray(envases) || envases.length === 0) {
+    envases = KIT_TIPOS.map((nombre, indice) => ({
+      id: indice + 1,
+      nombre,
+      abreviatura: KIT_ABREVIATURAS[normalizarTexto(nombre)] || '',
+    }));
+  }
   const [presentaciones] = await conexion.query(
     "SELECT codigo_barras FROM presentaciones WHERE codigo_barras IS NOT NULL AND codigo_barras <> ''"
   );
@@ -409,6 +424,9 @@ async function cargarContextoBase(conexion) {
     marcas: crearMapaCatalogo(marcas, 'marca_nombre'),
     categorias: crearMapaCatalogo(categorias, 'categoria'),
     unidades: crearMapaCatalogo(unidades, 'unidad_nombre'),
+    unidadesLista: unidades.map((unidad) => unidad.unidad_nombre),
+    envases: crearMapaCatalogo(envases, 'nombre'),
+    envasesLista: envases.map((envase) => envase.nombre),
     codigosExistentes,
     identidadesExistentes,
   };
@@ -629,18 +647,22 @@ function analizarFila(fila, valorDe, contexto) {
     let kitOpcion = null;
     let nombrePres = numero === 1 ? abrevBaseNombre : null;
     if (numero > 1) {
+      const envasesDisponibles =
+        Array.isArray(contexto.envasesLista) && contexto.envasesLista.length > 0
+          ? contexto.envasesLista
+          : KIT_TIPOS;
       const kitTexto = limpiarTexto(kitCrudo);
       if (!kitTexto) {
         agregarError(
-          `La Presentación ${numero} necesita el tipo de kit (${KIT_TIPOS.join(', ')}).`
+          `La Presentación ${numero} necesita el tipo de kit (${envasesDisponibles.join(', ')}).`
         );
       } else {
-        const kitEncontrado = KIT_TIPOS.find(
+        const kitEncontrado = envasesDisponibles.find(
           (opcion) => normalizarTexto(opcion) === normalizarTexto(kitTexto)
         );
         if (!kitEncontrado) {
           agregarError(
-            `El tipo de kit "${kitTexto}" de la Presentación ${numero} no es válido. Usa la lista: ${KIT_TIPOS.join(', ')}.`
+            `El tipo de kit "${kitTexto}" de la Presentación ${numero} no es válido. Usa la lista: ${envasesDisponibles.join(', ')}.`
           );
         } else {
           kitOpcion = kitEncontrado;
