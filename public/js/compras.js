@@ -24,6 +24,7 @@ const subtituloSugerenciasCompra = document.querySelector("#subtituloSugerencias
 const estadoSugerenciasCompra = document.querySelector("#estadoSugerenciasCompra");
 const listaSugerenciasCompra = document.querySelector("#listaSugerenciasCompra");
 const recargarSugerenciasCompraBtn = document.querySelector("#recargarSugerenciasCompra");
+const exportarSugerenciasCompraBtn = document.querySelector("#exportarSugerenciasCompra");
 const btnAbrirModal = document.querySelector("#abrirAgregarMovimiento");
 
 // Elementos de la ventana flotante
@@ -280,6 +281,7 @@ function renderizarSugerenciasCompra() {
   if (contadorSugerenciasCompra) {
     contadorSugerenciasCompra.textContent = `${sugerencias.length} sugerencia${sugerencias.length === 1 ? "" : "s"}`;
   }
+  if (exportarSugerenciasCompraBtn) exportarSugerenciasCompraBtn.disabled = sugerencias.length === 0;
   actualizarSubtituloSugerencias(datosSugerenciasCompra?.config ?? {});
   listaSugerenciasCompra.replaceChildren();
   if (sugerencias.length === 0) {
@@ -1005,3 +1007,53 @@ async function inicializar() {
 }
 
 inicializar();
+
+function exportarListaComprasCsv() {
+  const sugerencias = Array.isArray(datosSugerenciasCompra?.sugerencias)
+    ? datosSugerenciasCompra.sugerencias
+    : [];
+  if (!sugerencias.length) {
+    if (mensajePagina) {
+      mensajePagina.textContent = "No hay sugerencias de compra para exportar.";
+      mensajePagina.className = "mensajePagina visible info";
+    }
+    return;
+  }
+  const escapar = (valor) => {
+    const texto = String(valor ?? "");
+    return /[",\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+  };
+  const filas = [
+    ["Producto", "Prioridad", "Stock actual", "Minimo", "Vendidos", "Promedio diario", "Sugerido", "Unidad", "Costo estimado"],
+    ...sugerencias.map((item) => [
+      item.producto || "",
+      item.prioridad || "preventivo",
+      Number(item.stock_actual) || 0,
+      item.minimo_efectivo ?? item.stock_minimo ?? 0,
+      Number(item.ventas_periodo) || 0,
+      Number(item.promedio_diario) || 0,
+      Number(item.cantidad_sugerida) || 0,
+      item.unidad || "",
+      item.costo_estimado !== null && item.costo_estimado !== undefined ? Number(item.costo_estimado) : "",
+    ]),
+  ];
+  const csv = "\uFEFF" + filas.map((fila) => fila.map(escapar).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const marca = new Date();
+  const dos = (n) => String(n).padStart(2, "0");
+  const nombre = `Lista_Compras_${marca.getFullYear()}${dos(marca.getMonth() + 1)}${dos(marca.getDate())}.csv`;
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  if (mensajePagina) {
+    mensajePagina.textContent = "Lista de compras exportada.";
+    mensajePagina.className = "mensajePagina visible exito";
+  }
+}
+
+exportarSugerenciasCompraBtn?.addEventListener("click", exportarListaComprasCsv);
