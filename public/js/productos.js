@@ -1110,9 +1110,10 @@ function generarNombrePresentacion(fila, indice) {
     if (baseTipo && baseFactor > 1) {
       const contiene = redondearNumero(factor / baseFactor, 3);
       const contieneTexto = formatearFactorPresentacion(contiene);
-      return `${nombreBase} (${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
+      // Ej. Caja que contiene 4 paquetes de 4 pz -> "Caja 4 paquetes de 4 pz"
+      return `${tipo.nombre} ${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
         baseFactor
-      )} ${abrevBase})`;
+      )} ${abrevBase}`;
     }
   }
   return nombreBase;

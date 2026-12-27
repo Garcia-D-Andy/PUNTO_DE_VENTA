@@ -834,6 +834,7 @@ function crearTarjeta(p) {
 
   // Burbuja aparte a la derecha con el contenido del producto (ml, g, L, etc.)
   const contenidoPresentacion = textoContenidoPresentacion(p, esGranel);
+  if (contenidoPresentacion) card.classList.add("tieneContenidoBadge");
   let badgeContenido = null;
   if (contenidoPresentacion) {
     badgeContenido = document.createElement("span");
