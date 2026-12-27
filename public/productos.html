@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-vertical" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-preview-caja" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-escaneo-salida" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -1117,10 +1117,42 @@
       </div>
     </div>
 
+    <!-- ============================================================
+         Ventana flotante: confirmar salida sin guardar
+         ============================================================ -->
+    <div
+      class="modalFondo modalConfirmacionFondo modalSalirFondo"
+      id="modalSalirVentana"
+      hidden
+    >
+      <div
+        class="modalConfirmacion"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tituloSalirVentana"
+        aria-describedby="textoSalirVentana"
+        tabindex="-1"
+      >
+        <h2 id="tituloSalirVentana">¿Salir de la ventana?</h2>
+        <p class="confirmacionTexto" id="textoSalirVentana">
+          Si sales ahora, los datos que hayas capturado no se guardarán.
+        </p>
+        <p class="confirmacionPregunta">¿Seguro que quieres salir de esta ventana?</p>
+        <div class="confirmacionBotones">
+          <button type="button" class="botonSecundario" id="cancelarSalirVentana">
+            Cancelar
+          </button>
+          <button type="button" class="botonPrimario" id="confirmarSalirVentana">
+            Sí, salir sin guardar
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-exportar"></script>
+    <script src="js/productos.js?v=20261227-escaneo-salida"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

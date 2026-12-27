@@ -1619,6 +1619,14 @@ html[data-tema="galaxia"] .productoPreviewGrid {
 }
 
 /* ============================================================
+   Ventana flotante: confirmar salida de una ventana abierta
+   ============================================================ */
+.modalSalirFondo {
+  z-index: 90;
+  background-color: rgba(var(--sombraRgb), 0.6);
+}
+
+/* ============================================================
    Ventana flotante: registrar merma de producto a granel
    ============================================================ */
 .modalMermaFondo {

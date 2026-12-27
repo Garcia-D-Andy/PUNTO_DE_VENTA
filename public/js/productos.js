@@ -170,6 +170,11 @@ const detalleConfirmarStock = document.querySelector("#detalleConfirmarStock");
 const btnCancelarConfirmarStock = document.querySelector("#cancelarConfirmarStock");
 const btnAceptarConfirmarStock = document.querySelector("#aceptarConfirmarStock");
 
+// Elementos de la ventana flotante de confirmación al salir de una ventana
+const modalSalirVentana = document.querySelector("#modalSalirVentana");
+const btnCancelarSalirVentana = document.querySelector("#cancelarSalirVentana");
+const btnConfirmarSalirVentana = document.querySelector("#confirmarSalirVentana");
+
 // Elementos de la ventana flotante de merma (productos a granel)
 const modalMermaProducto = document.querySelector("#modalMermaProducto");
 const tituloMermaProducto = document.querySelector("#tituloMermaProducto");
@@ -253,6 +258,7 @@ let productoEnEdicion = null; // producto original que se está modificando
 let cambiosPendientes = null; // { payload, cambios } listo para confirmar
 let temporizadorMensajePagina = null;
 let subidasImagenPendientes = 0;
+let salidaVentanaPendiente = null;
 
 const TIPOS_IMAGEN_PRODUCTO = /^image\/(png|jpeg|webp|gif)$/i;
 const IMAGEN_PRODUCTO_MAX_BYTES = 3 * 1024 * 1024;
@@ -532,6 +538,51 @@ function mostrarMensajePagina(texto, tipo = "info", duracion = 7000) {
     mensajePagina.className = "mensajePagina";
   }, duracion);
 }
+
+// ------------------------------------------------------------
+// Confirmación al hacer clic fuera de una ventana abierta:
+// si el usuario confirma, se cierra sin guardar nada.
+// ------------------------------------------------------------
+function solicitarSalirDeVentana(cerrar) {
+  if (typeof cerrar !== "function") return;
+  if (!modalSalirVentana) {
+    if (window.confirm("¿Salir de la ventana? Los datos capturados no se guardarán.")) {
+      cerrar();
+    }
+    return;
+  }
+  const focoPrevio =
+    salidaVentanaPendiente?.focoPrevio ??
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  salidaVentanaPendiente = { cerrar, focoPrevio };
+  modalSalirVentana.hidden = false;
+  document.body.classList.add("modalAbierto");
+  window.setTimeout(() => btnCancelarSalirVentana?.focus(), 0);
+}
+
+function cancelarSalidaVentana() {
+  if (!salidaVentanaPendiente) return;
+  const { focoPrevio } = salidaVentanaPendiente;
+  salidaVentanaPendiente = null;
+  if (modalSalirVentana) modalSalirVentana.hidden = true;
+  if (focoPrevio && document.contains(focoPrevio)) {
+    focoPrevio.focus({ preventScroll: true });
+  }
+}
+
+function confirmarSalidaVentana() {
+  if (!salidaVentanaPendiente) return;
+  const { cerrar } = salidaVentanaPendiente;
+  salidaVentanaPendiente = null;
+  if (modalSalirVentana) modalSalirVentana.hidden = true;
+  cerrar();
+}
+
+btnCancelarSalirVentana?.addEventListener("click", cancelarSalidaVentana);
+btnConfirmarSalirVentana?.addEventListener("click", confirmarSalidaVentana);
+modalSalirVentana?.addEventListener("click", (evento) => {
+  if (evento.target === modalSalirVentana) cancelarSalidaVentana();
+});
 
 // Busca el texto visible de la opción seleccionada en un <select>
 function textoOpcion(select, valor) {
@@ -974,6 +1025,278 @@ botonesOrden.forEach((boton) => {
 inputBuscar.addEventListener("input", () => {
   busqueda = inputBuscar.value;
   renderizarLista();
+});
+
+// ------------------------------------------------------------
+// Lector de códigos de barras (modo teclado / HID) en Productos
+// - Si el código ya existe: filtra la lista y muestra el producto.
+// - Si no existe: abre "Agregar producto" con el código en P1.
+// ------------------------------------------------------------
+function normalizarCodigoEscaneo(texto) {
+  return String(texto ?? "").trim().toLowerCase();
+}
+
+function variantesCodigoEscaneo(texto) {
+  const codigo = normalizarCodigoEscaneo(texto);
+  if (!codigo) return [];
+  const variantes = [codigo];
+  if (/^\d{12}$/.test(codigo)) variantes.push(`0${codigo}`);
+  if (/^\d{13}$/.test(codigo) && codigo.startsWith("0")) variantes.push(codigo.slice(1));
+  return variantes;
+}
+
+function pareceCodigoBarrasProductos(texto) {
+  const valor = String(texto ?? "").trim();
+  if (valor.length < 4 || /\s/.test(valor)) return false;
+  return /^[A-Za-z0-9._\-\/]+$/.test(valor) && /\d/.test(valor);
+}
+
+function hayModalAbiertoEnProductos() {
+  return Boolean(
+    document.querySelector(
+      "#modalProducto:not([hidden]), #modalCategorias:not([hidden]), #modalCatalogo:not([hidden]), #modalConfirmarCambios:not([hidden]), #modalGranelRapido:not([hidden]), #modalPrecios:not([hidden]), #modalAccionProducto:not([hidden]), #modalConfirmarStock:not([hidden]), #modalMermaProducto:not([hidden]), #modalEtiquetasMasivas:not([hidden]), #modalImportarProductos:not([hidden]), #modalSalirVentana:not([hidden])"
+    )
+  );
+}
+
+function buscarCoincidenciaCodigoLocal(codigoEscaneado) {
+  const variantes = new Set(variantesCodigoEscaneo(codigoEscaneado));
+  if (!variantes.size) return null;
+  for (const producto of productos) {
+    for (const pr of producto.presentaciones ?? []) {
+      const codigo = pr.codigo_barras ? String(pr.codigo_barras) : "";
+      if (!codigo || !variantes.has(normalizarCodigoEscaneo(codigo))) continue;
+      return {
+        codigo,
+        producto: producto.nombre_completo ?? producto.nombre ?? "",
+        presentacion: pr.nombre ?? "",
+        producto_activo: Number(producto.activo) !== 0,
+        presentacion_activo: true,
+        principal: true,
+        etiqueta: null,
+      };
+    }
+  }
+  return null;
+}
+
+async function buscarCoincidenciaCodigoRegistrado(codigoEscaneado) {
+  const variantes = new Set(variantesCodigoEscaneo(codigoEscaneado));
+  if (!variantes.size) return null;
+  try {
+    const respuesta = await fetch("/api/codigos-barras", { cache: "no-store" });
+    if (respuesta.ok) {
+      const datos = await respuesta.json();
+      for (const pr of datos.presentaciones ?? []) {
+        const candidatos = [];
+        if (pr.codigo_barras) {
+          candidatos.push({
+            codigo: String(pr.codigo_barras),
+            principal: true,
+            etiqueta: null,
+          });
+        }
+        for (const alt of pr.codigos_alternos ?? []) {
+          if (alt?.codigo_barras) {
+            candidatos.push({
+              codigo: String(alt.codigo_barras),
+              principal: false,
+              etiqueta: alt.etiqueta || null,
+            });
+          }
+        }
+        const encontrado = candidatos.find((c) =>
+          variantes.has(normalizarCodigoEscaneo(c.codigo))
+        );
+        if (!encontrado) continue;
+        return {
+          codigo: encontrado.codigo,
+          producto:
+            pr.nombre_completo || [pr.nombre, pr.sabor].filter(Boolean).join(" ").trim(),
+          presentacion: pr.presentacion ?? "",
+          producto_activo: Number(pr.producto_activo) !== 0,
+          presentacion_activo: Number(pr.presentacion_activo) !== 0,
+          principal: encontrado.principal,
+          etiqueta: encontrado.etiqueta,
+        };
+      }
+      return null;
+    }
+  } catch (error) {
+    console.warn("No se pudo consultar el catálogo de códigos de barras:", error);
+  }
+  return buscarCoincidenciaCodigoLocal(codigoEscaneado);
+}
+
+function abrirModalAgregarConCodigo(codigo) {
+  if (inputBuscar) {
+    inputBuscar.value = "";
+    busqueda = "";
+    renderizarLista();
+  }
+  abrirModalAgregar();
+  const inputCodigo = presentacionesContenedor.querySelector(".presCodigo");
+  if (inputCodigo) {
+    inputCodigo.value = codigo;
+    inputCodigo.dataset.origen = "";
+    inputCodigo.classList.remove("campoInvalido");
+  }
+  if (codigoBarrasGranelInput) {
+    codigoBarrasGranelInput.value = codigo;
+    codigoBarrasGranelInput.dataset.origen = "";
+    codigoBarrasGranelInput.classList.remove("campoInvalido");
+  }
+  mostrarMensaje(
+    `Código de barras ${codigo} no encontrado. Completa los datos para registrar el producto.`,
+    "info"
+  );
+  window.enfocarCampoAutomatico?.(formProducto.elements.nombre);
+}
+
+let procesandoCodigoEscaneado = false;
+
+async function procesarCodigoEscaneadoProductos(codigoCrudo) {
+  const codigo = String(codigoCrudo ?? "").trim();
+  if (!codigo || procesandoCodigoEscaneado) return;
+  if (codigo.length > 64) {
+    mostrarMensajePagina(
+      "El código escaneado supera los 64 caracteres permitidos.",
+      "error"
+    );
+    return;
+  }
+  procesandoCodigoEscaneado = true;
+  try {
+    const coincidencia = await buscarCoincidenciaCodigoRegistrado(codigo);
+    if (coincidencia) {
+      const textoFiltro = coincidencia.producto || coincidencia.codigo;
+      if (inputBuscar) {
+        inputBuscar.value = textoFiltro;
+        busqueda = textoFiltro;
+      }
+      if (
+        !coincidencia.producto_activo &&
+        mostrarInactivosCheckbox &&
+        !mostrarInactivosCheckbox.checked
+      ) {
+        mostrarInactivosCheckbox.checked = true;
+      }
+      renderizarLista();
+      let mensaje = `Código encontrado: ${coincidencia.producto}`;
+      if (coincidencia.presentacion) mensaje += ` · ${coincidencia.presentacion}`;
+      if (coincidencia.etiqueta) mensaje += ` (${coincidencia.etiqueta})`;
+      if (!coincidencia.producto_activo) mensaje += " · producto dado de baja";
+      mostrarMensajePagina(mensaje, "exito", 6000);
+      return;
+    }
+    if (!pareceCodigoBarrasProductos(codigo) && !/^\d{3,}$/.test(codigo)) return;
+    if (!catalogosCargados) {
+      mostrarMensajePagina(
+        "Todavía no cargan los catálogos. Espera un momento y vuelve a intentar.",
+        "error"
+      );
+      return;
+    }
+    if (hayModalAbiertoEnProductos()) return;
+    abrirModalAgregarConCodigo(codigo);
+  } finally {
+    procesandoCodigoEscaneado = false;
+  }
+}
+
+inputBuscar.addEventListener("keydown", (evento) => {
+  if (evento.isComposing) return;
+  if (evento.key !== "Enter" && evento.key !== "Tab") return;
+  const texto = inputBuscar.value.trim();
+  if (!texto) return;
+  if (!pareceCodigoBarrasProductos(texto) && !/^\d{3,}$/.test(texto)) return;
+  evento.preventDefault();
+  procesarCodigoEscaneadoProductos(texto);
+});
+
+// Escaneo global cuando no hay un campo de texto enfocado ni una ventana abierta.
+let bufferEscaneoProductos = "";
+let ultimaTeclaEscaneoProductosMs = 0;
+let temporizadorBufferEscaneoProductos = null;
+
+function limpiarBufferEscaneoProductos() {
+  bufferEscaneoProductos = "";
+  if (temporizadorBufferEscaneoProductos) {
+    window.clearTimeout(temporizadorBufferEscaneoProductos);
+    temporizadorBufferEscaneoProductos = null;
+  }
+}
+
+function finalizarBufferEscaneoProductos() {
+  temporizadorBufferEscaneoProductos = null;
+  const codigo = bufferEscaneoProductos;
+  bufferEscaneoProductos = "";
+  if (!codigo) return;
+  if (hayModalAbiertoEnProductos()) return;
+  if (!pareceCodigoBarrasProductos(codigo) && !/^\d{4,}$/.test(codigo)) return;
+  procesarCodigoEscaneadoProductos(codigo);
+}
+
+function programarFinalBufferEscaneoProductos() {
+  if (temporizadorBufferEscaneoProductos) {
+    window.clearTimeout(temporizadorBufferEscaneoProductos);
+  }
+  temporizadorBufferEscaneoProductos = window.setTimeout(
+    finalizarBufferEscaneoProductos,
+    450
+  );
+}
+
+function puedeCapturarEscaneoGlobalProductos(evento) {
+  if (evento.ctrlKey || evento.metaKey || evento.altKey) return false;
+  if (hayModalAbiertoEnProductos()) return false;
+  const activo = document.activeElement;
+  if (!activo) return true;
+  if (activo.isContentEditable) return false;
+  const etiqueta = activo.tagName;
+  if (etiqueta === "TEXTAREA" || etiqueta === "SELECT") return false;
+  if (etiqueta === "INPUT") {
+    const tipo = String(activo.getAttribute("type") || "text").toLowerCase();
+    return [
+      "button",
+      "submit",
+      "reset",
+      "checkbox",
+      "radio",
+      "range",
+      "color",
+      "file",
+      "image",
+    ].includes(tipo);
+  }
+  return true;
+}
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.key === "Escape") {
+    limpiarBufferEscaneoProductos();
+    return;
+  }
+  if (!puedeCapturarEscaneoGlobalProductos(evento)) return;
+  const esSufijo = evento.key === "Enter" || evento.key === "Tab";
+  if (esSufijo) {
+    if (!bufferEscaneoProductos) return;
+    const codigo = bufferEscaneoProductos;
+    limpiarBufferEscaneoProductos();
+    evento.preventDefault();
+    procesarCodigoEscaneadoProductos(codigo);
+    return;
+  }
+  if (evento.key.length !== 1) return;
+  if (evento.key.trim() === "") {
+    limpiarBufferEscaneoProductos();
+    return;
+  }
+  const ahora = performance.now();
+  if (ahora - ultimaTeclaEscaneoProductosMs > 350) bufferEscaneoProductos = "";
+  ultimaTeclaEscaneoProductosMs = ahora;
+  bufferEscaneoProductos += evento.key;
+  programarFinalBufferEscaneoProductos();
 });
 
 // Mostrar u ocultar los productos dados de baja
@@ -2003,7 +2326,8 @@ nuevaCategoriaNombre?.addEventListener("keydown", (evento) => {
 });
 btnCerrarModalCategorias?.addEventListener("click", cerrarModalCategorias);
 modalCategorias?.addEventListener("click", (evento) => {
-  if (evento.target === modalCategorias) cerrarModalCategorias();
+  if (evento.target !== modalCategorias) return;
+  solicitarSalirDeVentana(() => cerrarModalCategorias());
 });
 
 // ------------------------------------------------------------
@@ -2854,7 +3178,8 @@ selectProveedor?.addEventListener("change", () => {
 catalogoAgregarBtn?.addEventListener("click", agregarElementoCatalogo);
 btnCerrarModalCatalogo?.addEventListener("click", cerrarModalCatalogo);
 modalCatalogo?.addEventListener("click", (evento) => {
-  if (evento.target === modalCatalogo) cerrarModalCatalogo();
+  if (evento.target !== modalCatalogo) return;
+  solicitarSalirDeVentana(() => cerrarModalCatalogo());
 });
 catalogoNuevoNombre?.addEventListener("keydown", (evento) => {
   if (evento.key === "Enter") {
@@ -5085,7 +5410,8 @@ formMermaProducto.addEventListener("submit", async (evento) => {
 btnCerrarModalMermaProducto.addEventListener("click", cerrarModalMermaProducto);
 btnCancelarMermaProducto.addEventListener("click", cerrarModalMermaProducto);
 modalMermaProducto.addEventListener("click", (evento) => {
-  if (evento.target === modalMermaProducto) cerrarModalMermaProducto();
+  if (evento.target !== modalMermaProducto || guardandoMermaProducto) return;
+  solicitarSalirDeVentana(() => cerrarModalMermaProducto());
 });
 
 // ------------------------------------------------------------
@@ -5580,7 +5906,8 @@ formPrecios.addEventListener("submit", async (evento) => {
 btnCerrarModalPrecios.addEventListener("click", () => cerrarModalPrecios());
 btnCancelarPrecios.addEventListener("click", () => cerrarModalPrecios());
 modalPrecios.addEventListener("click", (evento) => {
-  if (evento.target === modalPrecios) cerrarModalPrecios();
+  if (evento.target !== modalPrecios || guardandoPrecios) return;
+  solicitarSalirDeVentana(() => cerrarModalPrecios());
 });
 
 // ------------------------------------------------------------
@@ -5725,7 +6052,8 @@ formGranelRapido.addEventListener("submit", async (evento) => {
 btnCerrarModalGranelRapido.addEventListener("click", () => cerrarModalGranelRapido());
 btnCancelarGranelRapido.addEventListener("click", () => cerrarModalGranelRapido());
 modalGranelRapido.addEventListener("click", (evento) => {
-  if (evento.target === modalGranelRapido) cerrarModalGranelRapido();
+  if (evento.target !== modalGranelRapido || guardandoGranelRapido) return;
+  solicitarSalirDeVentana(() => cerrarModalGranelRapido());
 });
 
 // ------------------------------------------------------------
@@ -5897,11 +6225,18 @@ botonSecundarioForm.addEventListener("click", () => {
 
 btnCerrarModal.addEventListener("click", cerrarModalProducto);
 modalProducto.addEventListener("click", (evento) => {
-  if (evento.target === modalProducto) cerrarModalProducto();
+  if (evento.target !== modalProducto || btnGuardar.disabled) return;
+  solicitarSalirDeVentana(() => cerrarModalProducto());
 });
 
 document.addEventListener("keydown", (evento) => {
   if (evento.key !== "Escape") return;
+  if (modalSalirVentana && !modalSalirVentana.hidden) {
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    cancelarSalidaVentana();
+    return;
+  }
   if (modalImportarProductos && !modalImportarProductos.hidden) {
     cerrarModalImportarProductos();
     return;
@@ -6587,7 +6922,8 @@ if (botonImportarProductos && modalImportarProductos) {
   btnCerrarModalImportarProductos?.addEventListener("click", () => cerrarModalImportarProductos());
   btnCancelarImportarProductos?.addEventListener("click", () => cerrarModalImportarProductos());
   modalImportarProductos.addEventListener("click", (evento) => {
-    if (evento.target === modalImportarProductos) cerrarModalImportarProductos();
+    if (evento.target !== modalImportarProductos || importandoProductos) return;
+    solicitarSalirDeVentana(() => cerrarModalImportarProductos());
   });
   archivoImportarProductos?.addEventListener("change", () => {
     archivoImportarSeleccionado = null;
@@ -6920,7 +7256,8 @@ inicializar();
   cerrarBtn?.addEventListener("click", cerrarModal);
   cancelarBtn?.addEventListener("click", cerrarModal);
   modal.addEventListener("click", (evento) => {
-    if (evento.target === modal) cerrarModal();
+    if (evento.target !== modal || imprimiendo) return;
+    solicitarSalirDeVentana(() => cerrarModal());
   });
   document.addEventListener("keydown", (evento) => {
     if (evento.key !== "Escape" || modal.hidden) return;
