@@ -24,6 +24,14 @@ const contadorProductos = document.querySelector("#contadorProductos");
 const inputBuscar = document.querySelector("#buscarProducto");
 const botonesOrden = [...document.querySelectorAll(".ordenBoton")];
 const mostrarInactivosCheckbox = document.querySelector("#mostrarInactivos");
+const botonFiltrosProductos = document.querySelector("#botonFiltrosProductos");
+const panelFiltrosProductos = document.querySelector("#panelFiltrosProductos");
+const filtrosProductosBadge = document.querySelector("#filtrosProductosBadge");
+const filtroPorCaducarCheckbox = document.querySelector("#filtroPorCaducar");
+const filtroStockBajoCheckbox = document.querySelector("#filtroStockBajo");
+const filtroSinStockCheckbox = document.querySelector("#filtroSinStock");
+const filtrosProductosLimpiar = document.querySelector("#filtrosProductosLimpiar");
+const filtrosProductosListo = document.querySelector("#filtrosProductosListo");
 const botonAgregarProducto = document.querySelector("#abrirAgregarProducto");
 const botonAgregarGranel = document.querySelector("#abrirAgregarGranel");
 const botonMenuOpcionesProductos = document.querySelector("#toggleMenuOpcionesProductos");
@@ -238,6 +246,11 @@ const btnGuardarGranelRapido = document.querySelector("#guardarGranelRapido");
 let productos = [];
 let ordenActual = "alfabetico";
 let busqueda = "";
+const filtrosProductos = {
+  porCaducar: false,
+  stockBajo: false,
+  sinStock: false,
+};
 let catalogosCargados = false;
 let accionProducto = null;
 let procesandoAccionProducto = false;
@@ -636,15 +649,97 @@ function textoProducto(p) {
     .toLowerCase();
 }
 
+function productoManejaStock(p) {
+  return Number(p?.maneja_stock) !== 0;
+}
+
+function productoStockBase(p) {
+  return Number(p?.stock_base) || 0;
+}
+
+function productoStockBajo(p) {
+  if (!productoManejaStock(p)) return false;
+  const stock = productoStockBase(p);
+  return stock > 0.0001 && stock <= (Number(p.stock_minimo) || 0);
+}
+
+function productoSinStock(p) {
+  if (!productoManejaStock(p)) return false;
+  return productoStockBase(p) <= 0.0001;
+}
+
+function productoPorCaducar(p) {
+  if (!p || Number(p.maneja_caducidad) === 0) return false;
+  const lote = p.lote;
+  if (!lote?.fecha_caducidad) return false;
+  const cantidadLote = Number(lote.cantidad_disponible);
+  const hayStock = Number.isFinite(cantidadLote)
+    ? cantidadLote > 0
+    : productoStockBase(p) > 0;
+  if (!hayStock) return false;
+  const fecha = new Date(`${lote.fecha_caducidad}T00:00:00`);
+  if (Number.isNaN(fecha.getTime())) return false;
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const diasRestantes = Math.ceil((fecha.getTime() - hoy.getTime()) / 86400000);
+  const diasAviso = Number(p.dias_alerta_caducidad) > 0 ? Number(p.dias_alerta_caducidad) : 30;
+  return diasRestantes <= diasAviso;
+}
+
+function contarFiltrosProductosActivos() {
+  return (
+    (filtrosProductos.porCaducar ? 1 : 0) +
+    (filtrosProductos.stockBajo ? 1 : 0) +
+    (filtrosProductos.sinStock ? 1 : 0)
+  );
+}
+
+function actualizarBotonFiltrosProductos() {
+  if (!botonFiltrosProductos) return;
+  const activos = contarFiltrosProductosActivos();
+  botonFiltrosProductos.classList.toggle("conFiltros", activos > 0);
+  if (filtrosProductosBadge) {
+    filtrosProductosBadge.textContent = String(activos);
+    filtrosProductosBadge.hidden = activos === 0;
+  }
+  const etiqueta =
+    activos > 0 ? `Filtros de productos (${activos} activos)` : "Filtros de productos";
+  botonFiltrosProductos.setAttribute("aria-label", etiqueta);
+  botonFiltrosProductos.title = etiqueta;
+}
+
+function abrirPanelFiltrosProductos() {
+  if (!panelFiltrosProductos || !botonFiltrosProductos) return;
+  panelFiltrosProductos.hidden = false;
+  botonFiltrosProductos.setAttribute("aria-expanded", "true");
+  window.setTimeout(() => {
+    const primero = panelFiltrosProductos.querySelector("input");
+    window.enfocarCampoAutomatico?.(primero || panelFiltrosProductos, {
+      preventScroll: true,
+    });
+  }, 0);
+}
+
+function cerrarPanelFiltrosProductos({ enfocarBoton = false } = {}) {
+  if (!panelFiltrosProductos) return;
+  panelFiltrosProductos.hidden = true;
+  botonFiltrosProductos?.setAttribute("aria-expanded", "false");
+  if (enfocarBoton) botonFiltrosProductos?.focus({ preventScroll: true });
+}
+
 function obtenerProductosVisibles() {
   const texto = busqueda.trim().toLowerCase();
   const mostrarInactivos = Boolean(mostrarInactivosCheckbox?.checked);
   const base = mostrarInactivos
     ? productos.filter((p) => Number(p.activo) === 0)
     : productos.filter((p) => Number(p.activo) !== 0);
-  const filtrados = texto
-    ? base.filter((p) => textoProducto(p).includes(texto))
-    : base;
+  const filtrados = base.filter((p) => {
+    if (texto && !textoProducto(p).includes(texto)) return false;
+    if (filtrosProductos.porCaducar && !productoPorCaducar(p)) return false;
+    if (filtrosProductos.stockBajo && !productoStockBajo(p)) return false;
+    if (filtrosProductos.sinStock && !productoSinStock(p)) return false;
+    return true;
+  });
 
   const compararAlfabetico = (a, b) =>
     String(a.nombre_completo ?? "").localeCompare(String(b.nombre_completo ?? ""), "es", {
@@ -986,6 +1081,8 @@ function renderizarLista() {
       aviso.textContent = mostrarInactivos
         ? "No hay productos dados de baja."
         : "No hay productos activos. Activa «Mostrar dados de baja» para ver los productos dados de baja.";
+    } else if (contarFiltrosProductosActivos() > 0) {
+      aviso.textContent = "No hay productos que coincidan con los filtros seleccionados.";
     } else if (mostrarInactivos) {
       aviso.textContent = "No hay productos dados de baja que coincidan con la búsqueda.";
     } else {
@@ -1363,6 +1460,69 @@ document.addEventListener("keydown", (evento) => {
 
 // Mostrar u ocultar los productos dados de baja
 mostrarInactivosCheckbox?.addEventListener("change", renderizarLista);
+
+// Filtros de productos en botón desplegable (caducidad y stock)
+function sincronizarFiltrosProductosDesdeControles() {
+  filtrosProductos.porCaducar = Boolean(filtroPorCaducarCheckbox?.checked);
+  filtrosProductos.stockBajo = Boolean(filtroStockBajoCheckbox?.checked);
+  filtrosProductos.sinStock = Boolean(filtroSinStockCheckbox?.checked);
+}
+
+[botonFiltrosProductos].forEach((boton) => {
+  boton?.addEventListener("click", (evento) => {
+    evento.stopPropagation();
+    if (!panelFiltrosProductos) return;
+    if (panelFiltrosProductos.hidden) abrirPanelFiltrosProductos();
+    else cerrarPanelFiltrosProductos();
+  });
+});
+
+[
+  [filtroPorCaducarCheckbox, "porCaducar"],
+  [filtroStockBajoCheckbox, "stockBajo"],
+  [filtroSinStockCheckbox, "sinStock"],
+].forEach(([control, clave]) => {
+  control?.addEventListener("change", () => {
+    filtrosProductos[clave] = Boolean(control.checked);
+    actualizarBotonFiltrosProductos();
+    renderizarLista();
+  });
+});
+
+filtrosProductosLimpiar?.addEventListener("click", () => {
+  [filtroPorCaducarCheckbox, filtroStockBajoCheckbox, filtroSinStockCheckbox].forEach(
+    (control) => {
+      if (control) control.checked = false;
+    }
+  );
+  sincronizarFiltrosProductosDesdeControles();
+  actualizarBotonFiltrosProductos();
+  renderizarLista();
+});
+
+filtrosProductosListo?.addEventListener("click", () => {
+  cerrarPanelFiltrosProductos({ enfocarBoton: true });
+});
+
+document.addEventListener("click", (evento) => {
+  if (!panelFiltrosProductos || panelFiltrosProductos.hidden) return;
+  const objetivo = evento.target instanceof Node ? evento.target : null;
+  if (!objetivo) return;
+  if (panelFiltrosProductos.contains(objetivo) || botonFiltrosProductos?.contains(objetivo)) {
+    return;
+  }
+  cerrarPanelFiltrosProductos();
+});
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Escape" || !panelFiltrosProductos || panelFiltrosProductos.hidden) {
+    return;
+  }
+  evento.preventDefault();
+  cerrarPanelFiltrosProductos({ enfocarBoton: true });
+});
+
+actualizarBotonFiltrosProductos();
 
 // ------------------------------------------------------------
 // SECCIÓN 2: catálogos del formulario

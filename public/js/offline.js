@@ -34,6 +34,10 @@
   let temporizadorSync = null;
   let temporizadorReintento = null;
   let bannerEl = null;
+  let panelOfflineEl = null;
+  let panelOfflineFondo = null;
+  let renderPanelTemporizador = null;
+  let renderPanelSeq = 0;
   let estilosListos = false;
   let sesionExpiradaSync = false;
 
@@ -610,6 +614,14 @@
       }
       #posOfflineBanner[hidden] { display: none !important; }
       #posOfflineBanner.icono {
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .posOfflineBotonIcono {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -621,8 +633,14 @@
         background-color: var(--peligroFondoSuave, #4a1616);
         color: var(--peligroTexto, #ffd9d9);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+        pointer-events: auto;
       }
-      #posOfflineBanner.icono svg {
+      .posOfflineBotonIcono:focus-visible {
+        outline: 2px solid var(--peligro, #ff6b6b);
+        outline-offset: 2px;
+      }
+      .posOfflineBotonIcono svg {
         display: block;
         width: 19px;
         height: 19px;
@@ -634,6 +652,208 @@
           top: calc(env(safe-area-inset-top, 0px) + 10px);
           transform: none;
         }
+      }
+      #posOfflinePanelFondo {
+        position: fixed;
+        inset: 0;
+        z-index: 140;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background-color: rgba(var(--sombraRgb, 0, 0, 0), 0.32);
+      }
+      #posOfflinePanelFondo[hidden],
+      #posOfflinePanel[hidden] { display: none !important; }
+      .posOfflinePanel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 141;
+        box-sizing: border-box;
+        width: 100%;
+        max-height: 78vh;
+        padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        border: 0;
+        border-top: 1px solid var(--lineas, #d0d0d0);
+        border-radius: 16px 16px 0 0;
+        background-color: var(--primary, #ffffff);
+        color: var(--colorOscuro, #111111);
+        box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.32);
+        font-family: inherit;
+      }
+      @media (min-width: 641px) {
+        .posOfflinePanel {
+          left: auto;
+          right: 12px;
+          bottom: auto;
+          top: calc(env(safe-area-inset-top, 0px) + 52px);
+          width: 320px;
+          max-height: min(72vh, 460px);
+          padding: 14px;
+          border: 1px solid var(--lineas, #d0d0d0);
+          border-radius: 14px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+        }
+      }
+      .posOfflinePanelHeader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      .posOfflinePanelTitulo {
+        font-size: 0.95rem;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+      .posOfflinePanelCerrar {
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid var(--lineas, #d0d0d0);
+        border-radius: 50%;
+        background-color: transparent;
+        color: inherit;
+        font-family: inherit;
+        font-size: 1.2rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .posOfflinePanelEstado {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+      .posOfflinePanelPunto {
+        flex: 0 0 auto;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #d9534f;
+      }
+      .posOfflinePanelPunto.enLinea { background-color: #2e9e5b; }
+      .posOfflinePanelStats {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .posOfflinePanelStat {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background-color: rgba(var(--lineasRgb, 128, 128, 128), 0.14);
+      }
+      .posOfflinePanelStatLabel {
+        overflow: hidden;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        opacity: 0.7;
+      }
+      .posOfflinePanelStatValor {
+        font-size: 1rem;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .posOfflinePanelSync {
+        margin-bottom: 9px;
+        font-size: 0.74rem;
+        opacity: 0.7;
+      }
+      .posOfflinePanelListaTitulo {
+        margin-bottom: 4px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        opacity: 0.7;
+      }
+      .posOfflinePanelLista {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 150px;
+        margin-bottom: 10px;
+        overflow-y: auto;
+      }
+      .posOfflinePanelVacio {
+        margin-bottom: 10px;
+        font-size: 0.8rem;
+        opacity: 0.65;
+      }
+      .posOfflinePanelFila {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--lineas, #d0d0d0);
+        border-radius: 8px;
+        font-size: 0.78rem;
+      }
+      .posOfflinePanelFilaInfo {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .posOfflinePanelFilaFolio {
+        overflow: hidden;
+        font-weight: 700;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .posOfflinePanelFilaError {
+        overflow: hidden;
+        color: #c62828;
+        font-size: 0.7rem;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .posOfflinePanelFilaMonto {
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .posOfflinePanelAcciones {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
+      }
+      .posOfflinePanelBoton {
+        min-height: 42px;
+        padding: 6px 10px;
+        border: 1px solid var(--colorOscuro, #111111);
+        border-radius: 10px;
+        background-color: var(--primary, #ffffff);
+        color: var(--colorOscuro, #111111);
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 700;
+        line-height: 1.15;
+        cursor: pointer;
+      }
+      .posOfflinePanelBoton.primario {
+        background-color: var(--colorOscuro, #111111);
+        color: var(--primary, #ffffff);
+      }
+      .posOfflinePanelBoton:disabled {
+        cursor: default;
+        opacity: 0.4;
       }
       #posOfflineBanner.aviso {
         width: max-content;
@@ -699,6 +919,12 @@
     bannerEl.setAttribute("role", "status");
     bannerEl.setAttribute("aria-live", "polite");
     bannerEl.hidden = true;
+    bannerEl.addEventListener("click", (evento) => {
+      const objetivo = evento.target instanceof Element ? evento.target : null;
+      if (!objetivo?.closest(".posOfflineBotonIcono")) return;
+      evento.stopPropagation();
+      alternarPanelOffline();
+    });
     document.body.appendChild(bannerEl);
     return bannerEl;
   }
@@ -715,10 +941,10 @@
     } else if (progresoPaquete) {
       contenido = progresoPaquete;
       clase = "aviso preparando";
-    } else if (!conexion) {
-      contenido = `${SVG_WIFI_OFF}<span class="posOfflineTextoOculto">Sin conexión</span>`;
+    } else if (!conexion || ventasPendientesCache > 0) {
+      const etiquetaBoton = !conexion ? "Ver estado sin conexión" : "Ver ventas pendientes";
+      contenido = `<button type="button" class="posOfflineBotonIcono" aria-label="${etiquetaBoton}" title="${etiquetaBoton}">${SVG_WIFI_OFF}</button>`;
       clase = "icono";
-      etiqueta = "Sin conexión";
     }
     if (!contenido) {
       el.hidden = true;
@@ -726,6 +952,7 @@
       el.className = "posOfflineBanner";
       el.removeAttribute("title");
       el.removeAttribute("aria-label");
+      programarRenderPanelOffline();
       return;
     }
     el.innerHTML = contenido;
@@ -738,6 +965,190 @@
       el.removeAttribute("title");
       el.removeAttribute("aria-label");
     }
+    programarRenderPanelOffline();
+  }
+
+  function escaparHtmlOffline(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, (caracter) => {
+      if (caracter === "&") return "&amp;";
+      if (caracter === "<") return "&lt;";
+      if (caracter === ">") return "&gt;";
+      if (caracter === '"') return "&quot;";
+      return "&#39;";
+    });
+  }
+
+  function formatearFechaSincronizacion(ms) {
+    if (!ms) return "sin descarga";
+    const fecha = new Date(Number(ms));
+    if (Number.isNaN(fecha.getTime())) return "sin descarga";
+    const hoy = new Date();
+    const dos = (valor) => String(valor).padStart(2, "0");
+    const hora = `${dos(fecha.getHours())}:${dos(fecha.getMinutes())}`;
+    const mismaFecha =
+      fecha.getFullYear() === hoy.getFullYear() &&
+      fecha.getMonth() === hoy.getMonth() &&
+      fecha.getDate() === hoy.getDate();
+    return mismaFecha
+      ? `Hoy ${hora}`
+      : `${dos(fecha.getDate())}/${dos(fecha.getMonth() + 1)} ${hora}`;
+  }
+
+  function asegurarPanelOffline() {
+    if (panelOfflineEl && document.body?.contains(panelOfflineEl)) return;
+    if (!document.body) return;
+    inyectarEstilos();
+    panelOfflineFondo = document.createElement("div");
+    panelOfflineFondo.id = "posOfflinePanelFondo";
+    panelOfflineFondo.hidden = true;
+    panelOfflineFondo.addEventListener("click", cerrarPanelOffline);
+    panelOfflineEl = document.createElement("section");
+    panelOfflineEl.id = "posOfflinePanel";
+    panelOfflineEl.className = "posOfflinePanel";
+    panelOfflineEl.setAttribute("role", "dialog");
+    panelOfflineEl.setAttribute("aria-modal", "true");
+    panelOfflineEl.setAttribute("aria-label", "Estado de Caja");
+    panelOfflineEl.hidden = true;
+    panelOfflineEl.addEventListener("click", (evento) => {
+      const boton =
+        evento.target instanceof Element
+          ? evento.target.closest("button[data-accion]")
+          : null;
+      if (!boton) return;
+      const accion = boton.getAttribute("data-accion");
+      if (accion === "cerrar") cerrarPanelOffline();
+      else if (accion === "reintentar") reintentarDesdePanelOffline();
+      else if (accion === "actualizar") actualizarCatalogoDesdePanelOffline();
+    });
+    document.body.append(panelOfflineFondo, panelOfflineEl);
+    document.addEventListener(
+      "keydown",
+      (evento) => {
+        if (evento.key !== "Escape" || !panelOfflineEl || panelOfflineEl.hidden) return;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        cerrarPanelOffline();
+      },
+      true
+    );
+  }
+
+  function programarRenderPanelOffline() {
+    if (!panelOfflineEl || panelOfflineEl.hidden) return;
+    if (renderPanelTemporizador) return;
+    renderPanelTemporizador = window.setTimeout(() => {
+      renderPanelTemporizador = null;
+      renderizarPanelOffline();
+    }, 60);
+  }
+
+  async function renderizarPanelOffline() {
+    if (!panelOfflineEl || panelOfflineEl.hidden) return;
+    const secuencia = ++renderPanelSeq;
+    const [ventas, paquete, catalogo] = await Promise.all([
+      ventasTodas().catch(() => []),
+      kvGet(KV_PAQUETE).catch(() => null),
+      kvGet(KV_CATALOGO).catch(() => null),
+    ]);
+    if (secuencia !== renderPanelSeq || !panelOfflineEl || panelOfflineEl.hidden) return;
+    const slug = slugNegocioActual();
+    const pendientes = (ventas || [])
+      .filter(
+        (venta) =>
+          venta &&
+          venta.negocio_slug === slug &&
+          (venta.estado === "pendiente" || venta.estado === "error")
+      )
+      .sort((a, b) => (Number(a.creada_en) || 0) - (Number(b.creada_en) || 0));
+    const errores = pendientes.filter((venta) => venta.estado === "error").length;
+    const porSincronizar = pendientes.filter((venta) => venta.estado !== "error").length;
+    const totalEfectivo = pendientes.reduce((suma, venta) => suma + (Number(venta.total) || 0), 0);
+    const actualizado = paquete?.preparado_en || catalogo?.guardado_en || null;
+    const estadoTexto = conexion ? "En línea" : "Sin conexión";
+    const filas = pendientes
+      .map((venta) => {
+        const hora = String(venta.fecha_local || "").slice(11, 16) || "--:--";
+        const secuenciaFolio = String(venta.folio_local || "").split("-").pop() || "";
+        const esError = venta.estado === "error";
+        const etiqueta = `#${escaparHtmlOffline(secuenciaFolio || "—")} · ${escaparHtmlOffline(hora)}`;
+        const monto = `$${(Number(venta.total) || 0).toFixed(2)}`;
+        return `<div class="posOfflinePanelFila">
+          <div class="posOfflinePanelFilaInfo">
+            <span class="posOfflinePanelFilaFolio">${etiqueta}</span>
+            ${esError ? `<span class="posOfflinePanelFilaError" title="${escaparHtmlOffline(venta.ultimo_error || "Revisar venta")}">Requiere revisión</span>` : ""}
+          </div>
+          <span class="posOfflinePanelFilaMonto">${monto}</span>
+        </div>`;
+      })
+      .join("");
+    const sinConexion = !conexion;
+    panelOfflineEl.innerHTML = `
+      <div class="posOfflinePanelHeader">
+        <div class="posOfflinePanelTitulo">${conexion ? "Caja en línea" : "Caja sin conexión"}</div>
+        <button type="button" class="posOfflinePanelCerrar" data-accion="cerrar" aria-label="Cerrar" title="Cerrar">×</button>
+      </div>
+      <div class="posOfflinePanelEstado">
+        <span class="posOfflinePanelPunto${conexion ? " enLinea" : ""}"></span>
+        <span>${estadoTexto}${errores ? ` · ${errores} por revisar` : ""}</span>
+      </div>
+      <div class="posOfflinePanelStats">
+        <div class="posOfflinePanelStat">
+          <span class="posOfflinePanelStatLabel">Pendientes</span>
+          <span class="posOfflinePanelStatValor">${pendientes.length}</span>
+        </div>
+        <div class="posOfflinePanelStat">
+          <span class="posOfflinePanelStatLabel">Efectivo pendiente</span>
+          <span class="posOfflinePanelStatValor">$${totalEfectivo.toFixed(2)}</span>
+        </div>
+      </div>
+      <div class="posOfflinePanelSync">Catálogo actualizado: ${escaparHtmlOffline(
+        formatearFechaSincronizacion(actualizado)
+      )}</div>
+      <div class="posOfflinePanelListaTitulo">Ventas pendientes</div>
+      ${
+        pendientes.length
+          ? `<div class="posOfflinePanelLista">${filas}</div>`
+          : '<div class="posOfflinePanelVacio">Sin ventas pendientes</div>'
+      }
+      <div class="posOfflinePanelAcciones">
+        <button type="button" class="posOfflinePanelBoton" data-accion="reintentar" ${
+          sinConexion || sincronizando || porSincronizar === 0 ? "disabled" : ""
+        }>${sincronizando ? "Sincronizando…" : "Reintentar"}</button>
+        <button type="button" class="posOfflinePanelBoton primario" data-accion="actualizar" ${
+          sinConexion || preparandoPromesa ? "disabled" : ""
+        }>${conexion && preparandoPromesa ? "Actualizando…" : "Actualizar catálogo"}</button>
+      </div>`;
+  }
+
+  async function abrirPanelOffline() {
+    asegurarPanelOffline();
+    if (!panelOfflineEl) return;
+    panelOfflineFondo.hidden = false;
+    panelOfflineEl.hidden = false;
+    await renderizarPanelOffline();
+  }
+
+  function cerrarPanelOffline() {
+    if (panelOfflineEl) panelOfflineEl.hidden = true;
+    if (panelOfflineFondo) panelOfflineFondo.hidden = true;
+  }
+
+  function alternarPanelOffline() {
+    if (panelOfflineEl && !panelOfflineEl.hidden) cerrarPanelOffline();
+    else abrirPanelOffline();
+  }
+
+  async function reintentarDesdePanelOffline() {
+    if (!conexion || sincronizando) return;
+    await sincronizarPendientes({ silencioso: false });
+    programarRenderPanelOffline();
+  }
+
+  async function actualizarCatalogoDesdePanelOffline() {
+    if (!conexion || preparandoPromesa) return;
+    programarRenderPanelOffline();
+    await prepararPaqueteOffline();
+    programarRenderPanelOffline();
   }
 
   function notificar(texto, tipo = "info", duracion = 3800) {

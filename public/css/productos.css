@@ -143,10 +143,167 @@ body.modalAbierto {
 }
 
 .productosControles {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin: 14px 0 10px;
+}
+
+.botonFiltrosProductos {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.82rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.botonFiltrosProductos:hover {
+  background-color: var(--buscadorFondo);
+}
+
+.botonFiltrosProductos:focus-visible {
+  outline: 2px solid var(--colorOscuro);
+  outline-offset: 1px;
+}
+
+.botonFiltrosProductos.conFiltros {
+  border-color: var(--colorOscuro);
+}
+
+.botonFiltrosProductos[aria-expanded="true"] {
+  background-color: var(--colorOscuro);
+  border-color: var(--colorOscuro);
+  color: var(--primary);
+}
+
+.filtrosProductosIcono {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.filtrosProductosBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.botonFiltrosProductos[aria-expanded="true"] .filtrosProductosBadge {
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+}
+
+.filtrosProductosBadge[hidden] {
+  display: none !important;
+}
+
+.panelFiltrosProductos {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 45;
+  width: min(250px, calc(100vw - 28px));
+  padding: 10px 12px;
+  border: 1px solid var(--lineas);
+  border-radius: 12px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  box-shadow: 0 12px 32px rgba(var(--sombraRgb), 0.35);
+}
+
+.panelFiltrosProductos[hidden] {
+  display: none !important;
+}
+
+.filtrosProductosTitulo {
+  margin-bottom: 4px;
+  color: var(--textoSuave);
+  font-size: 0.72rem;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.filtroProductoCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.filtroProductoCheck:hover {
+  background-color: var(--secundary);
+}
+
+.filtroProductoCheck input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--colorOscuro);
+}
+
+.filtrosProductosAcciones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--lineasRgb), 0.35);
+}
+
+.filtrosProductosLimpiar {
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.filtrosProductosLimpiar:hover {
+  background-color: var(--secundary);
+}
+
+.filtrosProductosListo {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--colorOscuro);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
 }
 
 .productosControles .buscador {
@@ -2528,11 +2685,16 @@ html[data-tema="galaxia"] .productoPreviewGrid {
   /* Orden compacto: selector en lugar de la fila de botones */
   body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     padding-bottom: 0;
-    overflow: visible;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos::-webkit-scrollbar {
+    display: none;
   }
 
   body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos .ordenEtiqueta,
@@ -2560,5 +2722,49 @@ html[data-tema="galaxia"] .productoPreviewGrid {
     padding: 4px 8px;
     font-size: 0.76rem;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 700px) {
+  .ordenControlesProductos .ordenSelect {
+    flex: 1 1 70px;
+  }
+
+  .textoMostrarInactivos {
+    display: none;
+  }
+
+  .botonFiltrosProductos {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+  }
+
+  .filtrosProductosTexto {
+    display: none;
+  }
+
+  .filtrosProductosBadge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    border: 2px solid var(--primary);
+    font-size: 0.62rem;
+  }
+
+  .panelFiltrosProductos {
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: min(60vh, 320px);
+    overflow-y: auto;
+  }
+
+  .filtroProductoCheck {
+    min-height: 40px;
   }
 }

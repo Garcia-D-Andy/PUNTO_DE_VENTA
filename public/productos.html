@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-vertical" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-preview-lateral-2" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-filtros-productos-2" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -150,10 +150,61 @@
               <button class="ordenBoton activo" type="button" data-orden="alfabetico">Alfabético (A-Z)</button>
               <button class="ordenBoton" type="button" data-orden="sku">Número de SKU</button>
               <button class="ordenBoton" type="button" data-orden="populares">Populares (ventas)</button>
+              <button
+                type="button"
+                class="botonFiltrosProductos"
+                id="botonFiltrosProductos"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="panelFiltrosProductos"
+                aria-label="Filtros de productos"
+                title="Filtros de productos"
+              >
+                <svg class="filtrosProductosIcono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M3 5h18l-7 8v5l-4 2v-7L3 5z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span class="filtrosProductosTexto">Filtros</span>
+                <span class="filtrosProductosBadge" id="filtrosProductosBadge" hidden>0</span>
+              </button>
               <label class="checkMostrarInactivos" title="Mostrar solo los productos dados de baja (desactivados)">
                 <input type="checkbox" id="mostrarInactivos" />
-                <span>Mostrar dados de baja</span>
+                <span><span class="textoMostrarInactivos">Mostrar </span>dados de baja</span>
               </label>
+            </div>
+            <div
+              class="panelFiltrosProductos"
+              id="panelFiltrosProductos"
+              role="dialog"
+              aria-label="Filtros de productos"
+              hidden
+            >
+              <div class="filtrosProductosTitulo">Filtros</div>
+              <label class="filtroProductoCheck">
+                <input type="checkbox" id="filtroPorCaducar" />
+                <span>Por caducar</span>
+              </label>
+              <label class="filtroProductoCheck">
+                <input type="checkbox" id="filtroStockBajo" />
+                <span>Stock bajo</span>
+              </label>
+              <label class="filtroProductoCheck">
+                <input type="checkbox" id="filtroSinStock" />
+                <span>Sin stock</span>
+              </label>
+              <div class="filtrosProductosAcciones">
+                <button type="button" class="filtrosProductosLimpiar" id="filtrosProductosLimpiar">
+                  Limpiar
+                </button>
+                <button type="button" class="filtrosProductosListo" id="filtrosProductosListo">
+                  Listo
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1197,7 +1248,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-preview-lateral-2"></script>
+    <script src="js/productos.js?v=20261227-filtros-productos-2"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>
