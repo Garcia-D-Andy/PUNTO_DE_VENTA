@@ -538,11 +538,17 @@ function crearItemProducto(p) {
   const productoActivo = Number(p.activo) !== 0;
   item.className = `productoItem${productoActivo ? "" : " productoInactivo"}`;
 
-  // Imagen
+  // Imagen: usa la del producto o, si no tiene, la primera presentación con imagen
+  const imagenProducto =
+    p.imagen_url ||
+    (Array.isArray(p.presentaciones)
+      ? p.presentaciones.find((pr) => pr.imagen_url)?.imagen_url
+      : "") ||
+    null;
   const contenedorImagen = document.createElement("div");
   contenedorImagen.className = "productoImagen";
   contenedorImagen.appendChild(
-    crearImagen(p.imagen_url, p.nombre_completo ?? p.nombre, "")
+    crearImagen(imagenProducto, p.nombre_completo ?? p.nombre, "")
   );
 
   // Información principal
