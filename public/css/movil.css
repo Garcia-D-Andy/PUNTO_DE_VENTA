@@ -2959,6 +2959,7 @@ body.appConNavegacion {
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
+    gap: 10px;
     width: 100%;
     min-height: 46px;
     margin: 0 auto 2px;
@@ -2970,10 +2971,30 @@ body.appConNavegacion {
 
   .navMasLogo img {
     display: block;
+    flex: 0 1 auto;
     width: auto;
+    min-width: 0;
     max-width: min(230px, 76%);
     max-height: 50px;
     object-fit: contain;
+  }
+
+  .navMasLogoConCambiador img {
+    max-width: min(200px, 56%);
+  }
+
+  .navMasLogo .cambiadorNegocio,
+  .navMasLogo .cambiadorEnMenuMovil {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+  }
+
+  .navMasLogo .cambiadorOpcion {
+    height: 30px;
+    min-width: 56px;
+    padding: 0 10px;
+    font-size: 0.82rem;
   }
 }
 

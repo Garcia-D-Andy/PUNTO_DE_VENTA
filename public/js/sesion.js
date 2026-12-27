@@ -1059,32 +1059,80 @@
     // En Caja se coloca arriba a la derecha, junto a "Pantalla cliente".
     const botonPantalla = document.querySelector("#botonPantallaCliente");
     const barraVenta = botonPantalla?.parentElement || null;
+    let destinoEscritorio = null;
+    let destinoEsBarraVenta = false;
     if (barraVenta) {
       contenedor.classList.add("cambiadorEnBarraVenta");
       barraVenta.appendChild(contenedor);
-      return;
+      destinoEscritorio = barraVenta;
+      destinoEsBarraVenta = true;
+    } else {
+      // En las demás páginas, arriba a la derecha de la cabecera.
+      const header =
+        document.querySelector("main header, main .productosHeader, main .comprasHeader") ||
+        document.querySelector("header");
+      if (header) {
+        const hijos = [...header.children];
+        const bloqueTitulo =
+          hijos.find((hijo) => hijo.querySelector("h1")) || hijos[0] || null;
+        const acciones = hijos.filter((hijo) => hijo !== bloqueTitulo);
+        const grupoDerecha = document.createElement("div");
+        grupoDerecha.className = "cabeceraDerechaConCambiador";
+        if (acciones.length === 0) grupoDerecha.classList.add("soloCambiador");
+        acciones.forEach((accion) => grupoDerecha.appendChild(accion));
+        grupoDerecha.appendChild(contenedor);
+        header.appendChild(grupoDerecha);
+        destinoEscritorio = grupoDerecha;
+      } else {
+        contenedor.classList.add("cambiadorFlotante");
+        document.body.appendChild(contenedor);
+      }
     }
 
-    // En las demás páginas, arriba a la derecha de la cabecera.
-    const header =
-      document.querySelector("main header, main .productosHeader, main .comprasHeader") ||
-      document.querySelector("header");
-    if (header) {
-      const hijos = [...header.children];
-      const bloqueTitulo =
-        hijos.find((hijo) => hijo.querySelector("h1")) || hijos[0] || null;
-      const acciones = hijos.filter((hijo) => hijo !== bloqueTitulo);
-      const grupoDerecha = document.createElement("div");
-      grupoDerecha.className = "cabeceraDerechaConCambiador";
-      if (acciones.length === 0) grupoDerecha.classList.add("soloCambiador");
-      acciones.forEach((accion) => grupoDerecha.appendChild(accion));
-      grupoDerecha.appendChild(contenedor);
-      header.appendChild(grupoDerecha);
-      return;
+    // En móvil se mueve dentro del menú, junto al logo del negocio.
+    // En tableta/escritorio regresa a la cabecera (o a la barra de Caja).
+    const mediaCambiadorMovil = window.matchMedia("(max-width: 640px)");
+    const reubicarCambiador = () => {
+      const logoMenu = document.querySelector("#menuMasNavegacion .navMasLogo");
+      if (mediaCambiadorMovil.matches && logoMenu) {
+        if (contenedor.parentElement !== logoMenu) logoMenu.appendChild(contenedor);
+        contenedor.classList.remove("cambiadorFlotante");
+        contenedor.classList.remove("cambiadorEnBarraVenta");
+        contenedor.classList.add("cambiadorEnMenuMovil");
+        logoMenu.classList.add("navMasLogoConCambiador");
+        logoMenu.classList.remove("navMasLogoVacio");
+        logoMenu.removeAttribute("aria-hidden");
+        return;
+      }
+      contenedor.classList.remove("cambiadorEnMenuMovil");
+      if (logoMenu) {
+        logoMenu.classList.remove("navMasLogoConCambiador");
+        if (!logoMenu.querySelector("img")) {
+          logoMenu.classList.add("navMasLogoVacio");
+          logoMenu.setAttribute("aria-hidden", "true");
+        } else {
+          logoMenu.classList.remove("navMasLogoVacio");
+          logoMenu.removeAttribute("aria-hidden");
+        }
+      }
+      if (destinoEscritorio) {
+        contenedor.classList.toggle("cambiadorEnBarraVenta", destinoEsBarraVenta);
+        if (contenedor.parentElement !== destinoEscritorio) {
+          destinoEscritorio.appendChild(contenedor);
+        }
+      } else {
+        contenedor.classList.add("cambiadorFlotante");
+        if (contenedor.parentElement !== document.body) {
+          document.body.appendChild(contenedor);
+        }
+      }
+    };
+    reubicarCambiador();
+    if (typeof mediaCambiadorMovil.addEventListener === "function") {
+      mediaCambiadorMovil.addEventListener("change", reubicarCambiador);
+    } else if (typeof mediaCambiadorMovil.addListener === "function") {
+      mediaCambiadorMovil.addListener(reubicarCambiador);
     }
-
-    contenedor.classList.add("cambiadorFlotante");
-    document.body.appendChild(contenedor);
   }
 
   async function iniciarSesionUI() {
