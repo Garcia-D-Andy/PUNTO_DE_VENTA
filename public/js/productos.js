@@ -56,8 +56,12 @@ const presentacionesContenedor = document.querySelector("#presentacionesContened
 const btnAgregarPresentacion = document.querySelector("#agregarPresentacion");
 let contadorClavesPresentacion = 0;
 const manejaStockCheckbox = document.querySelector("#manejaStock");
+const manejaCaducidadCheckbox = document.querySelector("#manejaCaducidad");
 const esGranelCheckbox = document.querySelector("#esGranel");
 const textoManejaStock = document.querySelector("#textoManejaStock");
+const textoManejaCaducidad = document.querySelector("#textoManejaCaducidad");
+const filaAvisoCaducidad = document.querySelector("#filaAvisoCaducidad");
+const campoFechaCaducidadLote = document.querySelector("#campoFechaCaducidadLote");
 const seccionPresentaciones = document.querySelector("#seccionPresentaciones");
 const seccionGranel = document.querySelector("#seccionGranel");
 const seccionInventario = document.querySelector("#seccionInventario");
@@ -583,6 +587,10 @@ function crearItemProducto(p) {
   meta.title = meta.textContent;
 
   const manejaStock = Number(p.maneja_stock) !== 0;
+  const manejaCaducidad =
+    p.maneja_caducidad === undefined || p.maneja_caducidad === null
+      ? true
+      : Number(p.maneja_caducidad) !== 0;
   const esGranel = Number(p.es_granel) === 1;
   const stockBase = Number(p.stock_base) || 0;
 
@@ -726,18 +734,20 @@ function crearItemProducto(p) {
       datos.appendChild(kit);
     });
 
-    // Días de aviso de caducidad configurados para el producto
-    const aviso = document.createElement("div");
-    aviso.className = "datoProducto";
-    aviso.title = `Se avisará ${p.dias_alerta_caducidad ?? 30} días antes de que caduque un lote`;
-    const avisoLabel = document.createElement("span");
-    avisoLabel.className = "datoLabel";
-    avisoLabel.textContent = "Aviso caducidad";
-    const avisoValor = document.createElement("span");
-    avisoValor.className = "datoValor";
-    avisoValor.textContent = `${p.dias_alerta_caducidad ?? 30} días`;
-    aviso.append(avisoLabel, avisoValor);
-    datos.appendChild(aviso);
+    // Días de aviso de caducidad configurados para el producto (solo si maneja caducidad)
+    if (manejaCaducidad) {
+      const aviso = document.createElement("div");
+      aviso.className = "datoProducto";
+      aviso.title = `Se avisará ${p.dias_alerta_caducidad ?? 30} días antes de que caduque un lote`;
+      const avisoLabel = document.createElement("span");
+      avisoLabel.className = "datoLabel";
+      avisoLabel.textContent = "Aviso caducidad";
+      const avisoValor = document.createElement("span");
+      avisoValor.className = "datoValor";
+      avisoValor.textContent = `${p.dias_alerta_caducidad ?? 30} días`;
+      aviso.append(avisoLabel, avisoValor);
+      datos.appendChild(aviso);
+    }
   } else {
     const sinStock = document.createElement("div");
     sinStock.className = "datoProducto";
@@ -1509,11 +1519,20 @@ function restablecerBotonConfirmar() {
 // Muestra/oculta los campos según "Manejar stock" y "Venta a granel"
 function actualizarControlesProducto() {
   const manejaStock = manejaStockCheckbox.checked;
+  const manejaCaducidad = manejaCaducidadCheckbox.checked;
   const esGranel = esGranelCheckbox.checked;
 
   textoManejaStock.textContent = manejaStock ? "Sí" : "No";
+  textoManejaCaducidad.textContent = manejaCaducidad ? "Sí" : "No";
+  filaAvisoCaducidad.hidden = !manejaCaducidad;
+  if (campoFechaCaducidadLote) campoFechaCaducidadLote.hidden = !manejaCaducidad;
 
   const elementos = formProducto.elements;
+  const campoDiasAlerta = elementos.dias_alerta_caducidad;
+  if (campoDiasAlerta) {
+    campoDiasAlerta.disabled = !manejaCaducidad;
+    campoDiasAlerta.required = manejaCaducidad;
+  }
   for (const nombre of [
     "stock_minimo",
     "stock_inicial",
@@ -1524,6 +1543,9 @@ function actualizarControlesProducto() {
   ]) {
     const campo = elementos[nombre];
     if (campo) campo.disabled = !manejaStock;
+  }
+  if (elementos.fecha_caducidad) {
+    elementos.fecha_caducidad.disabled = !manejaStock || !manejaCaducidad;
   }
 
   avisoSinStock.hidden = true;
@@ -1612,6 +1634,7 @@ modalConfirmarStock.addEventListener("click", (evento) => {
 });
 
 manejaStockCheckbox.addEventListener("change", manejarCambioManejaStock);
+manejaCaducidadCheckbox.addEventListener("change", actualizarControlesProducto);
 esGranelCheckbox.addEventListener("change", actualizarControlesProducto);
 
 function abrirModalAgregar() {
@@ -1719,6 +1742,10 @@ function abrirModalEdicion(producto) {
 
   manejaStockCheckbox.checked = Number(producto.maneja_stock) !== 0;
   manejaStockConfirmado = manejaStockCheckbox.checked;
+  manejaCaducidadCheckbox.checked =
+    producto.maneja_caducidad === undefined || producto.maneja_caducidad === null
+      ? true
+      : Number(producto.maneja_caducidad) !== 0;
   esGranelCheckbox.checked = Number(producto.es_granel) === 1;
   if (esGranelCheckbox.checked) {
     const presentacionBase = [...(producto.presentaciones ?? [])].sort(
@@ -1824,6 +1851,7 @@ function construirPayload() {
   }
 
   const manejaStock = manejaStockCheckbox.checked;
+  const manejaCaducidad = manejaCaducidadCheckbox.checked;
   const esGranel = esGranelCheckbox.checked;
 
   // No permitir cambiar a "Manejar stock = No" si aún hay existencias.
@@ -1887,17 +1915,20 @@ function construirPayload() {
     }
   }
 
-  const diasAlertaTexto = elementos.dias_alerta_caducidad.value.trim();
-  const diasAlertaCaducidad = diasAlertaTexto === "" ? 30 : Number(diasAlertaTexto);
-  if (
-    !Number.isInteger(diasAlertaCaducidad) ||
-    diasAlertaCaducidad < 1 ||
-    diasAlertaCaducidad > 3650
-  ) {
-    return {
-      error: "El aviso de caducidad debe ser un número entero de días entre 1 y 3650.",
-      campo: elementos.dias_alerta_caducidad,
-    };
+  let diasAlertaCaducidad = 30;
+  if (manejaCaducidad) {
+    const diasAlertaTexto = elementos.dias_alerta_caducidad.value.trim();
+    diasAlertaCaducidad = diasAlertaTexto === "" ? 30 : Number(diasAlertaTexto);
+    if (
+      !Number.isInteger(diasAlertaCaducidad) ||
+      diasAlertaCaducidad < 1 ||
+      diasAlertaCaducidad > 3650
+    ) {
+      return {
+        error: "El aviso de caducidad debe ser un número entero de días entre 1 y 3650.",
+        campo: elementos.dias_alerta_caducidad,
+      };
+    }
   }
 
   const presentaciones = [];
@@ -2070,18 +2101,22 @@ function construirPayload() {
       };
     }
 
-    fechaCaducidad = elementos.fecha_caducidad.value.trim();
-    if (fechaCaducidad) {
-      const hoy = new Date();
-      const hoyTexto = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(
-        hoy.getDate()
-      ).padStart(2, "0")}`;
-      if (fechaCaducidad < hoyTexto) {
-        return {
-          error: "La fecha de caducidad no puede ser anterior a hoy.",
-          campo: elementos.fecha_caducidad,
-        };
+    if (manejaCaducidad) {
+      fechaCaducidad = elementos.fecha_caducidad.value.trim();
+      if (fechaCaducidad) {
+        const hoy = new Date();
+        const hoyTexto = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(
+          hoy.getDate()
+        ).padStart(2, "0")}`;
+        if (fechaCaducidad < hoyTexto) {
+          return {
+            error: "La fecha de caducidad no puede ser anterior a hoy.",
+            campo: elementos.fecha_caducidad,
+          };
+        }
       }
+    } else {
+      fechaCaducidad = "";
     }
 
     proveedorLote = elementos.proveedor.value.trim() || null;
@@ -2123,6 +2158,7 @@ function construirPayload() {
       id_unidad_contenido: unidadContenido ? Number(unidadContenido) : null,
       stock_minimo: stockMinimo,
       dias_alerta_caducidad: diasAlertaCaducidad,
+      maneja_caducidad: manejaCaducidad,
       maneja_stock: manejaStock,
       es_granel: esGranel,
       // La imagen del producto ya no se captura en el formulario; en edición
@@ -2223,12 +2259,25 @@ function calcularCambios(original, nuevo) {
     }
   }
 
-  const diasAlertaOriginal = Number(original.dias_alerta_caducidad ?? 30);
-  const diasAlertaNuevo = Number(nuevo.dias_alerta_caducidad ?? 30);
-  if (diasAlertaOriginal !== diasAlertaNuevo) {
+  const manejaCaducidadOriginal =
+    original.maneja_caducidad === undefined || original.maneja_caducidad === null
+      ? true
+      : Number(original.maneja_caducidad) !== 0;
+  if (manejaCaducidadOriginal !== Boolean(nuevo.maneja_caducidad)) {
     cambios.push(
-      `Aviso de caducidad: ${diasAlertaOriginal} días antes → ${diasAlertaNuevo} días antes`
+      `Manejar caducidad: ${manejaCaducidadOriginal ? "Sí" : "No"} → ${
+        nuevo.maneja_caducidad ? "Sí" : "No"
+      }`
     );
+  }
+  if (manejaCaducidadOriginal && nuevo.maneja_caducidad) {
+    const diasAlertaOriginal = Number(original.dias_alerta_caducidad ?? 30);
+    const diasAlertaNuevo = Number(nuevo.dias_alerta_caducidad ?? 30);
+    if (diasAlertaOriginal !== diasAlertaNuevo) {
+      cambios.push(
+        `Aviso de caducidad: ${diasAlertaOriginal} días antes → ${diasAlertaNuevo} días antes`
+      );
+    }
   }
 
   const manejaStockOriginal = original.maneja_stock === undefined || Number(original.maneja_stock) !== 0;

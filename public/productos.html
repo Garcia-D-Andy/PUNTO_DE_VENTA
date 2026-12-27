@@ -218,7 +218,7 @@
                 </label>
               </div>
 
-              <div class="filaDos">
+              <div class="filaDos" id="filaAvisoCaducidad">
                 <label>
                   Aviso de caducidad (días antes de vencer) *
                   <input
@@ -242,6 +242,15 @@
                   </span>
                   <span class="controlSwitchTexto">
                     Manejar stock: <strong id="textoManejaStock">No</strong>
+                  </span>
+                </label>
+                <label class="controlSwitch" for="manejaCaducidad">
+                  <input type="checkbox" name="maneja_caducidad" id="manejaCaducidad" checked />
+                  <span class="controlSwitchPista" aria-hidden="true">
+                    <span class="controlSwitchPerilla"></span>
+                  </span>
+                  <span class="controlSwitchTexto">
+                    Manejar caducidad: <strong id="textoManejaCaducidad">Sí</strong>
                   </span>
                 </label>
                 <label class="controlSwitch" for="esGranel">
@@ -352,7 +361,7 @@
                 </label>
               </div>
 
-              <label>
+              <label id="campoFechaCaducidadLote">
                 Fecha de caducidad (opcional)
                 <input type="date" name="fecha_caducidad" />
               </label>

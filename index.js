@@ -2775,16 +2775,27 @@ function validarProducto(datos) {
     return { error: 'El stock mínimo debe ser un número mayor o igual a 0.' };
   }
 
+  // Manejar caducidad (interruptor por producto)
+  const manejaCaducidad = aBooleano(datos.maneja_caducidad, true);
+  if (manejaCaducidad === null) {
+    return { error: 'El valor de "Manejar caducidad" no es válido (usa Sí o No).' };
+  }
+
   // Días antes de la caducidad en que se debe avisar de este producto
   const diasAlertaVacio =
     datos.dias_alerta_caducidad === undefined ||
     datos.dias_alerta_caducidad === null ||
     datos.dias_alerta_caducidad === '';
-  const diasAlertaCaducidad = diasAlertaVacio ? 30 : Number(datos.dias_alerta_caducidad);
+  const diasAlertaCaducidad = manejaCaducidad
+    ? diasAlertaVacio
+      ? 30
+      : Number(datos.dias_alerta_caducidad)
+    : 30;
   if (
-    !Number.isInteger(diasAlertaCaducidad) ||
-    diasAlertaCaducidad < 1 ||
-    diasAlertaCaducidad > 3650
+    manejaCaducidad &&
+    (!Number.isInteger(diasAlertaCaducidad) ||
+      diasAlertaCaducidad < 1 ||
+      diasAlertaCaducidad > 3650)
   ) {
     return {
       error: 'El aviso de caducidad debe ser un número entero de días entre 1 y 3650.',
@@ -2929,6 +2940,7 @@ function validarProducto(datos) {
       idUnidadContenido,
       stockMinimo: manejaStock ? redondear(stockMinimo, 3) : 0,
       diasAlertaCaducidad,
+      manejaCaducidad,
       manejaStock,
       esGranel,
       imagenUrl,
@@ -3169,6 +3181,7 @@ app.get('/api/productos', async (req, res) => {
         uc.abreviatura AS unidad_contenido_abreviatura,
         p.stock_minimo,
         p.dias_alerta_caducidad,
+        p.maneja_caducidad,
         p.maneja_stock,
         p.es_granel,
         p.activo,
@@ -3307,6 +3320,7 @@ app.post('/api/productos', async (req, res) => {
     }
     ({ stockInicial, costoUnitario, codigoLote, proveedor, fechaCaducidad } =
       validacionLote.lote);
+    if (!producto.manejaCaducidad) fechaCaducidad = null;
   }
 
   const errorMayorista = validarPrecioMayorista({
@@ -3346,9 +3360,9 @@ app.post('/api/productos', async (req, res) => {
     const [resultadoProducto] = await conexion.query(
       `INSERT INTO productos
         (nombre, sabor, id_marca, id_categoria, id_unidad_base, contenido,
-         id_unidad_contenido, stock_minimo, dias_alerta_caducidad, maneja_stock,
-         es_granel, activo, imagen_url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+         id_unidad_contenido, stock_minimo, dias_alerta_caducidad, maneja_caducidad,
+         maneja_stock, es_granel, activo, imagen_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
       [
         producto.nombre,
         producto.sabor,
@@ -3359,6 +3373,7 @@ app.post('/api/productos', async (req, res) => {
         producto.idUnidadContenido,
         producto.stockMinimo,
         producto.diasAlertaCaducidad,
+        producto.manejaCaducidad ? 1 : 0,
         producto.manejaStock ? 1 : 0,
         producto.esGranel ? 1 : 0,
         producto.imagenUrl,
@@ -3684,6 +3699,7 @@ app.put('/api/productos/:id', async (req, res) => {
     }
     ({ stockInicial, costoUnitario, codigoLote, proveedor, fechaCaducidad } =
       validacionLote.lote);
+    if (!producto.manejaCaducidad) fechaCaducidad = null;
   } else {
     // Para productos sin control de stock se conserva el último costo conocido
     // como referencia mínima del precio de mayoreo.
@@ -3848,7 +3864,7 @@ app.put('/api/productos/:id', async (req, res) => {
       `UPDATE productos
        SET nombre = ?, sabor = ?, id_marca = ?, id_categoria = ?, id_unidad_base = ?,
            contenido = ?, id_unidad_contenido = ?, stock_minimo = ?, dias_alerta_caducidad = ?,
-           maneja_stock = ?, es_granel = ?, imagen_url = ?
+           maneja_caducidad = ?, maneja_stock = ?, es_granel = ?, imagen_url = ?
        WHERE id = ?`,
       [
         producto.nombre,
@@ -3860,6 +3876,7 @@ app.put('/api/productos/:id', async (req, res) => {
         producto.idUnidadContenido,
         producto.stockMinimo,
         producto.diasAlertaCaducidad,
+        producto.manejaCaducidad ? 1 : 0,
         producto.manejaStock ? 1 : 0,
         producto.esGranel ? 1 : 0,
         producto.imagenUrl,
@@ -9400,6 +9417,7 @@ app.get('/api/alertas', async (req, res) => {
          LEFT JOIN unidad u ON u.id = p.id_unidad_base
          WHERE p.activo = 1
            AND p.maneja_stock = 1
+           AND p.maneja_caducidad = 1
            AND l.estado = 'disponible'
            AND l.cantidad_disponible > 0
            AND l.fecha_caducidad IS NOT NULL
