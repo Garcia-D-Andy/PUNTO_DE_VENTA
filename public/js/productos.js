@@ -1109,11 +1109,15 @@ function generarNombrePresentacion(fila, indice) {
     const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
     if (baseTipo && baseFactor > 1) {
       const contiene = redondearNumero(factor / baseFactor, 3);
-      const contieneTexto = formatearFactorPresentacion(contiene);
-      // Ej. Caja que contiene 4 paquetes de 4 pz -> "Caja 4 paquetes de 4 pz"
-      return `${tipo.nombre} ${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
-        baseFactor
-      )} ${abrevBase}`;
+      // Solo se describe como "N paquetes de X pz" si realmente contiene
+      // más de un paquete. Si es una sola unidad del envase base (o ya no
+      // alcanza para un paquete), se usa el nombre simple: "Caja 4 pz".
+      if (contiene > 1) {
+        const contieneTexto = formatearFactorPresentacion(contiene);
+        return `${tipo.nombre} ${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
+          baseFactor
+        )} ${abrevBase}`;
+      }
     }
   }
   return nombreBase;
