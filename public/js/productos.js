@@ -52,6 +52,20 @@ const selectMarca = document.querySelector("#selectMarca");
 const selectCategoria = document.querySelector("#selectCategoria");
 const selectUnidadBase = document.querySelector("#selectUnidadBase");
 const selectUnidadContenido = document.querySelector("#selectUnidadContenido");
+const unidadBaseAbreviaturaEl = document.querySelector("#unidadBaseAbreviatura");
+const nuevaUnidadBaseCampos = document.querySelector("#nuevaUnidadBaseCampos");
+const nuevaUnidadNombre = document.querySelector("#nuevaUnidadNombre");
+const nuevaUnidadAbreviatura = document.querySelector("#nuevaUnidadAbreviatura");
+const btnGuardarNuevaUnidadBase = document.querySelector("#guardarNuevaUnidadBase");
+const btnCancelarNuevaUnidadBase = document.querySelector("#cancelarNuevaUnidadBase");
+const OPCION_NUEVA_UNIDAD = "__nueva_unidad__";
+const OPCION_KIT_PERSONALIZADA = "__personalizada__";
+const TIPOS_KIT_BASE = [
+  { nombre: "Reja", abreviatura: "rja" },
+  { nombre: "Caja", abreviatura: "cja" },
+  { nombre: "Paquete", abreviatura: "pqt" },
+];
+let catalogoUnidades = [];
 const presentacionesContenedor = document.querySelector("#presentacionesContenedor");
 const btnAgregarPresentacion = document.querySelector("#agregarPresentacion");
 let contadorClavesPresentacion = 0;
@@ -931,24 +945,356 @@ function llenarSelect(select, opciones, { textoVacio = null } = {}) {
   });
 }
 
+function normalizarComparacion(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function llenarSelectUnidades(select, { textoVacio = null, permitirNueva = false } = {}) {
+  const valorPrevio = select.value;
+  select.replaceChildren();
+  if (textoVacio !== null) {
+    const opcion = document.createElement("option");
+    opcion.value = "";
+    opcion.textContent = textoVacio;
+    select.appendChild(opcion);
+  }
+  catalogoUnidades.forEach((unidad) => {
+    const opcion = document.createElement("option");
+    opcion.value = String(unidad.id);
+    opcion.dataset.nombre = unidad.nombre;
+    opcion.dataset.abreviatura = unidad.abreviatura || "";
+    opcion.textContent = unidad.abreviatura
+      ? `${unidad.nombre} (${unidad.abreviatura})`
+      : unidad.nombre;
+    select.appendChild(opcion);
+  });
+  if (permitirNueva) {
+    const opcion = document.createElement("option");
+    opcion.value = OPCION_NUEVA_UNIDAD;
+    opcion.textContent = "+ Agregar unidad base...";
+    select.appendChild(opcion);
+  }
+  if (valorPrevio && [...select.options].some((o) => o.value === valorPrevio)) {
+    select.value = valorPrevio;
+  }
+}
+
+function obtenerUnidadBaseSeleccionada() {
+  const opcion = selectUnidadBase.options[selectUnidadBase.selectedIndex];
+  if (!opcion || !opcion.value || opcion.value === OPCION_NUEVA_UNIDAD) {
+    return { id: null, nombre: "", abreviatura: "" };
+  }
+  const nombre =
+    opcion.dataset.nombre || opcion.textContent.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return {
+    id: opcion.value,
+    nombre,
+    abreviatura: opcion.dataset.abreviatura || "",
+  };
+}
+
+function abreviaturaBaseActual() {
+  const unidad = obtenerUnidadBaseSeleccionada();
+  return unidad.abreviatura || unidad.nombre || "Pz";
+}
+
+function obtenerTiposKit() {
+  const abreviaturasCatalogo = new Map(
+    catalogoUnidades.map((u) => [normalizarComparacion(u.nombre), u.abreviatura || ""])
+  );
+  return TIPOS_KIT_BASE.map((tipo) => ({
+    nombre: tipo.nombre,
+    abreviatura: abreviaturasCatalogo.get(normalizarComparacion(tipo.nombre)) || tipo.abreviatura,
+  }));
+}
+
+function obtenerTipoKitPorValor(valor) {
+  return (
+    obtenerTiposKit().find(
+      (tipo) => normalizarComparacion(tipo.nombre) === normalizarComparacion(valor)
+    ) || null
+  );
+}
+
+function detectarTipoKit(nombre) {
+  const texto = normalizarComparacion(nombre);
+  if (!texto) return null;
+  if (/^reja\b/.test(texto) || /\brja\b/.test(texto)) return "Reja";
+  if (/^caja\b/.test(texto) || /\bcj\b/.test(texto) || /\bcja\b/.test(texto)) return "Caja";
+  if (/^paquete/.test(texto) || /\bpqtes?\b/.test(texto) || /\bpqt\b/.test(texto)) {
+    return "Paquete";
+  }
+  return null;
+}
+
+function inicializarOpcionesKit(selectKit, valorSeleccionado = "Caja") {
+  selectKit.replaceChildren();
+  for (const tipo of obtenerTiposKit()) {
+    const opcion = document.createElement("option");
+    opcion.value = tipo.nombre;
+    opcion.dataset.abreviatura = tipo.abreviatura;
+    opcion.textContent = `${tipo.nombre} (${tipo.abreviatura})`;
+    selectKit.appendChild(opcion);
+  }
+  if ([...selectKit.options].some((o) => o.value === valorSeleccionado)) {
+    selectKit.value = valorSeleccionado;
+  } else if (selectKit.options.length > 0) {
+    selectKit.value = selectKit.options[0].value;
+  }
+}
+
+function formatearFactorPresentacion(valor) {
+  const numero = redondearNumero(Number(valor), 3);
+  if (!Number.isFinite(numero)) return "";
+  return aTextoNumero(numero) || String(numero);
+}
+
+function pluralizarKit(nombre) {
+  const clave = normalizarComparacion(nombre);
+  if (clave === "caja") return "cajas";
+  if (clave === "reja") return "rejas";
+  if (clave === "paquete") return "paquetes";
+  return `${clave}s`;
+}
+
+function obtenerTipoKitFila(fila, indice) {
+  if (indice === 0) return null;
+  const selectKit = fila.querySelector(".presKit");
+  if (!selectKit || selectKit.value === OPCION_KIT_PERSONALIZADA) return null;
+  return obtenerTipoKitPorValor(selectKit.value);
+}
+
+function generarNombrePresentacion(fila, indice) {
+  const unidad = obtenerUnidadBaseSeleccionada();
+  if (indice === 0) {
+    return unidad.abreviatura || unidad.nombre || "Pz";
+  }
+  const selectKit = fila.querySelector(".presKit");
+  const inputNombre = fila.querySelector(".presNombre");
+  if (selectKit?.value === OPCION_KIT_PERSONALIZADA) {
+    return fila.dataset.nombreLegacy || inputNombre?.value || "Kit";
+  }
+  const tipo = obtenerTipoKitPorValor(selectKit?.value);
+  if (!tipo) return fila.dataset.nombreLegacy || "Kit";
+  const factor = Number(fila.querySelector(".presFactor")?.value);
+  if (!Number.isFinite(factor) || factor <= 0) return tipo.nombre;
+  const abrevBase = (unidad.abreviatura || unidad.nombre || "pz").toLowerCase();
+  const factorTexto = formatearFactorPresentacion(factor);
+  const nombreBase = `${tipo.nombre} ${factorTexto} ${abrevBase}`;
+  const filas = [...presentacionesContenedor.children];
+  const selectDe = fila.querySelector(".presDe");
+  const baseFila = selectDe
+    ? filas.slice(0, indice).find((f) => obtenerClavePresentacion(f) === selectDe.value)
+    : null;
+  const baseIndice = baseFila ? filas.indexOf(baseFila) : -1;
+  if (baseFila && baseIndice > 0) {
+    const baseTipo = obtenerTipoKitFila(baseFila, baseIndice);
+    const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
+    if (baseTipo && baseFactor > 1) {
+      const contiene = redondearNumero(factor / baseFactor, 3);
+      const contieneTexto = formatearFactorPresentacion(contiene);
+      return `${nombreBase} (${contieneTexto} ${pluralizarKit(baseTipo.nombre)} de ${formatearFactorPresentacion(
+        baseFactor
+      )} ${abrevBase})`;
+    }
+  }
+  return nombreBase;
+}
+
+function actualizarNombresPresentaciones() {
+  const filas = [...presentacionesContenedor.children];
+  const unidad = obtenerUnidadBaseSeleccionada();
+  if (unidadBaseAbreviaturaEl) {
+    unidadBaseAbreviaturaEl.textContent = unidad.abreviatura || "—";
+  }
+  const abrevBaseMostrar = unidad.abreviatura || unidad.nombre || "Pz";
+  filas.forEach((fila, indice) => {
+    const inputNombre = fila.querySelector(".presNombre");
+    const nombre = generarNombrePresentacion(fila, indice);
+    if (inputNombre) inputNombre.value = nombre;
+    const titulo = fila.querySelector(".presentacionFilaTitulo");
+    const campoUnidad = fila.querySelector(".campoPresUnidadBase");
+    const campoKit = fila.querySelector(".campoPresKit");
+    const valorUnidad = fila.querySelector(".presUnidadBaseValor");
+    const selectKit = fila.querySelector(".presKit");
+    const kitAbrev = fila.querySelector(".presKitAbreviatura");
+    const preview = fila.querySelector(".presNombrePreview");
+    const factorEtiqueta = fila.querySelector(".presFactorEtiqueta");
+    const precioEtiqueta = fila.querySelector(".presPrecioEtiqueta");
+    const mayoristaEtiqueta = fila.querySelector(".presMayoristaEtiqueta");
+    if (indice === 0) {
+      if (campoUnidad) campoUnidad.hidden = false;
+      if (campoKit) campoKit.hidden = true;
+      if (selectKit) selectKit.disabled = true;
+      if (valorUnidad) {
+        valorUnidad.textContent = `${unidad.nombre || "Unidad base"} (${abrevBaseMostrar})`;
+      }
+      if (titulo) titulo.textContent = `Presentación 1 · ${unidad.nombre || "Base"} (${abrevBaseMostrar})`;
+      if (preview) {
+        preview.textContent = "";
+        preview.hidden = true;
+      }
+      if (factorEtiqueta) factorEtiqueta.textContent = `Total ${abrevBaseMostrar} *`;
+      if (precioEtiqueta) precioEtiqueta.textContent = `Precio menudeo por ${abrevBaseMostrar} *`;
+      if (mayoristaEtiqueta) {
+        mayoristaEtiqueta.textContent = `Precio de mayoreo por ${abrevBaseMostrar} (opcional)`;
+      }
+    } else {
+      if (campoUnidad) campoUnidad.hidden = true;
+      if (campoKit) campoKit.hidden = false;
+      if (selectKit) selectKit.disabled = false;
+      const tipo = obtenerTipoKitFila(fila, indice);
+      if (selectKit?.value === OPCION_KIT_PERSONALIZADA) {
+        if (kitAbrev) kitAbrev.textContent = "Kit personalizado (nombre actual)";
+      } else if (tipo) {
+        if (kitAbrev) kitAbrev.textContent = `Abreviatura: ${tipo.abreviatura}`;
+      }
+      if (titulo) {
+        titulo.textContent = `Presentación ${indice + 1}${
+          tipo ? ` · ${tipo.nombre} (${tipo.abreviatura})` : " · Kit"
+        }`;
+      }
+      if (preview) {
+        preview.textContent = `Se mostrará como: ${nombre}`;
+        preview.hidden = false;
+      }
+      if (factorEtiqueta) factorEtiqueta.textContent = `Total ${abrevBaseMostrar} *`;
+      if (precioEtiqueta) {
+        precioEtiqueta.textContent = `Precio de ${tipo ? tipo.nombre.toLowerCase() : "kit"} *`;
+      }
+      if (mayoristaEtiqueta) {
+        mayoristaEtiqueta.textContent = `Precio de mayoreo por ${
+          tipo ? tipo.nombre.toLowerCase() : "kit"
+        } (opcional)`;
+      }
+    }
+  });
+  actualizarOpcionesPresentaciones();
+}
+
+let unidadBasePrevia = "";
+
 async function cargarCatalogos() {
   const respuesta = await fetch("/api/catalogos");
   if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
   const datos = await respuesta.json();
+  catalogoUnidades = (datos.unidades ?? []).map((unidad) => ({
+    id: unidad.id,
+    nombre: unidad.nombre || unidad.unidad_nombre || "",
+    abreviatura: unidad.abreviatura || "",
+  }));
 
   llenarSelect(selectMarca, datos.marcas, { textoVacio: "Sin marca" });
   llenarSelect(selectCategoria, datos.categorias, { textoVacio: "Elige categoría" });
-  llenarSelect(selectUnidadBase, datos.unidades);
-  llenarSelect(selectUnidadContenido, datos.unidades, { textoVacio: "Sin unidad" });
+  llenarSelectUnidades(selectUnidadBase, { permitirNueva: true });
+  llenarSelectUnidades(selectUnidadContenido, { textoVacio: "Sin unidad" });
 
   // La unidad base normalmente es Pieza
   const opcionPieza = [...selectUnidadBase.options].find(
-    (opcion) => opcion.textContent.toLowerCase() === "pieza"
+    (opcion) => normalizarComparacion(opcion.dataset.nombre || "") === "pieza"
   );
   if (opcionPieza) selectUnidadBase.value = opcionPieza.value;
+  unidadBasePrevia = selectUnidadBase.value;
+  actualizarNombresPresentaciones();
 
   catalogosCargados = true;
 }
+
+selectUnidadBase.addEventListener("change", () => {
+  if (selectUnidadBase.value === OPCION_NUEVA_UNIDAD) {
+    if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = false;
+    if (unidadBaseAbreviaturaEl) unidadBaseAbreviaturaEl.textContent = "—";
+    if (nuevaUnidadNombre) nuevaUnidadNombre.focus();
+    return;
+  }
+  unidadBasePrevia = selectUnidadBase.value;
+  if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+  if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
+  if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+  actualizarNombresPresentaciones();
+});
+
+btnCancelarNuevaUnidadBase?.addEventListener("click", () => {
+  if (
+    unidadBasePrevia &&
+    [...selectUnidadBase.options].some((opcion) => opcion.value === unidadBasePrevia)
+  ) {
+    selectUnidadBase.value = unidadBasePrevia;
+  } else {
+    selectUnidadBase.selectedIndex = 0;
+  }
+  if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+  if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
+  if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+  actualizarNombresPresentaciones();
+});
+
+btnGuardarNuevaUnidadBase?.addEventListener("click", async () => {
+  const nombre = nuevaUnidadNombre?.value.trim() || "";
+  const abreviatura = nuevaUnidadAbreviatura?.value.trim() || "";
+  if (!nombre) {
+    mostrarMensaje("Escribe el nombre de la nueva unidad base.", "error");
+    nuevaUnidadNombre?.focus();
+    return;
+  }
+  if (!abreviatura) {
+    mostrarMensaje("Escribe la abreviatura de la nueva unidad base.", "error");
+    nuevaUnidadAbreviatura?.focus();
+    return;
+  }
+  btnGuardarNuevaUnidadBase.disabled = true;
+  const textoOriginal = btnGuardarNuevaUnidadBase.textContent;
+  btnGuardarNuevaUnidadBase.textContent = "Agregando...";
+  try {
+    const respuesta = await fetch("/api/unidades", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unidad_nombre: nombre, abreviatura }),
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(
+        cuerpo.error || `No se pudo agregar la unidad base (HTTP ${respuesta.status}).`
+      );
+    }
+    const nueva = {
+      id: Number(cuerpo.id),
+      nombre: cuerpo.unidad_nombre || cuerpo.nombre || nombre,
+      abreviatura: cuerpo.abreviatura || abreviatura,
+    };
+    catalogoUnidades.push(nueva);
+    const contenidoPrevio = selectUnidadContenido.value;
+    llenarSelectUnidades(selectUnidadBase, { permitirNueva: true });
+    llenarSelectUnidades(selectUnidadContenido, { textoVacio: "Sin unidad" });
+    if (
+      contenidoPrevio &&
+      [...selectUnidadContenido.options].some((opcion) => opcion.value === contenidoPrevio)
+    ) {
+      selectUnidadContenido.value = contenidoPrevio;
+    }
+    selectUnidadBase.value = String(nueva.id);
+    unidadBasePrevia = selectUnidadBase.value;
+    if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+    if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
+    if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
+    limpiarMensaje();
+    actualizarNombresPresentaciones();
+  } catch (error) {
+    mostrarMensaje(error.message || "No se pudo agregar la unidad base.", "error");
+  } finally {
+    btnGuardarNuevaUnidadBase.disabled = false;
+    btnGuardarNuevaUnidadBase.textContent = textoOriginal;
+  }
+});
 
 // ------------------------------------------------------------
 // SECCIÓN 3: presentaciones dinámicas del formulario
@@ -993,11 +1339,46 @@ function crearFilaPresentacion(datos = {}) {
 
   // Campos de la presentación
   const inputNombre = document.createElement("input");
-  inputNombre.type = "text";
+  inputNombre.type = "hidden";
   inputNombre.className = "presNombre";
-  inputNombre.maxLength = 100;
-  inputNombre.placeholder = "Ej. Pz";
   inputNombre.value = datos.nombre ?? "";
+
+  const campoPresUnidadBase = document.createElement("div");
+  campoPresUnidadBase.className = "campoPresUnidadBase";
+  const etiquetaUnidadBasePres = document.createElement("span");
+  etiquetaUnidadBasePres.className = "presCampoEtiqueta";
+  etiquetaUnidadBasePres.textContent = "Unidad base";
+  const valorUnidadBasePres = document.createElement("span");
+  valorUnidadBasePres.className = "presUnidadBaseValor";
+  campoPresUnidadBase.append(etiquetaUnidadBasePres, valorUnidadBasePres);
+
+  const campoPresKit = document.createElement("label");
+  campoPresKit.className = "campoPresKit";
+  const etiquetaKit = document.createElement("span");
+  etiquetaKit.className = "presCampoEtiqueta";
+  etiquetaKit.textContent = "Tipo de kit *";
+  const selectKit = document.createElement("select");
+  selectKit.className = "presKit";
+  const tipoDetectado = detectarTipoKit(datos.nombre);
+  inicializarOpcionesKit(selectKit, tipoDetectado || (datos.nombre ? OPCION_KIT_PERSONALIZADA : "Caja"));
+  if (!tipoDetectado && datos.nombre) {
+    fila.dataset.nombreLegacy = datos.nombre;
+    const opcionLegacy = document.createElement("option");
+    opcionLegacy.value = OPCION_KIT_PERSONALIZADA;
+    opcionLegacy.textContent = `Personalizada (${datos.nombre})`;
+    selectKit.appendChild(opcionLegacy);
+    selectKit.value = OPCION_KIT_PERSONALIZADA;
+  }
+  const kitAbreviatura = document.createElement("span");
+  kitAbreviatura.className = "presKitAbreviatura";
+  campoPresKit.append(etiquetaKit, selectKit, kitAbreviatura);
+
+  const nombrePreview = document.createElement("span");
+  nombrePreview.className = "presNombrePreview";
+
+  const campoPresIdentidad = document.createElement("div");
+  campoPresIdentidad.className = "presCampoIdentidad";
+  campoPresIdentidad.append(campoPresUnidadBase, campoPresKit, nombrePreview, inputNombre);
 
   const inputFactor = document.createElement("input");
   inputFactor.type = "number";
@@ -1133,11 +1514,7 @@ function crearFilaPresentacion(datos = {}) {
 
   const filaPrincipal = document.createElement("div");
   filaPrincipal.className = "filaTres";
-  filaPrincipal.append(
-    crearCampo("Nombre *", inputNombre),
-    campoFactorPres,
-    campoPrecioPres
-  );
+  filaPrincipal.append(campoPresIdentidad, campoFactorPres, campoPrecioPres);
 
   const inputContiene = document.createElement("input");
   inputContiene.type = "number";
@@ -1165,8 +1542,12 @@ function crearFilaPresentacion(datos = {}) {
   selectDe.addEventListener("change", recalcularFactoresPresentaciones);
   inputFactor.addEventListener("input", () => manejarEdicionFactorManual(fila));
   inputFactor.addEventListener("blur", () => normalizarFactorManual(fila));
-  inputNombre.addEventListener("input", () => {
-    actualizarOpcionesPresentaciones();
+  selectKit.addEventListener("change", () => {
+    if (selectKit.value !== OPCION_KIT_PERSONALIZADA) {
+      // Si se elige un kit estándar ya no se conserva el nombre personalizado.
+      delete fila.dataset.nombreLegacy;
+    }
+    actualizarNombresPresentaciones();
     recalcularFactoresPresentaciones();
   });
 
@@ -1212,27 +1593,6 @@ function actualizarOpcionesPresentaciones() {
       selectDe.value = obtenerClavePresentacion(porDefecto);
     }
   });
-}
-
-function actualizarNombreKitPorFactor(fila, factorAnterior, factorNuevo) {
-  if (!Number.isFinite(factorAnterior) || factorAnterior <= 0) return;
-  if (!Number.isFinite(factorNuevo) || factorNuevo <= 0) return;
-  if (Math.abs(Number(factorAnterior) - Number(factorNuevo)) < 1e-9) return;
-  const inputNombre = fila.querySelector(".presNombre");
-  if (!inputNombre) return;
-  const nombre = String(inputNombre.value ?? "").trim();
-  if (!nombre) return;
-  // Solo actualiza nombres que terminan en "<numero> <abreviatura>" y cuyo
-  // número coincide con el factor anterior (ej. "Reja 15 pz" o
-  // "CocaCola ret 2.5 L reja 8 pz").
-  const coincidencia = nombre.match(/^(.*\s)?(\d+(?:[.,]\d+)?)\s+([^\s]+)$/);
-  if (!coincidencia) return;
-  const numeroActual = Number(String(coincidencia[2]).replace(",", "."));
-  if (!Number.isFinite(numeroActual) || Math.abs(numeroActual - factorAnterior) > 1e-6) return;
-  const prefijo = coincidencia[1] || "";
-  const unidad = coincidencia[3];
-  const nuevoTexto = aTextoNumero(redondearNumero(factorNuevo, 3)) || String(factorNuevo);
-  inputNombre.value = `${prefijo}${nuevoTexto} ${unidad}`;
 }
 
 function actualizarContieneDesdeFactor(fila) {
@@ -1285,12 +1645,8 @@ function manejarEdicionFactorManual(fila) {
     return;
   }
   actualizarContieneDesdeFactor(fila);
-  const factorAnterior = Number(fila.dataset.factorPrevio);
-  if (Number.isFinite(factorAnterior) && factorAnterior > 0) {
-    actualizarNombreKitPorFactor(fila, factorAnterior, factor);
-  }
   fila.dataset.factorPrevio = String(factor);
-  actualizarOpcionesPresentaciones();
+  actualizarNombresPresentaciones();
 }
 
 function normalizarFactorManual(fila) {
@@ -1301,12 +1657,8 @@ function normalizarFactorManual(fila) {
   const redondeado = redondearNumero(factor, 3);
   inputFactor.value = aTextoNumero(redondeado) || String(redondeado);
   actualizarContieneDesdeFactor(fila);
-  const factorAnterior = Number(fila.dataset.factorPrevio);
-  if (Number.isFinite(factorAnterior) && factorAnterior > 0) {
-    actualizarNombreKitPorFactor(fila, factorAnterior, redondeado);
-  }
   fila.dataset.factorPrevio = String(redondeado);
-  actualizarOpcionesPresentaciones();
+  actualizarNombresPresentaciones();
 }
 
 function recalcularFactoresPresentaciones() {
@@ -1353,10 +1705,6 @@ function recalcularFactoresPresentaciones() {
     }
     const total = redondearNumero(contiene * baseFactor, 3);
     inputFactor.value = aTextoNumero(total) || String(total);
-    const factorAnterior = Number(fila.dataset.factorPrevio);
-    if (Number.isFinite(factorAnterior) && factorAnterior > 0) {
-      actualizarNombreKitPorFactor(fila, factorAnterior, total);
-    }
     fila.dataset.factorPrevio = String(total);
     if (resumen) {
       const baseIndice = filas.indexOf(baseFila);
@@ -1366,23 +1714,13 @@ function recalcularFactoresPresentaciones() {
         (total <= 1 ? " (debe ser mayor a 1)" : "");
     }
   });
-  actualizarOpcionesPresentaciones();
+  actualizarNombresPresentaciones();
 }
 
 function renumerarPresentaciones() {
   const filas = [...presentacionesContenedor.children];
   filas.forEach((fila, indice) => {
     obtenerClavePresentacion(fila);
-    const titulo = fila.querySelector(".presentacionFilaTitulo");
-    if (indice === 0) titulo.textContent = "Presentación 1 · Pz";
-    else if (indice === 1) titulo.textContent = "Presentación 2 · Caja/Paquete";
-    else titulo.textContent = `Presentación ${indice + 1} · Caja/Paquete`;
-
-    const nombreInput = fila.querySelector(".presNombre");
-    if (nombreInput) {
-      nombreInput.placeholder =
-        indice === 0 ? "Ej. Pz" : "Ej. Caja, Paquete, Reja 15 pz";
-    }
 
     const etiquetaPrecio = fila.querySelector(".presPrecioEtiqueta");
     if (etiquetaPrecio) {
@@ -1394,7 +1732,7 @@ function renumerarPresentaciones() {
     if (indice === 0) {
       factorInput.readOnly = true;
       factorInput.value = "1";
-      factorInput.title = "La presentación 1 (Pz) siempre tiene factor 1";
+      factorInput.title = `La presentación 1 (${abreviaturaBaseActual()}) siempre tiene factor 1`;
       fila.dataset.factorPrevio = "1";
     } else {
       factorInput.readOnly = false;
@@ -1426,12 +1764,12 @@ function renumerarPresentaciones() {
     const btnQuitar = fila.querySelector(".btnQuitarPresentacion");
     btnQuitar.disabled = esObligatoria;
     btnQuitar.title = esObligatoria
-      ? "La presentación 1 (Pz) es obligatoria para todo producto"
+      ? `La presentación 1 (${abreviaturaBaseActual()}) es obligatoria para todo producto`
       : "Quitar presentación";
     fila.classList.toggle("presentacionObligatoria", esObligatoria);
   });
 
-  actualizarOpcionesPresentaciones();
+  actualizarNombresPresentaciones();
 
   // Inicializa el cálculo de cada presentación nueva o cargada para edición.
   filas.forEach((fila, indice) => {
@@ -1486,7 +1824,7 @@ function agregarPresentacion(datos = {}) {
 
 btnAgregarPresentacion.addEventListener("click", () => {
   const filaNueva = agregarPresentacion();
-  window.enfocarCampoAutomatico?.(filaNueva.querySelector(".presNombre"));
+  window.enfocarCampoAutomatico?.(filaNueva.querySelector(".presKit"));
   filaNueva.scrollIntoView({ block: "nearest" });
 });
 
@@ -1571,6 +1909,7 @@ function actualizarControlesProducto() {
       ? `Stock actual (${etiquetaBase})`
       : `Stock inicial (${etiquetaBase})`;
   labelCosto.textContent = esGranel ? "Costo por kilo" : "Costo por unidad base";
+  actualizarNombresPresentaciones();
 }
 
 function manejarCambioManejaStock() {
@@ -1696,6 +2035,7 @@ function abrirModalEdicion(producto) {
   seleccionarValor(selectMarca, producto.id_marca, producto.marca_nombre);
   seleccionarValor(selectCategoria, producto.id_categoria, producto.categoria);
   seleccionarValor(selectUnidadBase, producto.id_unidad_base, producto.unidad_base);
+  unidadBasePrevia = selectUnidadBase.value;
   e.contenido.value = aTextoNumero(producto.contenido);
   seleccionarValor(
     selectUnidadContenido,
@@ -1846,8 +2186,8 @@ function construirPayload() {
   }
 
   const unidadBase = selectUnidadBase.value;
-  if (!unidadBase) {
-    return { error: "Selecciona la unidad base.", campo: selectUnidadBase };
+  if (!unidadBase || unidadBase === OPCION_NUEVA_UNIDAD) {
+    return { error: "Selecciona la unidad base o agrega una nueva.", campo: selectUnidadBase };
   }
 
   const manejaStock = manejaStockCheckbox.checked;
@@ -1980,9 +2320,10 @@ function construirPayload() {
     presentaciones.push(presentacionGranel);
   } else {
     // Presentaciones: mínimo 1 (Pz); Caja/Paquete y demás son opcionales
+    actualizarNombresPresentaciones();
     const filas = [...presentacionesContenedor.children];
     if (filas.length < 1) {
-      return { error: "Debe existir al menos la presentación 1 (Pz)." };
+      return { error: "Debe existir al menos la presentación 1." };
     }
 
     const nombresVistos = new Set();
@@ -1991,12 +2332,30 @@ function construirPayload() {
       const fila = filas[i];
       const numero = i + 1;
 
+      const selectKit = fila.querySelector(".presKit");
+      if (i > 0) {
+        const valorKit = selectKit?.value;
+        const esPersonalizada = valorKit === OPCION_KIT_PERSONALIZADA;
+        if (!valorKit || (!esPersonalizada && !obtenerTipoKitPorValor(valorKit))) {
+          return {
+            error: `La presentación ${numero} necesita seleccionar el tipo de kit.`,
+            campo: selectKit,
+          };
+        }
+      }
+
       const nombrePresInput = fila.querySelector(".presNombre");
-      const nombrePres = nombrePresInput.value.trim();
+      const nombrePres = String(nombrePresInput?.value ?? "").trim();
       if (!nombrePres) {
         return {
-          error: `La presentación ${numero} necesita un nombre.`,
-          campo: nombrePresInput,
+          error: `La presentación ${numero} necesita un nombre válido.`,
+          campo: i === 0 ? selectUnidadBase : selectKit,
+        };
+      }
+      if (nombrePres.length > 100) {
+        return {
+          error: `La presentación "${nombrePres}" es demasiado larga (máximo 100 caracteres).`,
+          campo: i === 0 ? selectUnidadBase : selectKit,
         };
       }
 
@@ -2004,7 +2363,7 @@ function construirPayload() {
       if (nombresVistos.has(clave)) {
         return {
           error: `La presentación "${nombrePres}" está repetida.`,
-          campo: nombrePresInput,
+          campo: i === 0 ? selectUnidadBase : selectKit,
         };
       }
       nombresVistos.add(clave);
@@ -2015,7 +2374,7 @@ function construirPayload() {
       if (i === 0) {
         if (factorTexto === "" || !Number.isFinite(factor) || factor !== 1) {
           return {
-            error: "La presentación 1 (Pz) debe tener factor 1.",
+            error: `La presentación 1 (${abreviaturaBaseActual()}) debe tener factor 1.`,
             campo: factorInput,
           };
         }
@@ -2025,13 +2384,13 @@ function construirPayload() {
         const contieneNumero = Number(contieneTexto);
         if (!contieneTexto || !Number.isFinite(contieneNumero) || contieneNumero <= 0) {
           return {
-            error: `La presentación "${nombrePres}" (Caja/Paquete) necesita indicar cuánto contiene.`,
+            error: `La presentación "${nombrePres}" necesita indicar cuánto contiene.`,
             campo: contieneInput ?? factorInput,
           };
         }
         if (factorTexto === "" || !Number.isFinite(factor) || factor <= 1) {
           return {
-            error: `La presentación "${nombrePres}" (Caja/Paquete) debe tener un total mayor a 1 pz (ej. 4 paquetes de 40 pz = 160 pz).`,
+            error: `La presentación "${nombrePres}" debe tener un total mayor a 1 (ej. 4 paquetes de 40 = 160).`,
             campo: factorInput,
           };
         }
@@ -3533,9 +3892,13 @@ function reiniciarFormulario(borrarMensaje = true) {
 
   // Unidad base por defecto: Pieza
   const opcionPieza = [...selectUnidadBase.options].find(
-    (opcion) => opcion.textContent.toLowerCase() === "pieza"
+    (opcion) => normalizarComparacion(opcion.dataset.nombre || "") === "pieza"
   );
   if (opcionPieza) selectUnidadBase.value = opcionPieza.value;
+  unidadBasePrevia = selectUnidadBase.value;
+  if (nuevaUnidadBaseCampos) nuevaUnidadBaseCampos.hidden = true;
+  if (nuevaUnidadNombre) nuevaUnidadNombre.value = "";
+  if (nuevaUnidadAbreviatura) nuevaUnidadAbreviatura.value = "";
 
   // La presentación base siempre es Pz (factor 1).
   // Caja/Paquete u otras presentaciones se agregan solo si el producto lo necesita.

@@ -804,6 +804,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/productos' || ruta.startsWith('/api/productos/')) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
+  if (ruta === '/api/unidades') return ['productos'];
   if (ruta === '/api/mermas-granel' || ruta.startsWith('/api/mermas-granel/')) {
     return ['productos', 'reportes'];
   }
@@ -3136,6 +3137,60 @@ function elegirLotePrincipal(lotes) {
 // ============================================================
 // Catálogos (marcas, categorías y unidades) para los selects
 // ============================================================
+// Alta de una unidad de medida desde el formulario de productos
+// (solo administrador general). Sirve para agregar unidades base nuevas
+// con su abreviatura.
+app.post('/api/unidades', async (req, res) => {
+  try {
+    if (!req.usuario?.esAdminGeneral) {
+      return res.status(403).json({
+        error: 'Agregar unidades nuevas es exclusivo del administrador general.',
+      });
+    }
+    const nombre = limpiarTexto(req.body?.unidad_nombre ?? req.body?.nombre) || '';
+    const abreviatura = limpiarTexto(req.body?.abreviatura) || '';
+    if (!nombre) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio.' });
+    if (nombre.length > 20) {
+      return res.status(400).json({ error: 'El nombre de la unidad no puede superar 20 caracteres.' });
+    }
+    if (!abreviatura) {
+      return res.status(400).json({ error: 'La abreviatura de la unidad es obligatoria.' });
+    }
+    if (abreviatura.length > 10) {
+      return res.status(400).json({ error: 'La abreviatura no puede superar 10 caracteres.' });
+    }
+    const [existentes] = await pool.query(
+      'SELECT id, unidad_nombre, abreviatura FROM unidad WHERE LOWER(unidad_nombre) = LOWER(?) OR LOWER(abreviatura) = LOWER(?) LIMIT 1',
+      [nombre, abreviatura]
+    );
+    if (existentes.length > 0) {
+      return res.status(409).json({
+        error: `Ya existe la unidad "${existentes[0].unidad_nombre}" (${existentes[0].abreviatura}). Selecciónala de la lista.`,
+      });
+    }
+    const [resultado] = await pool.query(
+      'INSERT INTO unidad (unidad_nombre, abreviatura) VALUES (?, ?)',
+      [nombre, abreviatura]
+    );
+    await registrarAuditoria(req, {
+      accion: 'unidad_creada',
+      entidad: 'unidad',
+      idEntidad: resultado.insertId,
+      descripcion: `Creó la unidad ${nombre} (${abreviatura}).`,
+      detalle: { id_unidad: resultado.insertId, unidad_nombre: nombre, abreviatura },
+    });
+    return res.status(201).json({
+      id: resultado.insertId,
+      unidad_nombre: nombre,
+      nombre,
+      abreviatura,
+    });
+  } catch (error) {
+    console.error('Error al crear unidad:', error);
+    return res.status(500).json({ error: 'No se pudo crear la unidad: ' + error.message });
+  }
+});
+
 app.get('/api/catalogos', async (req, res) => {
   try {
     const [marcas] = await pool.query(

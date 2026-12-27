@@ -1619,3 +1619,105 @@ body.modalAbierto {
   font-size: 0.82rem;
   line-height: 1.2;
 }
+
+/* ============================================================
+   Unidad base + abreviatura y presentaciones automáticas
+   ============================================================ */
+.campoUnidadBase {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.unidadBaseResumen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  font-size: 0.8rem;
+  color: var(--colorOscuro);
+}
+
+.unidadBaseResumen strong {
+  font-size: 0.88rem;
+}
+
+.nuevaUnidadBaseCampos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(var(--lineasRgb), 0.55);
+  border-radius: 8px;
+  background-color: var(--secundary);
+}
+
+.nuevaUnidadBaseCampos[hidden] {
+  display: none;
+}
+
+.nuevaUnidadBaseCampos input {
+  height: 32px;
+  font-size: 0.85rem;
+}
+
+.nuevaUnidadBaseBotones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.presCampoIdentidad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.campoPresUnidadBase,
+.campoPresKit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.campoPresUnidadBase[hidden],
+.campoPresKit[hidden] {
+  display: none !important;
+}
+
+.presCampoEtiqueta {
+  font-size: 0.8rem;
+  color: var(--colorOscuro);
+}
+
+.presUnidadBaseValor {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-size: 0.9rem;
+  font-weight: bold;
+  box-sizing: border-box;
+}
+
+.presKitAbreviatura {
+  font-size: 0.75rem;
+  color: var(--colorOscuro);
+  opacity: 0.85;
+}
+
+.presNombrePreview {
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--colorOscuro);
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
