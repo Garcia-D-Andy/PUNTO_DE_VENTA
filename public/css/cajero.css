@@ -3281,3 +3281,30 @@ body.modalAbierto {
   }
 }
 
+.granelPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.granelPresetBoton {
+  flex: 1 1 auto;
+  min-width: 58px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 9px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.granelPresetBoton:hover,
+.granelPresetBoton:focus-visible {
+  background-color: var(--secundary);
+  border-color: var(--colorOscuro);
+}

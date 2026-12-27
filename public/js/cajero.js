@@ -1134,11 +1134,20 @@ function cerrarPanelFiltrosCaja({ enfocarBoton = false } = {}) {
   if (enfocarBoton) botonFiltrosCaja?.focus({ preventScroll: true });
 }
 
+function normalizarTextoBusquedaCaja(texto) {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 function aplicarFiltrosYOrdenCaja(lista) {
-  const texto = inputBusqueda?.value.trim().toLowerCase() ?? "";
+  const texto = normalizarTextoBusquedaCaja(inputBusqueda?.value.trim() ?? "");
   const filtradas = lista.filter((p) => {
     if (texto) {
-      const textoProducto = `${p.producto ?? ""} ${p.sabor ?? ""} ${p.presentacion ?? ""}`.toLowerCase();
+      const textoProducto = normalizarTextoBusquedaCaja(
+        `${p.producto ?? ""} ${p.sabor ?? ""} ${p.presentacion ?? ""}`
+      );
       if (!textoProducto.includes(texto)) return false;
     }
     if (estadoFiltrosCaja.soloStock && !productoCajaConExistencia(p)) return false;
@@ -1420,6 +1429,33 @@ function limpiarBuscador({ enfocar = false } = {}) {
   if (enfocar) window.enfocarCampoAutomatico?.(inputBusqueda);
 }
 
+let audioContextoCaja = null;
+
+function reproducirSonidoEscaneoCaja(esExito = true) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(esExito ? 35 : [40, 60, 40]);
+  } catch (error) {}
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioContextoCaja) audioContextoCaja = new Ctx();
+    if (audioContextoCaja.state === "suspended") audioContextoCaja.resume().catch(() => {});
+    const ahora = audioContextoCaja.currentTime;
+    const osc = audioContextoCaja.createOscillator();
+    const ganancia = audioContextoCaja.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(esExito ? 1320 : 320, ahora);
+    if (esExito) osc.frequency.setValueAtTime(1760, ahora + 0.06);
+    ganancia.gain.setValueAtTime(0.0001, ahora);
+    ganancia.gain.exponentialRampToValueAtTime(0.09, ahora + 0.012);
+    ganancia.gain.exponentialRampToValueAtTime(0.0001, ahora + (esExito ? 0.14 : 0.2));
+    osc.connect(ganancia);
+    ganancia.connect(audioContextoCaja.destination);
+    osc.start(ahora);
+    osc.stop(ahora + (esExito ? 0.16 : 0.22));
+  } catch (error) {}
+}
+
 function procesarCodigoBarras(p, opciones = {}) {
   const esGranel = Number(p.es_granel) === 1;
   const enfocarBuscador = opciones.enfocar !== false;
@@ -1429,6 +1465,7 @@ function procesarCodigoBarras(p, opciones = {}) {
 
   if (esGranel) {
     ultimoEscaneoExitosoMs = performance.now();
+    reproducirSonidoEscaneoCaja(true);
     mostrarAvisoEscaneo(
       `${p.producto} · ${p.presentacion}${aplicaMayoreo ? " (mayoreo)" : ""}: elige gramos o monto`,
       "info"
@@ -1439,6 +1476,7 @@ function procesarCodigoBarras(p, opciones = {}) {
 
   const agregado = agregarAlCarrito(p, 1, { tipoPrecio });
   if (!agregado) {
+    reproducirSonidoEscaneoCaja(false);
     mostrarAvisoEscaneo(
       `No se pudo agregar ${p.producto} · ${p.presentacion}: sin stock suficiente.`,
       "error"
@@ -1448,6 +1486,7 @@ function procesarCodigoBarras(p, opciones = {}) {
   }
 
   ultimoEscaneoExitosoMs = performance.now();
+  reproducirSonidoEscaneoCaja(true);
   // En celular/tableta ya se mostró la leyenda "Se agregó ... al carrito"
   // desde agregarAlCarrito; en escritorio se conserva el aviso de escaneo.
   if (!esDispositivoTactil()) {
@@ -3365,6 +3404,37 @@ granelPrecioMayoreoBtn?.addEventListener("click", () => {
 });
 
 granelValorInput.addEventListener("input", calcularGranel);
+
+// Botones rápidos de granel (gramos o monto)
+(() => {
+  const contenedorPresets = document.createElement("div");
+  contenedorPresets.className = "granelPresets";
+  contenedorPresets.setAttribute("role", "group");
+  contenedorPresets.setAttribute("aria-label", "Cantidades rápidas de granel");
+  const presets = [
+    { etiqueta: "100 g", modo: "gramos", valor: 100 },
+    { etiqueta: "250 g", modo: "gramos", valor: 250 },
+    { etiqueta: "500 g", modo: "gramos", valor: 500 },
+    { etiqueta: "$10", modo: "monto", valor: 10 },
+    { etiqueta: "$20", modo: "monto", valor: 20 },
+  ];
+  presets.forEach((preset) => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "granelPresetBoton";
+    boton.textContent = preset.etiqueta;
+    boton.addEventListener("click", () => {
+      granelModo = preset.modo === "gramos" ? "gramos" : "monto";
+      actualizarModoGranel();
+      granelValorInput.value = String(preset.valor);
+      calcularGranel();
+      granelValorInput.focus({ preventScroll: true });
+    });
+    contenedorPresets.appendChild(boton);
+  });
+  granelValorInput.parentElement?.insertBefore(contenedorPresets, granelValorInput);
+})();
+
 agregarGranelVentaBtn.addEventListener("click", agregarGranelALaVenta);
 cancelarGranelBtn.addEventListener("click", cerrarModalGranel);
 cerrarModalGranelBtn.addEventListener("click", cerrarModalGranel);
@@ -3377,6 +3447,33 @@ document.addEventListener("keydown", (evento) => {
     cerrarModalGranel();
   }
 });
+
+// Mantener la pantalla encendida mientras Caja está visible (si el equipo lo permite)
+(() => {
+  let bloqueoPantallaCaja = null;
+  const activarBloqueoPantalla = async () => {
+    if (!("wakeLock" in navigator) || document.hidden || bloqueoPantallaCaja) return;
+    try {
+      bloqueoPantallaCaja = await navigator.wakeLock.request("screen");
+      bloqueoPantallaCaja.addEventListener("release", () => {
+        bloqueoPantallaCaja = null;
+      });
+    } catch (error) {
+      bloqueoPantallaCaja = null;
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      try {
+        bloqueoPantallaCaja?.release();
+      } catch (error) {}
+      bloqueoPantallaCaja = null;
+    } else {
+      activarBloqueoPantalla();
+    }
+  });
+  activarBloqueoPantalla();
+})();
 
 // Arranque
 botonAgregarHoja.addEventListener("click", agregarHojaVenta);
