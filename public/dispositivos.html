@@ -16,7 +16,7 @@
     <title>Dispositivos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
     <link rel="stylesheet" href="css/usuarios.css" />
-    <link rel="stylesheet" href="css/dispositivos.css?v=20261227-mostradores-movil" />
+    <link rel="stylesheet" href="css/dispositivos.css?v=20261227-diagnostico" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -84,6 +84,12 @@
 
           <div class="usuariosMensaje" id="dispositivosMensaje" role="status" aria-live="polite"></div>
           <div class="dispositivosResumen" id="resumenDispositivos"></div>
+          <details class="diagnosticoServidor" id="diagnosticoServidor">
+            <summary>Diagn?stico del servidor</summary>
+            <div class="diagnosticoServidorGrid" id="diagnosticoServidorContenido">
+              <span class="diagnosticoServidorEstado">Abre para consultar el estado.</span>
+            </div>
+          </details>
           <div class="dispositivosOpciones">
             <button
               type="button"
@@ -103,7 +109,7 @@
 
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
-    <script src="js/dispositivos.js?v=20261227-sin-leyenda-movil"></script>
+    <script src="js/dispositivos.js?v=20261227-diagnostico"></script>
       <script src="/js/pwa.js?v=20261227-auto-update"></script>
   </body>
 </html>

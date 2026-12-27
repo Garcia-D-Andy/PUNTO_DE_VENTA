@@ -16,6 +16,8 @@ let negociosDispositivos = [
 let mostrarBloqueadosDispositivos = false;
 let ultimosDispositivosCargados = [];
 const btnMostrarBloqueados = document.querySelector("#mostrarBloqueadosDispositivos");
+const diagnosticoServidorEl = document.querySelector("#diagnosticoServidor");
+const diagnosticoServidorContenido = document.querySelector("#diagnosticoServidorContenido");
 
 const ESTADOS_DISPOSITIVO = {
   pendiente: "Pendiente de autorización",
@@ -500,3 +502,46 @@ document.addEventListener("visibilitychange", () => {
 });
 
 cargarDispositivos();
+
+async function cargarDiagnosticoServidor() {
+  if (!diagnosticoServidorContenido) return;
+  diagnosticoServidorContenido.innerHTML = '<span class="diagnosticoServidorEstado">Consultando...</span>';
+  try {
+    const respuesta = await fetch("/api/diagnostico", { cache: "no-store" });
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw new Error(datos.error || `HTTP ${respuesta.status}`);
+    const fecha = (valor) => {
+      if (!valor) return "Sin registro";
+      const d = new Date(valor);
+      if (Number.isNaN(d.getTime())) return String(valor);
+      return d.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+    };
+    const datosPanel = [
+      ["Versi?n", datos.version || "?"],
+      ["Base de datos", datos.base_datos ? "Conectada" : "Sin conexi?n"],
+      ["Disco libre", datos.disco_libre_gb !== null && datos.disco_libre_gb !== undefined ? `${datos.disco_libre_gb} GB` : "?"],
+      ["Certificado HTTPS", datos.tls_dias !== null && datos.tls_dias !== undefined ? `${datos.tls_dias} d?as` : "?"],
+      ["Impresora", datos.impresora || "Sin configurar"],
+      ["Respaldo", datos.respaldo ? `${datos.respaldo.estado} ? ${fecha(datos.respaldo.ultimo_exito)}` : "Sin registro"],
+    ];
+    diagnosticoServidorContenido.replaceChildren();
+    datosPanel.forEach(([etiqueta, valor]) => {
+      const caja = document.createElement("div");
+      caja.className = "diagnosticoServidorDato";
+      const lbl = document.createElement("span");
+      lbl.className = "diagnosticoServidorLabel";
+      lbl.textContent = etiqueta;
+      const val = document.createElement("span");
+      val.className = "diagnosticoServidorValor";
+      val.textContent = valor;
+      caja.append(lbl, val);
+      diagnosticoServidorContenido.appendChild(caja);
+    });
+  } catch (error) {
+    diagnosticoServidorContenido.innerHTML = '<span class="diagnosticoServidorEstado">No se pudo consultar el diagn?stico.</span>';
+  }
+}
+
+diagnosticoServidorEl?.addEventListener("toggle", () => {
+  if (diagnosticoServidorEl.open) cargarDiagnosticoServidor();
+});

@@ -18,7 +18,7 @@ import {
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { mkdir, writeFile, unlink, mkdtemp, rm, readFile } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {
@@ -1839,6 +1839,59 @@ async function sincronizarDispositivosAsignados(negocioSlug) {
   }
   return mapa;
 }
+
+app.get('/api/diagnostico', async (req, res) => {
+  if (!req.usuario?.esAdminGeneral) {
+    return res.status(403).json({ error: 'El diagn?stico es exclusivo del administrador general.' });
+  }
+  const resultado = {
+    version: null,
+    base_datos: false,
+    disco_libre_gb: null,
+    tls_dias: null,
+    respaldo: null,
+    impresora: null,
+  };
+  try {
+    const sw = readFileSync(path.resolve('public', 'sw.js'), 'utf8');
+    resultado.version = sw.match(/CACHE_POS\s*=\s*["']([^"']+)["']/)?.[1] || null;
+  } catch (error) {}
+  try {
+    await pool.query('SELECT 1');
+    resultado.base_datos = true;
+  } catch (error) {}
+  try {
+    if (typeof statfsSync === 'function') {
+      const stats = statfsSync(path.resolve('.'));
+      resultado.disco_libre_gb = Math.round(((Number(stats.bavail) * Number(stats.bsize)) / 1073741824) * 10) / 10;
+    }
+  } catch (error) {}
+  try {
+    if (existsSync(RUTA_CERT_SERVIDOR)) {
+      const cert = new crypto.X509Certificate(readFileSync(RUTA_CERT_SERVIDOR));
+      const vence = new Date(cert.validTo).getTime();
+      resultado.tls_dias = Math.max(0, Math.ceil((vence - Date.now()) / 86400000));
+    }
+  } catch (error) {}
+  try {
+    if (existsSync(RUTA_ESTADO_RESPALDO)) {
+      const estado = JSON.parse(readFileSync(RUTA_ESTADO_RESPALDO, 'utf8'));
+      resultado.respaldo = {
+        estado: estado.estado || 'desconocido',
+        ultimo_exito: estado.ultimo_exito || null,
+        mensaje: estado.mensaje || '',
+        archivo: estado.archivo || null,
+      };
+    }
+  } catch (error) {}
+  try {
+    const negocio = await obtenerOCrearNegocio();
+    const config = await obtenerOCrearConfigTicket(pool, negocio.id);
+    resultado.impresora = String(config?.impresora || '').trim() || null;
+  } catch (error) {}
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(resultado);
+});
 
 app.get('/api/dispositivos', async (req, res) => {
   try {
