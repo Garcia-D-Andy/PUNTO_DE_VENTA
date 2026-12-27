@@ -248,7 +248,7 @@ function crearTarjetaDispositivo(d) {
     crearMetaDispositivo("IP", d.ip || "—"),
     crearMetaDispositivo("Navegador", resumenNavegador(d.user_agent)),
     crearMetaDispositivo("Última actividad", formatearFechaDispositivo(d.ultima_conexion)),
-    crearMetaDispositivo("Versi?n", d.app_version || "Sin reportar")
+    crearMetaDispositivo("Versión", d.app_version || "Sin reportar")
   );
   const slugAsignado = d.es_servidor ? "popeye" : d.negocio_asignado || "popeye";
   const nombreAsignado =
@@ -518,17 +518,17 @@ async function cargarDiagnosticoServidor() {
       return d.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
     };
     const datosPanel = [
-      ["Versi?n", datos.version || "?"],
-      ["Base de datos", datos.base_datos ? "Conectada" : "Sin conexi?n"],
-      ["Disco libre", datos.disco_libre_gb !== null && datos.disco_libre_gb !== undefined ? `${datos.disco_libre_gb} GB` : "?"],
-      ["Certificado HTTPS", datos.tls_dias !== null && datos.tls_dias !== undefined ? `${datos.tls_dias} d?as` : "?"],
+      ["Versión", datos.version || "—"],
+      ["Base de datos", datos.base_datos ? "Conectada" : "Sin conexión"],
+      ["Disco libre", datos.disco_libre_gb !== null && datos.disco_libre_gb !== undefined ? `${datos.disco_libre_gb} GB` : "—"],
+      ["Certificado HTTPS", datos.tls_dias !== null && datos.tls_dias !== undefined ? `${datos.tls_dias} días` : "—"],
       ["Impresora", datos.impresora || "Sin configurar"],
-      ["Respaldo", datos.respaldo ? `${datos.respaldo.estado} ? ${fecha(datos.respaldo.ultimo_exito)}` : "Sin registro"],
+      ["Respaldo", datos.respaldo ? `${datos.respaldo.estado} · ${fecha(datos.respaldo.ultimo_exito)}` : "Sin registro"],
       [
-        "Validaci?n respaldo",
+        "Validación respaldo",
         datos.respaldo_validacion
           ? datos.respaldo_validacion.valido
-            ? `V?lido ? ${datos.respaldo_validacion.entradas} archivos ? ${datos.respaldo_validacion.tamano_mb} MB`
+            ? `Válido · ${datos.respaldo_validacion.entradas} archivos · ${datos.respaldo_validacion.tamano_mb} MB`
             : "Con error"
           : "Sin respaldo para validar",
       ],
@@ -547,7 +547,7 @@ async function cargarDiagnosticoServidor() {
       diagnosticoServidorContenido.appendChild(caja);
     });
   } catch (error) {
-    diagnosticoServidorContenido.innerHTML = '<span class="diagnosticoServidorEstado">No se pudo consultar el diagn?stico.</span>';
+    diagnosticoServidorContenido.innerHTML = '<span class="diagnosticoServidorEstado">No se pudo consultar el diagnóstico.</span>';
   }
 }
 

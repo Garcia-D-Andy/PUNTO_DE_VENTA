@@ -56,7 +56,14 @@
   async function reportarVersionPwa() {
     try {
       const claves = await caches.keys();
-      const clave = claves.find((nombre) => nombre.startsWith("pos-pwa-v"));
+      const versiones = claves
+        .filter((nombre) => nombre.startsWith("pos-pwa-v"))
+        .sort((a, b) => {
+          const na = Number(a.replace("pos-pwa-v", "")) || 0;
+          const nb = Number(b.replace("pos-pwa-v", "")) || 0;
+          return nb - na;
+        });
+      const clave = versiones[0];
       if (!clave) return;
       await fetch("/api/version", {
         method: "POST",

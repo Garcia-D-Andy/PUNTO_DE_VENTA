@@ -927,7 +927,7 @@ function crearItemProducto(p) {
     fichaGrid.appendChild(caja);
   };
   agregarDatoFicha(
-    "?ltimo costo",
+    "Último costo",
     ultimoCosto !== null && Number.isFinite(ultimoCosto) ? `$${ultimoCosto.toFixed(2)}` : "Sin costo"
   );
   if (ultimoCosto !== null && Number.isFinite(ultimoCosto) && precioRef > 0) {
@@ -936,16 +936,16 @@ function crearItemProducto(p) {
     agregarDatoFicha(
       "Margen",
       `${margenPorcentaje.toFixed(1)}%`,
-      `${presentacionRef?.nombre || "Presentaci?n"}: ${margenUnitario >= 0 ? "+" : ""}$${margenUnitario.toFixed(2)} por unidad`
+      `${presentacionRef?.nombre || "Presentación"}: ${margenUnitario >= 0 ? "+" : ""}$${margenUnitario.toFixed(2)} por unidad`
     );
   } else {
-    agregarDatoFicha("Margen", "?");
+    agregarDatoFicha("Margen", "—");
   }
   agregarDatoFicha("Proveedor", proveedorFicha || "Sin proveedor");
   agregarDatoFicha(
     "Historial de ventas",
     `${formatearUnidades(vendidosHistorial)} ${p.unidad_base_abreviatura || "Pz"} vendidas`,
-    "Total vendido hist?ricamente en unidades base"
+    "Total vendido históricamente en unidades base"
   );
   ficha.append(fichaResumen, fichaGrid);
   info.appendChild(ficha);

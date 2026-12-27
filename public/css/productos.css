@@ -2812,7 +2812,7 @@ html[data-tema="galaxia"] .productoPreviewGrid {
 }
 .productoFicha > summary::-webkit-details-marker { display: none; }
 .productoFicha > summary::before { content: "+"; margin-right: 5px; }
-.productoFicha[open] > summary::before { content: "?"; }
+.productoFicha[open] > summary::before { content: "−"; }
 .productoFichaGrid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px;
 }

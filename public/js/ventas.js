@@ -1177,7 +1177,7 @@ exportarVentasBtn?.addEventListener("click", exportarVentasExcel);
 // Compartir o descargar el ticket de una venta como PDF (usa el generador local)
 async function compartirTicketPdfVenta(venta, boton) {
   if (!window.PosOffline?.compartirTicketVenta) {
-    mostrarMensajeVentas("El generador de ticket PDF no est? disponible.", "error");
+    mostrarMensajeVentas("El generador de ticket PDF no está disponible.", "error");
     return;
   }
   const textoOriginal = boton.textContent;

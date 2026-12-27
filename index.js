@@ -1216,7 +1216,11 @@ app.post('/api/auth/cambiar-negocio', async (req, res) => {
 // --- Protección de la API por sesión y permisos ---
 app.use(async (req, res, next) => {
   try {
-    if (!req.path.startsWith('/api/') || req.path.startsWith('/api/auth/')) {
+    if (
+      !req.path.startsWith('/api/') ||
+      req.path.startsWith('/api/auth/') ||
+      req.path === '/api/version'
+    ) {
       return next();
     }
     const usuario = await obtenerUsuarioSesion(req);
@@ -1878,7 +1882,7 @@ app.post('/api/version', async (req, res) => {
 
 app.get('/api/diagnostico', async (req, res) => {
   if (!req.usuario?.esAdminGeneral) {
-    return res.status(403).json({ error: 'El diagn?stico es exclusivo del administrador general.' });
+    return res.status(403).json({ error: 'El diagnóstico es exclusivo del administrador general.' });
   }
   const resultado = {
     version: null,
@@ -1972,8 +1976,8 @@ app.get('/api/dispositivos', async (req, res) => {
         u.nombre AS autorizado_por_nombre,
         DATE_FORMAT(d.autorizado_en, '%Y-%m-%d %H:%i:%s') AS autorizado_en,
         DATE_FORMAT(d.ultima_conexion, '%Y-%m-%d %H:%i:%s') AS ultima_conexion,
-        DATE_FORMAT(d.app_version,
-        d.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
+        DATE_FORMAT(d.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
+        d.app_version,
         (
           SELECT COUNT(*)
           FROM sesiones s
@@ -8041,10 +8045,10 @@ app.get('/api/caja/cortes/:id/ticket', async (req, res) => {
 // Ticket de una venta ya registrada (para reimprimir o consultar)
 app.get('/api/ventas/exportar', async (req, res) => {
   try {
-    const buscar = limpiarTexto(req.query.buscar).slice(0, 60);
-    const desde = limpiarTexto(req.query.desde);
-    const hasta = limpiarTexto(req.query.hasta);
-    const fechaOk = (valor) => !valor || /^\d{4}-\d{2}-\d{2}$/.test(valor);
+    const buscar = (limpiarTexto(req.query.buscar) || '').slice(0, 60);
+    const desde = limpiarTexto(req.query.desde) || '';
+    const hasta = limpiarTexto(req.query.hasta) || '';
+    const fechaOk = (valor) => !valor || fechaValida(valor);
     if (!fechaOk(desde) || !fechaOk(hasta)) {
       return res.status(400).json({ error: 'Las fechas deben tener el formato AAAA-MM-DD.' });
     }
