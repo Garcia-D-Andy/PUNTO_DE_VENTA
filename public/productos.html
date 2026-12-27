@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Productos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261227-preview-vertical" />
-    <link rel="stylesheet" href="css/productos.css?v=20261227-escaneo-salida" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-movil-optimizado" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -70,43 +70,55 @@
               <h1>Productos</h1>
               <p class="productosSubtitulo">Catálogo e inventario</p>
             </div>
-            <div class="productosHeaderAcciones">
+            <div class="productosHeaderAcciones productosHeaderAccionesConMenu">
               <div class="productosContador" id="contadorProductos">0 productos</div>
               <button
                 type="button"
-                class="botonAgregarProducto botonCodigosBarras"
-                id="abrirEtiquetasMasivas"
-                title="Imprimir etiquetas adhesivas por producto, categoría o lote"
+                class="botonMenuOpcionesProductos"
+                id="toggleMenuOpcionesProductos"
+                aria-expanded="false"
+                aria-controls="menuOpcionesProductos"
               >
-                Etiquetas masivas
+                Opciones
+                <span class="menuOpcionesFlecha" aria-hidden="true"></span>
               </button>
-              <a
-                class="botonAgregarProducto botonCodigosBarras"
-                href="codigos-barras.html"
-                title="Administrar códigos de barras y etiquetas"
-              >
-                Códigos de barras
-              </a>
-              <button
-                type="button"
-                class="botonAgregarProducto botonImportarProductos"
-                id="descargarProductosExcel"
-                title="Descargar todos los productos dados de alta en Excel con la estructura de la plantilla"
-                hidden
-              >
-                Exportar productos (Excel)
-              </button>
-              <button
-                type="button"
-                class="botonAgregarProducto botonImportarProductos"
-                id="abrirImportarProductos"
-                hidden
-              >
-                Importar desde Excel
-              </button>
-              <button type="button" class="botonAgregarProducto botonAgregarGranel" id="abrirAgregarGranel">
-                <span class="masIcono" aria-hidden="true">+</span> Agregar a granel
-              </button>
+              <div class="productosMenuOpciones" id="menuOpcionesProductos">
+                <button
+                  type="button"
+                  class="botonAgregarProducto botonCodigosBarras"
+                  id="abrirEtiquetasMasivas"
+                  title="Imprimir etiquetas adhesivas por producto, categoría o lote"
+                >
+                  Etiquetas masivas
+                </button>
+                <a
+                  class="botonAgregarProducto botonCodigosBarras"
+                  href="codigos-barras.html"
+                  title="Administrar códigos de barras y etiquetas"
+                >
+                  Códigos de barras
+                </a>
+                <button
+                  type="button"
+                  class="botonAgregarProducto botonImportarProductos"
+                  id="descargarProductosExcel"
+                  title="Descargar todos los productos dados de alta en Excel con la estructura de la plantilla"
+                  hidden
+                >
+                  Exportar productos (Excel)
+                </button>
+                <button
+                  type="button"
+                  class="botonAgregarProducto botonImportarProductos"
+                  id="abrirImportarProductos"
+                  hidden
+                >
+                  Importar desde Excel
+                </button>
+                <button type="button" class="botonAgregarProducto botonAgregarGranel" id="abrirAgregarGranel">
+                  <span class="masIcono" aria-hidden="true">+</span> Agregar a granel
+                </button>
+              </div>
               <button type="button" class="botonAgregarProducto" id="abrirAgregarProducto">
                 <span class="masIcono" aria-hidden="true">+</span> Agregar producto
               </button>
@@ -128,8 +140,13 @@
               />
             </div>
 
-            <div class="ordenControles" role="group" aria-label="Ordenar productos">
+            <div class="ordenControles ordenControlesProductos" role="group" aria-label="Ordenar productos">
               <span class="ordenEtiqueta">Ordenar:</span>
+              <select id="ordenProductosSelect" class="ordenSelect" aria-label="Ordenar productos">
+                <option value="alfabetico">Alfabético (A-Z)</option>
+                <option value="sku">Número de SKU</option>
+                <option value="populares">Populares (ventas)</option>
+              </select>
               <button class="ordenBoton activo" type="button" data-orden="alfabetico">Alfabético (A-Z)</button>
               <button class="ordenBoton" type="button" data-orden="sku">Número de SKU</button>
               <button class="ordenBoton" type="button" data-orden="populares">Populares (ventas)</button>
@@ -157,6 +174,23 @@
         aria-labelledby="tituloFormProducto"
       >
         <div class="productoFormLayout">
+          <button
+            type="button"
+            class="productoPreviewTab"
+            id="togglePreviewProducto"
+            aria-expanded="false"
+            aria-controls="panelPreviewProducto"
+          >
+            <span>Vista previa en Caja</span>
+            <span class="productoPreviewTabMeta">
+              <span
+                class="productoPreviewTabContador"
+                id="previsualizacionContadorTab"
+                aria-live="polite"
+              ></span>
+              <span class="productoPreviewTabFlecha" aria-hidden="true"></span>
+            </span>
+          </button>
           <div class="productoFormScroll">
           <div class="formHeader formHeaderFila">
             <div>
@@ -466,7 +500,11 @@
             </div>
           </form>
           </div>
-          <aside class="productoPreviewPanel" aria-label="Vista previa de las tarjetas en Caja">
+          <aside
+            class="productoPreviewPanel"
+            id="panelPreviewProducto"
+            aria-label="Vista previa de las tarjetas en Caja"
+          >
             <div class="productoPreviewHeader">
               <h3>Vista previa en Caja</h3>
               <p>Así se verán las tarjetas en el catálogo.</p>
@@ -1152,7 +1190,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-escaneo-salida"></script>
+    <script src="js/productos.js?v=20261227-movil-optimizado"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

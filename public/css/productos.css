@@ -214,6 +214,20 @@ body.modalAbierto {
   cursor: pointer;
 }
 
+/* En escritorio las acciones secundarias quedan inline como siempre.
+   En móvil se guardan dentro del menú "Opciones". */
+.productosHeaderAccionesConMenu .productosMenuOpciones {
+  display: contents;
+}
+
+.botonMenuOpcionesProductos {
+  display: none;
+}
+
+.ordenSelect {
+  display: none;
+}
+
 /* ---------------- Lista de productos ---------------- */
 .productosLista {
   display: flex;
@@ -465,6 +479,71 @@ body.modalAbierto {
   border-left: 1px solid var(--lineas);
   background-color: rgba(var(--lineasRgb), 0.12);
   box-sizing: border-box;
+}
+
+/* Pestaña de vista previa: solo se muestra en tableta/celular */
+.productoPreviewTab {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  order: -2;
+  width: 100%;
+  min-height: 44px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--lineas);
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: bold;
+  line-height: 1.15;
+  letter-spacing: 0.3px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.productoPreviewTab:hover,
+.productoPreviewTab:active,
+.productoPreviewTab[aria-expanded="true"] {
+  filter: none;
+  background-color: rgba(var(--lineasRgb), 0.35);
+}
+
+.productoPreviewTab:focus-visible {
+  outline: 2px solid var(--colorOscuro);
+  outline-offset: -3px;
+}
+
+.productoPreviewTabMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.productoPreviewTabContador {
+  font-size: 0.76rem;
+  font-weight: bold;
+  opacity: 0.82;
+}
+
+.productoPreviewTabFlecha {
+  width: 9px;
+  height: 9px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.18s ease, margin-top 0.18s ease;
+}
+
+.productoPreviewTab[aria-expanded="true"] .productoPreviewTabFlecha {
+  margin-top: 3px;
+  transform: rotate(225deg);
 }
 
 .productoPreviewHeader {
@@ -786,13 +865,33 @@ html[data-tema="galaxia"] .productoPreviewGrid {
     overflow: visible;
   }
 
+  .productoPreviewTab {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
   .productoPreviewPanel {
+    display: none;
     order: -1;
-    max-height: none;
-    overflow: visible;
-    padding: 14px;
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: min(62vh, 520px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 12px;
     border-left: 0;
     border-bottom: 1px solid var(--lineas);
+  }
+
+  .productoFormLayout.productoPreviewVisible .productoPreviewPanel {
+    display: flex;
+  }
+
+  .productoPreviewPanel .productoPreviewHeader {
+    display: none;
   }
 }
 
@@ -2253,4 +2352,169 @@ html[data-tema="galaxia"] .productoPreviewGrid {
 
 .catalogoAdminNuevo .botonPrimario {
   flex: 0 0 auto;
+}
+
+/* ============================================================
+   Productos en móvil: prioridad a la lista de productos.
+   Las acciones secundarias se guardan en el menú "Opciones" y
+   el orden se elige con un selector compacto.
+   ============================================================ */
+@media (max-width: 700px) {
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "contador agregar opciones"
+      "menu menu menu";
+    align-items: center;
+    justify-content: normal;
+    gap: 8px;
+    width: 100%;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosContador {
+    grid-area: contador;
+    grid-column: auto;
+    justify-self: start;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu #abrirAgregarProducto {
+    grid-area: agregar;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 8px;
+    font-size: 0.88rem;
+    letter-spacing: 0.2px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .botonMenuOpcionesProductos {
+    grid-area: opciones;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 8px 11px;
+    border: 2px solid var(--colorOscuro);
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: bold;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2px 0 rgba(var(--colorOscuroRgb), 0.16);
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .botonMenuOpcionesProductos[aria-expanded="true"] {
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+  }
+
+  .menuOpcionesFlecha {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-top: -3px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.16s ease, margin-top 0.16s ease;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .botonMenuOpcionesProductos[aria-expanded="true"] .menuOpcionesFlecha {
+    margin-top: 3px;
+    transform: rotate(225deg);
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones {
+    grid-area: menu;
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--lineas);
+    border-radius: 10px;
+    background-color: var(--primary);
+    box-shadow: inset 0 0 0 1px rgba(var(--lineasRgb), 0.2);
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones.abierto {
+    display: grid;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones .botonAgregarProducto {
+    grid-column: auto;
+    width: 100%;
+    min-height: 42px;
+    padding: 7px 6px;
+    border-width: 1px;
+    border-color: var(--lineas);
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    box-shadow: none;
+    font-size: 0.8rem;
+    letter-spacing: 0.2px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones .botonAgregarProducto:hover {
+    filter: none;
+    background-color: var(--secundary);
+    border-color: var(--colorOscuro);
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones .botonImportarProductos {
+    grid-column: auto;
+  }
+
+  body.appConNavegacion .productosHeader .productosHeaderAccionesConMenu .productosMenuOpciones .botonImportarProductos[hidden] {
+    display: none;
+  }
+
+  /* Orden compacto: selector en lugar de la fila de botones */
+  body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+
+  body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos .ordenEtiqueta,
+  body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos .ordenBoton {
+    display: none;
+  }
+
+  .ordenControlesProductos .ordenSelect {
+    display: block;
+    flex: 1 1 150px;
+    min-width: 0;
+    height: 38px;
+    padding: 4px 8px;
+    border: 1px solid var(--lineas);
+    border-radius: 8px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
+  body.appConNavegacion .productosControles .ordenControles.ordenControlesProductos .checkMostrarInactivos {
+    margin-left: 0;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
 }

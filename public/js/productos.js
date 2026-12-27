@@ -26,6 +26,9 @@ const botonesOrden = [...document.querySelectorAll(".ordenBoton")];
 const mostrarInactivosCheckbox = document.querySelector("#mostrarInactivos");
 const botonAgregarProducto = document.querySelector("#abrirAgregarProducto");
 const botonAgregarGranel = document.querySelector("#abrirAgregarGranel");
+const botonMenuOpcionesProductos = document.querySelector("#toggleMenuOpcionesProductos");
+const menuOpcionesProductos = document.querySelector("#menuOpcionesProductos");
+const ordenProductosSelect = document.querySelector("#ordenProductosSelect");
 const mensajePagina = document.querySelector("#mensajePagina");
 
 // Elementos de la ventana flotante de importación desde Excel (solo admin general)
@@ -145,6 +148,10 @@ const botonSecundarioForm = document.querySelector("#botonSecundarioForm");
 const btnGuardar = document.querySelector("#guardarProducto");
 const previsualizacionTarjetas = document.querySelector("#previsualizacionTarjetas");
 const previsualizacionContador = document.querySelector("#previsualizacionContador");
+const productoFormLayout = modalProducto?.querySelector(".productoFormLayout");
+const productoPreviewPanel = document.querySelector("#panelPreviewProducto");
+const togglePreviewProducto = document.querySelector("#togglePreviewProducto");
+const previsualizacionContadorTab = document.querySelector("#previsualizacionContadorTab");
 
 // Elementos de la ventana flotante de confirmación
 const modalConfirmarCambios = document.querySelector("#modalConfirmarCambios");
@@ -1016,9 +1023,63 @@ async function cargarProductos() {
 botonesOrden.forEach((boton) => {
   boton.addEventListener("click", () => {
     ordenActual = boton.dataset.orden;
+    if (ordenProductosSelect) ordenProductosSelect.value = ordenActual;
     botonesOrden.forEach((b) => b.classList.toggle("activo", b === boton));
     renderizarLista();
   });
+});
+
+// Selector de orden compacto para celular
+ordenProductosSelect?.addEventListener("change", () => {
+  ordenActual = ordenProductosSelect.value;
+  botonesOrden.forEach((boton) =>
+    boton.classList.toggle("activo", boton.dataset.orden === ordenActual)
+  );
+  renderizarLista();
+});
+
+// Menú "Opciones" de Productos en móvil
+function actualizarMenuOpcionesProductos(abierto) {
+  if (!menuOpcionesProductos || !botonMenuOpcionesProductos) return;
+  const estaAbierto = Boolean(abierto);
+  menuOpcionesProductos.classList.toggle("abierto", estaAbierto);
+  botonMenuOpcionesProductos.setAttribute("aria-expanded", estaAbierto ? "true" : "false");
+}
+
+function cerrarMenuOpcionesProductos() {
+  if (!menuOpcionesProductos?.classList.contains("abierto")) return;
+  actualizarMenuOpcionesProductos(false);
+}
+
+botonMenuOpcionesProductos?.addEventListener("click", () => {
+  const abierto = Boolean(menuOpcionesProductos?.classList.contains("abierto"));
+  actualizarMenuOpcionesProductos(!abierto);
+});
+
+menuOpcionesProductos?.addEventListener("click", (evento) => {
+  const objetivo = evento.target instanceof Element ? evento.target.closest("button, a") : null;
+  if (objetivo) cerrarMenuOpcionesProductos();
+});
+
+document.addEventListener("click", (evento) => {
+  if (!menuOpcionesProductos?.classList.contains("abierto")) return;
+  const objetivo = evento.target;
+  if (
+    objetivo instanceof Node &&
+    (menuOpcionesProductos.contains(objetivo) ||
+      botonMenuOpcionesProductos?.contains(objetivo))
+  ) {
+    return;
+  }
+  cerrarMenuOpcionesProductos();
+});
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.key === "Escape") cerrarMenuOpcionesProductos();
+});
+
+window.addEventListener("resize", () => {
+  if (Number(window.innerWidth) > 700) cerrarMenuOpcionesProductos();
 });
 
 // Buscador: filtra mientras se escribe
@@ -1660,6 +1721,8 @@ function actualizarNombresPresentaciones() {
 // Vista previa en tiempo real de las tarjetas en Caja
 // ------------------------------------------------------------
 let previsualizacionPendiente = false;
+let ignorarScrollPreviewProducto = false;
+let temporizadorIgnorarScrollPreview = null;
 
 // Calcula el ancho real que tienen las tarjetas en el grid de Caja para el
 // ancho de pantalla actual, y lo aplica a la vista previa.
@@ -1712,6 +1775,77 @@ function programarActualizarPrevisualizacionTarjetas() {
     window.setTimeout(ejecutar, 16);
   }
 }
+
+// En tableta/celular la vista previa se muestra como una pestaña plegable.
+// Al abrirla se coloca arriba del formulario y se vuelve a ocultar en cuanto
+// el usuario empieza a capturar datos o interactúa con el formulario.
+function actualizarEstadoPreviewProducto(abierta) {
+  if (!productoFormLayout) return;
+  const estaAbierta = Boolean(abierta);
+  productoFormLayout.classList.toggle("productoPreviewVisible", estaAbierta);
+  if (togglePreviewProducto) {
+    togglePreviewProducto.setAttribute("aria-expanded", estaAbierta ? "true" : "false");
+  }
+  if (!estaAbierta) return;
+
+  ignorarScrollPreviewProducto = true;
+  if (temporizadorIgnorarScrollPreview) {
+    window.clearTimeout(temporizadorIgnorarScrollPreview);
+  }
+  if (productoPreviewPanel) productoPreviewPanel.scrollTop = 0;
+  if (productoFormLayout.scrollTop > 0) productoFormLayout.scrollTop = 0;
+  temporizadorIgnorarScrollPreview = window.setTimeout(() => {
+    temporizadorIgnorarScrollPreview = null;
+    ignorarScrollPreviewProducto = false;
+  }, 250);
+}
+
+function cerrarPreviewProductoMovil() {
+  if (!productoFormLayout?.classList.contains("productoPreviewVisible")) return;
+  actualizarEstadoPreviewProducto(false);
+}
+
+function alternarPreviewProductoMovil() {
+  if (!productoFormLayout) return;
+  const abierta = productoFormLayout.classList.contains("productoPreviewVisible");
+  actualizarEstadoPreviewProducto(!abierta);
+}
+
+togglePreviewProducto?.addEventListener("click", alternarPreviewProductoMovil);
+formProducto.addEventListener("input", cerrarPreviewProductoMovil);
+formProducto.addEventListener("change", cerrarPreviewProductoMovil);
+formProducto.addEventListener("focusin", (evento) => {
+  const objetivo = evento.target;
+  if (!(objetivo instanceof HTMLElement)) return;
+  if (objetivo.tagName === "TEXTAREA") {
+    cerrarPreviewProductoMovil();
+    return;
+  }
+  if (objetivo.tagName !== "INPUT") return;
+  const tipo = String(objetivo.getAttribute("type") || "text").toLowerCase();
+  if (
+    ["button", "submit", "reset", "checkbox", "radio", "file", "color", "range"].includes(tipo)
+  ) {
+    return;
+  }
+  cerrarPreviewProductoMovil();
+});
+modalScroll?.addEventListener(
+  "scroll",
+  () => {
+    if (ignorarScrollPreviewProducto) return;
+    cerrarPreviewProductoMovil();
+  },
+  { passive: true }
+);
+productoFormLayout?.addEventListener(
+  "scroll",
+  () => {
+    if (ignorarScrollPreviewProducto) return;
+    cerrarPreviewProductoMovil();
+  },
+  { passive: true }
+);
 
 function normalizarPrecioMayoristaPrevisualizacion(valor) {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -1921,13 +2055,15 @@ function actualizarPrevisualizacionTarjetas() {
   }
 
   previsualizacionTarjetas.replaceChildren(fragmento);
-  if (previsualizacionContador) {
-    previsualizacionContador.textContent =
-      cantidad === 0
-        ? "Sin presentaciones"
-        : cantidad === 1
-          ? "1 tarjeta"
-          : `${cantidad} tarjetas`;
+  const textoContador =
+    cantidad === 0
+      ? "Sin presentaciones"
+      : cantidad === 1
+        ? "1 tarjeta"
+        : `${cantidad} tarjetas`;
+  if (previsualizacionContador) previsualizacionContador.textContent = textoContador;
+  if (previsualizacionContadorTab) {
+    previsualizacionContadorTab.textContent = textoContador;
   }
 }
 
@@ -3959,6 +4095,7 @@ btnAgregarPresentacion.addEventListener("click", () => {
 // ------------------------------------------------------------
 function mostrarModalProducto() {
   limpiarCamposInvalidosFormulario();
+  actualizarEstadoPreviewProducto(false);
   modalProducto.hidden = false;
   document.body.classList.add("modalAbierto");
   programarActualizarPrevisualizacionTarjetas();
@@ -6989,6 +7126,7 @@ formProducto.addEventListener("input", programarActualizarPrevisualizacionTarjet
 formProducto.addEventListener("change", programarActualizarPrevisualizacionTarjetas);
 window.addEventListener("resize", () => {
   if (previsualizacionTarjetas) actualizarAnchoTarjetaCajaPreview();
+  if (Number(window.innerWidth) > 900) cerrarPreviewProductoMovil();
 });
 
 inicializar();

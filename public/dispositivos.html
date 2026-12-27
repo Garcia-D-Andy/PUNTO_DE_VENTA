@@ -16,7 +16,7 @@
     <title>Dispositivos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
     <link rel="stylesheet" href="css/usuarios.css" />
-    <link rel="stylesheet" href="css/dispositivos.css" />
+    <link rel="stylesheet" href="css/dispositivos.css?v=20261227-movil-optimizado" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -75,7 +75,17 @@
             </button>
           </header>
 
-          <div class="usuariosAviso">
+          <button
+            type="button"
+            class="dispositivosAyudaToggle"
+            id="toggleAyudaDispositivos"
+            aria-expanded="false"
+            aria-controls="ayudaDispositivos"
+          >
+            Información
+            <span class="dispositivosAyudaFlecha" aria-hidden="true"></span>
+          </button>
+          <div class="usuariosAviso dispositivosAyuda" id="ayudaDispositivos">
             <strong>Sección exclusiva del administrador general.</strong> Autoriza los equipos,
             asigna en qué POS abrirá cada uno (Expendio Popeye o Mi nieto Noah) y administra su
             acceso. Los equipos nuevos aparecen primero en Popeye. El equipo donde está el
@@ -103,7 +113,7 @@
 
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
-    <script src="js/dispositivos.js"></script>
+    <script src="js/dispositivos.js?v=20261227-movil-optimizado"></script>
       <script src="/js/pwa.js"></script>
   </body>
 </html>

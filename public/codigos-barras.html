@@ -15,8 +15,8 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Códigos de barras | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/productos.css?v=20261224-imagenes" />
-    <link rel="stylesheet" href="css/codigos-barras.css?v=20261224-codigos" />
+    <link rel="stylesheet" href="css/productos.css?v=20261227-movil-optimizado" />
+    <link rel="stylesheet" href="css/codigos-barras.css?v=20261227-movil-optimizado" />
     <link rel="stylesheet" href="css/movil.css?v=20261224-movil-fix" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -116,6 +116,16 @@
                 <input type="checkbox" id="mostrarInactivosCodigos" />
                 <span>Incluir dados de baja</span>
               </label>
+              <button
+                type="button"
+                class="codigosResumenToggle"
+                id="toggleResumenCodigos"
+                aria-expanded="false"
+                aria-controls="resumenCodigos"
+              >
+                Resumen
+                <span class="codigosResumenFlecha" aria-hidden="true"></span>
+              </button>
             </div>
           </div>
 
@@ -291,7 +301,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261224-logo"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/codigos-barras.js?v=20261224-codigos"></script>
+    <script src="js/codigos-barras.js?v=20261227-movil-optimizado"></script>
     <script src="/js/pwa.js"></script>
   </body>
 </html>

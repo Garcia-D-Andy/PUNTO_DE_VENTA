@@ -4,6 +4,7 @@
 const listaCodigos = document.querySelector("#listaCodigos");
 const contadorCodigos = document.querySelector("#contadorCodigos");
 const resumenCodigos = document.querySelector("#resumenCodigos");
+const toggleResumenCodigos = document.querySelector("#toggleResumenCodigos");
 const buscarCodigosInput = document.querySelector("#buscarCodigos");
 const filtroCodigosSelect = document.querySelector("#filtroCodigos");
 const mostrarInactivosCodigosCheckbox = document.querySelector("#mostrarInactivosCodigos");
@@ -147,6 +148,22 @@ function obtenerPresentacionesFiltradas() {
     return textoCoincide(pr, texto);
   });
 }
+
+function actualizarResumenCodigosAbierto(abierto) {
+  if (!resumenCodigos || !toggleResumenCodigos) return;
+  const estaAbierto = Boolean(abierto);
+  resumenCodigos.classList.toggle("abierto", estaAbierto);
+  toggleResumenCodigos.setAttribute("aria-expanded", estaAbierto ? "true" : "false");
+}
+
+toggleResumenCodigos?.addEventListener("click", () => {
+  const abierto = Boolean(resumenCodigos?.classList.contains("abierto"));
+  actualizarResumenCodigosAbierto(!abierto);
+});
+
+window.addEventListener("resize", () => {
+  if (Number(window.innerWidth) > 700) actualizarResumenCodigosAbierto(false);
+});
 
 function actualizarResumen() {
   if (!resumenCodigos) return;

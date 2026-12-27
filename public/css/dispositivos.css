@@ -216,9 +216,65 @@
   background-color: var(--peligroFondoSuave);
 }
 
+.dispositivosAyudaToggle {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .dispositivosResumen {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* En móvil la leyenda informativa se guarda tras un botón compacto */
+@media (max-width: 700px) {
+  body.usuariosPagina .dispositivosAyudaToggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    min-height: 36px;
+    margin-top: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--lineas);
+    border-radius: 8px;
+    background-color: var(--primary);
+    color: var(--colorOscuro);
+    font-family: inherit;
+    font-size: 0.82rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  body.usuariosPagina .dispositivosAyudaToggle[aria-expanded="true"] {
+    border-color: var(--colorOscuro);
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+  }
+
+  .dispositivosAyudaFlecha {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-top: -3px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.16s ease, margin-top 0.16s ease;
+  }
+
+  body.usuariosPagina .dispositivosAyudaToggle[aria-expanded="true"] .dispositivosAyudaFlecha {
+    margin-top: 3px;
+    transform: rotate(225deg);
+  }
+
+  body.usuariosPagina .usuariosAviso.dispositivosAyuda {
+    display: none;
+  }
+
+  body.usuariosPagina .usuariosAviso.dispositivosAyuda.abierto {
+    display: block;
   }
 }
 
