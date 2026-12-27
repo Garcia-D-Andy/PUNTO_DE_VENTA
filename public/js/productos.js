@@ -1018,6 +1018,39 @@ function abreviaturaBaseActual() {
   return unidad.abreviatura || unidad.nombre || "Pz";
 }
 
+// Las unidades de peso/volumen pueden manejar decimales (ej. 1.5 L o 0.5 kg).
+// Las unidades por pieza/contables (Pieza/Pz, Reja, Caja, etc.) solo enteros.
+function unidadBaseRequiereCantidadEntera(unidad = obtenerUnidadBaseSeleccionada()) {
+  const claves = [
+    normalizarComparacion(unidad?.abreviatura || ""),
+    normalizarComparacion(unidad?.nombre || ""),
+  ];
+  const unidadesDecimales = new Set([
+    "kg",
+    "g",
+    "mg",
+    "l",
+    "ml",
+    "gal",
+    "galon",
+    "kilogramo",
+    "gramo",
+    "miligramo",
+    "litro",
+    "mililitro",
+  ]);
+  return !claves.some((clave) => unidadesDecimales.has(clave));
+}
+
+function filaRequiereCantidadEntera(fila) {
+  const filas = [...presentacionesContenedor.children];
+  const indice = filas.indexOf(fila);
+  if (indice <= 0) return false;
+  // P3 siempre cuenta envases enteros de P2; P2 cuenta unidades de P1.
+  if (indice > 1) return true;
+  return unidadBaseRequiereCantidadEntera();
+}
+
 function obtenerTiposKit() {
   const abreviaturasCatalogo = new Map(
     catalogoUnidades.map((u) => [normalizarComparacion(u.nombre), u.abreviatura || ""])
@@ -1220,8 +1253,10 @@ function actualizarNombresPresentaciones() {
           : "Contiene *";
       }
       if (inputContiene) {
-        inputContiene.step = baseEsKit ? "1" : "0.001";
-        inputContiene.min = baseEsKit ? "1" : "0.001";
+        const requiereEntero = baseEsKit || unidadBaseRequiereCantidadEntera();
+        inputContiene.step = requiereEntero ? "1" : "0.001";
+        inputContiene.min = requiereEntero ? "1" : "0.001";
+        inputContiene.inputMode = requiereEntero ? "numeric" : "decimal";
         inputContiene.placeholder = baseEsKit ? "Ej. 4" : "Ej. 40";
       }
     }
@@ -1946,6 +1981,12 @@ function crearFilaPresentacion(datos = {}) {
   filaContiene.className = "filaDos filaContienePresentacion";
   filaContiene.append(campoContiene, resumenFactor);
 
+  inputContiene.addEventListener("keydown", (evento) => {
+    if (!filaRequiereCantidadEntera(fila)) return;
+    if ([" ", ".", ",", "e", "E", "+", "-"].includes(evento.key)) {
+      evento.preventDefault();
+    }
+  });
   inputContiene.addEventListener("input", recalcularFactoresPresentaciones);
   selectDe.addEventListener("change", recalcularFactoresPresentaciones);
   selectKit.addEventListener("change", () => {
@@ -2038,11 +2079,13 @@ function recalcularFactoresPresentaciones() {
       }
       return;
     }
-    if (baseEsKit && !Number.isInteger(contiene)) {
+    const basePieza = indice === 1 && unidadBaseRequiereCantidadEntera();
+    if ((baseEsKit || basePieza) && !Number.isInteger(contiene)) {
       inputFactor.value = "";
       if (resumen) {
-        resumen.textContent =
-          "La cantidad de envases debe ser un número entero (ej. 4 paquetes).";
+        resumen.textContent = baseEsKit
+          ? "La cantidad de envases debe ser un número entero (ej. 4 paquetes)."
+          : "La cantidad de piezas debe ser un número entero (ej. 40).";
         resumen.classList.add("error");
       }
       return;
@@ -2740,6 +2783,16 @@ function construirPayload() {
         const baseFilaPres = i === 1 ? filas[0] : filas[i - 1];
         const baseFactorPres =
           Number(baseFilaPres?.querySelector(".presFactor")?.value) || 0;
+        if (
+          i === 1 &&
+          unidadBaseRequiereCantidadEntera() &&
+          !Number.isInteger(contieneNumero)
+        ) {
+          return {
+            error: `La presentación "${nombrePres}" necesita una cantidad entera de piezas (sin decimales).`,
+            campo: contieneInput,
+          };
+        }
         if (i > 1 && baseFactorPres > 1 && !Number.isInteger(contieneNumero)) {
           return {
             error: `La presentación "${nombrePres}" necesita una cantidad entera de envases de la presentación anterior (ej. 4 paquetes de 40 pz = 160 pz).`,

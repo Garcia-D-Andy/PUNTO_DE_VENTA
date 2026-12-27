@@ -81,7 +81,7 @@ const AYUDAS_COLUMNAS = {
   p2_factor: {
     obligatoria: 'Si usas P2',
     descripcion:
-      'Total de piezas que contiene la Presentación 2 (mayor a 1; ej. 8 para una reja de 8 piezas).',
+      'Total de piezas que contiene la Presentación 2 (mayor a 1 y entero cuando la unidad base es por pieza; ej. 8 para una reja de 8 piezas).',
   },
   p2_precio: {
     obligatoria: 'Si usas P2',

@@ -43,6 +43,30 @@ function abreviaturaKit(kit, contexto) {
   return (abreviatura || KIT_ABREVIATURAS[clave] || '').toLowerCase();
 }
 
+// Las unidades de peso/volumen admiten decimales (ej. 1.5 L). Las unidades
+// por pieza (Pz, Pieza, etc.) solo admiten cantidades enteras.
+function unidadBaseAdmiteDecimales(unidad) {
+  const claves = [
+    normalizarTexto(unidad?.abreviatura || ''),
+    normalizarTexto(unidad?.unidad_nombre || ''),
+  ];
+  const unidadesDecimales = new Set([
+    'kg',
+    'g',
+    'mg',
+    'l',
+    'ml',
+    'gal',
+    'galon',
+    'kilogramo',
+    'gramo',
+    'miligramo',
+    'litro',
+    'mililitro',
+  ]);
+  return claves.some((clave) => unidadesDecimales.has(clave));
+}
+
 // Opción especial del menú de categorías para crear una categoría nueva.
 export const CATEGORIA_NUEVA_OPCION = '+ Nueva categoría';
 
@@ -643,6 +667,17 @@ function analizarFila(fila, valorDe, contexto) {
           factor = factorRedondeado;
         }
       }
+    }
+
+    if (
+      numero === 2 &&
+      factor !== null &&
+      !unidadBaseAdmiteDecimales(unidadBase) &&
+      !Number.isInteger(factor)
+    ) {
+      agregarError(
+        'La Presentación 2 debe tener un número entero de piezas (sin decimales) cuando la unidad base es por pieza.'
+      );
     }
 
     if (numero > 1 && kitOpcion && factor !== null) {
