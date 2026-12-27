@@ -2678,9 +2678,7 @@ function actualizarControlesProducto() {
     campoDiasAlerta.required = manejaCaducidad;
   }
   for (const nombre of [
-    "stock_minimo",
     "stock_inicial",
-    "costo_unitario",
     "proveedor",
     "codigo_lote",
     "fecha_caducidad",
@@ -2688,6 +2686,9 @@ function actualizarControlesProducto() {
     const campo = elementos[nombre];
     if (campo) campo.disabled = !manejaStock;
   }
+  // Stock mínimo y precio de costo se capturan siempre en Datos del producto.
+  if (elementos.stock_minimo) elementos.stock_minimo.disabled = false;
+  if (elementos.costo_unitario) elementos.costo_unitario.disabled = false;
   if (elementos.fecha_caducidad) {
     elementos.fecha_caducidad.disabled = !manejaStock || !manejaCaducidad;
   }
@@ -2714,7 +2715,9 @@ function actualizarControlesProducto() {
     modoFormulario === "editar"
       ? `Stock actual (${etiquetaBase})`
       : `Stock inicial (${etiquetaBase})`;
-  labelCosto.textContent = esGranel ? "Costo por kilo" : "Costo por unidad base";
+  labelCosto.textContent = esGranel
+    ? "Precio de costo por kilo ($)"
+    : "Precio de costo por unidad base ($)";
   actualizarNombresPresentaciones();
 }
 
@@ -2884,7 +2887,9 @@ function abrirModalEdicion(producto) {
   // Inventario / lote principal
   e.stock_inicial.value = aTextoNumero(producto.stock_base) || "0";
   const lote = producto.lote;
-  e.costo_unitario.value = lote ? aTextoNumero(lote.costo_unitario) || "0" : "0";
+  const costoInicial =
+    Number(producto.lote?.costo_unitario ?? producto.ultimo_costo ?? 0) || 0;
+  e.costo_unitario.value = aTextoNumero(costoInicial) || "0";
   e.proveedor.value = lote?.proveedor ?? "";
   e.codigo_lote.value = lote?.codigo_lote ?? "";
   e.fecha_caducidad.value = aFechaInput(lote?.fecha_caducidad);
@@ -3065,16 +3070,22 @@ function construirPayload() {
     };
   }
 
-  let stockMinimo = 0;
-  if (manejaStock) {
-    const stockMinimoTexto = elementos.stock_minimo.value.trim();
-    stockMinimo = stockMinimoTexto === "" ? 0 : Number(stockMinimoTexto);
-    if (!Number.isFinite(stockMinimo) || stockMinimo < 0) {
-      return {
-        error: "El stock mínimo debe ser un número mayor o igual a 0.",
-        campo: elementos.stock_minimo,
-      };
-    }
+  const stockMinimoTexto = elementos.stock_minimo.value.trim();
+  const stockMinimo = stockMinimoTexto === "" ? 0 : Number(stockMinimoTexto);
+  if (!Number.isFinite(stockMinimo) || stockMinimo < 0) {
+    return {
+      error: "El stock mínimo debe ser un número mayor o igual a 0.",
+      campo: elementos.stock_minimo,
+    };
+  }
+
+  const costoTexto = elementos.costo_unitario.value.trim();
+  const costoUnitario = costoTexto === "" ? 0 : Number(costoTexto);
+  if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
+    return {
+      error: "El precio de costo debe ser un número mayor o igual a 0.",
+      campo: elementos.costo_unitario,
+    };
   }
 
   let diasAlertaCaducidad = 30;
@@ -3289,7 +3300,6 @@ function construirPayload() {
 
   // Lote / inventario (solo si maneja stock)
   let stockInicial = 0;
-  let costoUnitario = 0;
   let proveedorLote = null;
   let codigoLote = null;
   let fechaCaducidad = null;
@@ -3301,15 +3311,6 @@ function construirPayload() {
       return {
         error: "El stock actual debe ser un número mayor o igual a 0.",
         campo: elementos.stock_inicial,
-      };
-    }
-
-    const costoTexto = elementos.costo_unitario.value.trim();
-    costoUnitario = costoTexto === "" ? 0 : Number(costoTexto);
-    if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
-      return {
-        error: "El costo por unidad debe ser un número mayor o igual a 0.",
-        campo: elementos.costo_unitario,
       };
     }
 
@@ -3335,20 +3336,12 @@ function construirPayload() {
     codigoLote = elementos.codigo_lote.value.trim() || null;
   }
 
-  // Validar precio de mayoreo contra el costo por pieza del kit y el costo
-  // de compra por pieza/kilo. En productos sin control de stock se conserva
-  // el último costo conocido como referencia.
-  let costoReferencia = costoUnitario;
-  if (!manejaStock) {
-    costoReferencia =
-      modoFormulario === "editar" && productoEnEdicion?.lote
-        ? redondearNumero(Number(productoEnEdicion.lote.costo_unitario) || 0, 4)
-        : 0;
-  }
+  // Validar precio de mayoreo contra el costo por pieza del kit y el precio
+  // de costo capturado por pieza/kilo.
   const errorMayorista = validarMinimoMayoristaFormulario({
     esGranel,
     presentaciones,
-    costoUnitario: costoReferencia,
+    costoUnitario,
   });
   if (errorMayorista) {
     return {
@@ -3458,17 +3451,28 @@ function calcularCambios(original, nuevo) {
     );
   }
 
-  if (nuevo.maneja_stock) {
-    if (
-      redondearNumero(original.stock_minimo ?? 0, 3) !==
-      redondearNumero(nuevo.stock_minimo ?? 0, 3)
-    ) {
-      cambios.push(
-        `Stock mínimo: ${formatearUnidades(original.stock_minimo)} → ${formatearUnidades(
-          nuevo.stock_minimo
-        )}`
-      );
-    }
+  if (
+    redondearNumero(original.stock_minimo ?? 0, 3) !==
+    redondearNumero(nuevo.stock_minimo ?? 0, 3)
+  ) {
+    cambios.push(
+      `Stock mínimo: ${formatearUnidades(original.stock_minimo)} → ${formatearUnidades(
+        nuevo.stock_minimo
+      )}`
+    );
+  }
+
+  const costoOriginal = redondearNumero(
+    original.lote?.costo_unitario ?? original.ultimo_costo ?? 0,
+    4
+  );
+  const costoNuevo = redondearNumero(nuevo.lote?.costo_unitario ?? 0, 4);
+  if (costoOriginal !== costoNuevo) {
+    cambios.push(
+      `${nuevo.es_granel ? "Precio de costo por kilo" : "Precio de costo por unidad base"}: ${formatearCosto(
+        costoOriginal
+      )} → ${formatearCosto(costoNuevo)}`
+    );
   }
 
   const manejaCaducidadOriginal =
@@ -3615,14 +3619,6 @@ function calcularCambios(original, nuevo) {
         `Stock actual: ${formatearUnidades(stockOriginal)} ${unidadAbrev} → ${formatearUnidades(
           stockNuevo
         )} ${unidadAbrev} (ajuste ${signo}${formatearUnidades(diferencia)} ${unidadAbrev})`
-      );
-    }
-
-    const costoOriginal = loteOriginal ? redondearNumero(loteOriginal.costo_unitario, 4) : 0;
-    const costoNuevo = redondearNumero(nuevo.lote.costo_unitario, 4);
-    if (costoOriginal !== costoNuevo) {
-      cambios.push(
-        `Costo por unidad base: ${formatearCosto(costoOriginal)} → ${formatearCosto(costoNuevo)}`
       );
     }
 
@@ -4807,6 +4803,19 @@ async function guardarNuevoProducto(payload) {
     btnGuardar.textContent = "Guardar producto";
   }
 }
+
+// Evita que Enter (por ejemplo, el que envía el lector de código de barras)
+// dispare el envío del formulario y cierre la ventana o cree el producto.
+formProducto.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Enter" || evento.isComposing) return;
+  const objetivo = evento.target;
+  if (!(objetivo instanceof HTMLElement) || objetivo.tagName !== "INPUT") return;
+  const tipo = String(objetivo.getAttribute("type") || "text").toLowerCase();
+  if (["button", "submit", "reset", "checkbox", "radio", "file"].includes(tipo)) {
+    return;
+  }
+  evento.preventDefault();
+});
 
 formProducto.addEventListener("input", () => {
   limpiarCamposInvalidosFormulario();

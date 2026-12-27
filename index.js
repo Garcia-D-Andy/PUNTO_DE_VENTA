@@ -2940,7 +2940,7 @@ function validarProducto(datos) {
       idUnidadBase,
       contenido: contenido === null ? null : redondear(contenido, 3),
       idUnidadContenido,
-      stockMinimo: manejaStock ? redondear(stockMinimo, 3) : 0,
+      stockMinimo: redondear(stockMinimo, 3),
       diasAlertaCaducidad,
       manejaCaducidad,
       manejaStock,
@@ -3601,6 +3601,18 @@ app.post('/api/productos', async (req, res) => {
     ({ stockInicial, costoUnitario, codigoLote, proveedor, fechaCaducidad } =
       validacionLote.lote);
     if (!producto.manejaCaducidad) fechaCaducidad = null;
+  } else {
+    const costoCrudo = datos.lote?.costo_unitario;
+    const costoNumero =
+      costoCrudo === undefined || costoCrudo === null || costoCrudo === ''
+        ? 0
+        : Number(costoCrudo);
+    if (!Number.isFinite(costoNumero) || costoNumero < 0) {
+      return res.status(400).json({
+        error: 'El precio de costo debe ser un número mayor o igual a 0.',
+      });
+    }
+    costoUnitario = redondear(costoNumero, 4);
   }
 
   const errorMayorista = validarPrecioMayorista({
@@ -3724,6 +3736,17 @@ app.post('/api/productos', async (req, res) => {
           ]
         );
       }
+    } else if (costoUnitario > 0) {
+      // Producto sin control de stock: lote de referencia en cero para
+      // conservar el precio de costo y usarlo como referencia de precios.
+      const [resultadoLoteRef] = await conexion.query(
+        `INSERT INTO lotes
+          (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+           costo_unitario, cantidad_inicial, cantidad_disponible, estado)
+         VALUES (?, NULL, NULL, CURDATE(), NULL, ?, 0, 0, 'agotado')`,
+        [idProducto, costoUnitario]
+      );
+      idLote = resultadoLoteRef.insertId;
     }
 
     await conexion.commit();
@@ -3749,6 +3772,7 @@ app.post('/api/productos', async (req, res) => {
         })),
         maneja_stock: producto.manejaStock,
         stock_inicial: stockInicial,
+        precio_costo: costoUnitario,
       },
     });
     res.status(201).json({
@@ -3981,9 +4005,17 @@ app.put('/api/productos/:id', async (req, res) => {
       validacionLote.lote);
     if (!producto.manejaCaducidad) fechaCaducidad = null;
   } else {
-    // Para productos sin control de stock se conserva el último costo conocido
-    // como referencia mínima del precio de mayoreo.
-    costoUnitario = await obtenerCostoPrincipalProducto(idProducto);
+    const costoCrudo = datos.lote?.costo_unitario;
+    const costoNumero =
+      costoCrudo === undefined || costoCrudo === null || costoCrudo === ''
+        ? 0
+        : Number(costoCrudo);
+    if (!Number.isFinite(costoNumero) || costoNumero < 0) {
+      return res.status(400).json({
+        error: 'El precio de costo debe ser un número mayor o igual a 0.',
+      });
+    }
+    costoUnitario = redondear(costoNumero, 4);
   }
 
   const errorMayorista = validarPrecioMayorista({
@@ -4041,6 +4073,7 @@ app.put('/api/productos/:id', async (req, res) => {
       [idProducto]
     );
     const stockAntesEdicion = redondear(Number(filaStockAntesEdicion[0]?.stock_base ?? 0), 3);
+    const costoAnteriorEdicion = await obtenerCostoPrincipalProducto(idProducto, conexion);
 
     // Un producto no puede mezclar inventario con y sin control de stock.
     // Para pasar a "Manejar stock = No" primero debe quedar sin existencias.
@@ -4351,6 +4384,34 @@ app.put('/api/productos/:id', async (req, res) => {
         }
       }
     }
+    } else {
+      // Producto sin control de stock: conservar/actualizar un lote de
+      // referencia en cero con el precio de costo capturado.
+      const [lotesReferencia] = await conexion.query(
+        `SELECT id
+         FROM lotes
+         WHERE id_producto = ? AND cantidad_inicial = 0 AND cantidad_disponible = 0
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [idProducto]
+      );
+      if (lotesReferencia.length > 0) {
+        await conexion.query(
+          `UPDATE lotes
+           SET costo_unitario = ?, fecha_compra = CURDATE(), estado = 'agotado'
+           WHERE id = ?`,
+          [costoUnitario, lotesReferencia[0].id]
+        );
+      } else if (costoUnitario > 0) {
+        await conexion.query(
+          `INSERT INTO lotes
+            (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+             costo_unitario, cantidad_inicial, cantidad_disponible, estado)
+           VALUES (?, NULL, NULL, CURDATE(), NULL, ?, 0, 0, 'agotado')`,
+          [idProducto, costoUnitario]
+        );
+      }
     }
 
     const [filaStockDespuesEdicion] = await conexion.query(
@@ -4445,6 +4506,15 @@ app.put('/api/productos/:id', async (req, res) => {
         `Stock mínimo: ${formatearCantidadAuditoria(productoActual[0].stock_minimo)} → ${formatearCantidadAuditoria(
           producto.stockMinimo
         )}`
+      );
+    }
+    if (redondear(costoAnteriorEdicion, 4) !== redondear(costoUnitario, 4)) {
+      const opcionesCosto = { decimales: 4, recortarCeros: true };
+      cambiosOtros.push(
+        `Precio de costo: ${formatearMontoAuditoria(
+          costoAnteriorEdicion,
+          opcionesCosto
+        )} → ${formatearMontoAuditoria(costoUnitario, opcionesCosto)}`
       );
     }
     const diferenciaStockEdicion = redondear(stockDespuesEdicion - stockAntesEdicion, 3);
