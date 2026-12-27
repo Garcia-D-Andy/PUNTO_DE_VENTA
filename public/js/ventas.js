@@ -26,6 +26,7 @@ const filtroEstado = document.querySelector("#filtroEstado");
 const botonesRangoVentas = [...document.querySelectorAll(".ventasRangoBtn")];
 const limpiarFiltrosBtn = document.querySelector("#limpiarFiltros");
 const recargarVentasBtn = document.querySelector("#recargarVentas");
+const exportarVentasBtn = document.querySelector("#exportarVentasExcel");
 const mensajeVentasEl = document.querySelector("#mensajeVentas");
 const estadoVentasEl = document.querySelector("#estadoVentas");
 const listaVentasEl = document.querySelector("#listaVentas");
@@ -1121,3 +1122,48 @@ document.addEventListener("keydown", (evento) => {
 
 // Arranque
 cargarHistorial();
+
+async function exportarVentasExcel() {
+  if (!exportarVentasBtn) return;
+  const textoOriginal = exportarVentasBtn.textContent;
+  const parametros = new URLSearchParams();
+  const buscar = filtroBuscar.value.trim();
+  if (buscar) parametros.set("buscar", buscar);
+  if (filtroDesde.value) parametros.set("desde", filtroDesde.value);
+  if (filtroHasta.value) parametros.set("hasta", filtroHasta.value);
+  exportarVentasBtn.disabled = true;
+  exportarVentasBtn.textContent = "Exportando...";
+  try {
+    const respuesta = await fetch(`/api/ventas/exportar?${parametros.toString()}`, {
+      cache: "no-store",
+    });
+    if (!respuesta.ok) {
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      throw new Error(
+        cuerpo.error || `No se pudieron exportar las ventas (HTTP ${respuesta.status}).`
+      );
+    }
+    const blob = await respuesta.blob();
+    const coincidencia = (respuesta.headers.get("Content-Disposition") || "").match(
+      /filename="?([^";]+)"?/i
+    );
+    const nombre = coincidencia?.[1] || "Ventas.xlsx";
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    mostrarMensajeVentas("Ventas exportadas a Excel.", "exito");
+  } catch (error) {
+    console.error("Error al exportar ventas:", error);
+    mostrarMensajeVentas(error.message || "No se pudieron exportar las ventas.", "error");
+  } finally {
+    exportarVentasBtn.disabled = false;
+    exportarVentasBtn.textContent = textoOriginal;
+  }
+}
+
+exportarVentasBtn?.addEventListener("click", exportarVentasExcel);

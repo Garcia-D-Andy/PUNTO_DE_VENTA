@@ -70,9 +70,14 @@
                 Historial de ventas, devoluciones y reimpresión de tickets
               </p>
             </div>
-            <button type="button" class="ventasBotonSecundario" id="recargarVentas">
-              Actualizar
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end">
+              <button type="button" class="ventasBotonSecundario" id="exportarVentasExcel">
+                Exportar Excel
+              </button>
+              <button type="button" class="ventasBotonSecundario" id="recargarVentas">
+                Actualizar
+              </button>
+            </div>
           </header>
 
           <section class="ventasResumen" id="resumenVentas" aria-label="Resumen de ventas"></section>
@@ -243,7 +248,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
     <script src="js/ticket.js?v=20261227-ticket-multiplicacion-2"></script>
-    <script src="js/ventas.js?v=20261224-hibrido"></script>
+    <script src="js/ventas.js?v=20261227-exportar"></script>
       <script src="/js/pwa.js?v=20261227-auto-update"></script>
   </body>
 </html>

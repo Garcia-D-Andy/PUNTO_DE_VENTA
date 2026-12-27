@@ -1,5 +1,6 @@
 //llamamos las librerias
 import express from 'express';
+import ExcelJS from 'exceljs';
 import cors from 'cors';
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -7921,6 +7922,122 @@ app.get('/api/caja/cortes/:id/ticket', async (req, res) => {
 });
 
 // Ticket de una venta ya registrada (para reimprimir o consultar)
+app.get('/api/ventas/exportar', async (req, res) => {
+  try {
+    const buscar = limpiarTexto(req.query.buscar).slice(0, 60);
+    const desde = limpiarTexto(req.query.desde);
+    const hasta = limpiarTexto(req.query.hasta);
+    const fechaOk = (valor) => !valor || /^\d{4}-\d{2}-\d{2}$/.test(valor);
+    if (!fechaOk(desde) || !fechaOk(hasta)) {
+      return res.status(400).json({ error: 'Las fechas deben tener el formato AAAA-MM-DD.' });
+    }
+    const condiciones = ["v.estado = 'pagada'"];
+    const parametros = [];
+    if (buscar) {
+      condiciones.push('v.folio LIKE ?');
+      parametros.push(`%${buscar.replace(/[\\%_]/g, '\\$&')}%`);
+    }
+    if (desde) {
+      condiciones.push('DATE(v.fecha) >= ?');
+      parametros.push(desde);
+    }
+    if (hasta) {
+      condiciones.push('DATE(v.fecha) <= ?');
+      parametros.push(hasta);
+    }
+    const [ventas] = await pool.query(
+      `SELECT
+         v.folio,
+         DATE_FORMAT(v.fecha, '%Y-%m-%d %H:%i:%s') AS fecha,
+         u.nombre AS cajero,
+         v.metodo_pago,
+         v.subtotal,
+         v.descuento,
+         v.total,
+         v.total_cobrado,
+         v.monto_efectivo,
+         v.monto_tarjeta,
+         v.comision_tarjeta,
+         v.monto_recibido,
+         v.cambio,
+         v.estado,
+         v.origen,
+         v.folio_local
+       FROM ventas v
+       LEFT JOIN usuarios u ON u.id = v.id_usuario
+       WHERE ${condiciones.join(' AND ')}
+       ORDER BY v.fecha DESC, v.id DESC
+       LIMIT 20000`,
+      parametros
+    );
+    const libro = new ExcelJS.Workbook();
+    libro.creator = 'Punto de venta';
+    libro.created = new Date();
+    const hoja = libro.addWorksheet('Ventas');
+    hoja.columns = [
+      { header: 'Folio', key: 'folio', width: 16 },
+      { header: 'Fecha', key: 'fecha', width: 20 },
+      { header: 'Cajero', key: 'cajero', width: 24 },
+      { header: 'Método de pago', key: 'metodo_pago', width: 16 },
+      { header: 'Subtotal', key: 'subtotal', width: 12 },
+      { header: 'Descuento', key: 'descuento', width: 12 },
+      { header: 'Total', key: 'total', width: 12 },
+      { header: 'Total cobrado', key: 'total_cobrado', width: 14 },
+      { header: 'Efectivo', key: 'monto_efectivo', width: 12 },
+      { header: 'Tarjeta', key: 'monto_tarjeta', width: 12 },
+      { header: 'Comisión tarjeta', key: 'comision_tarjeta', width: 16 },
+      { header: 'Recibido', key: 'monto_recibido', width: 12 },
+      { header: 'Cambio', key: 'cambio', width: 12 },
+      { header: 'Estado', key: 'estado', width: 12 },
+      { header: 'Origen', key: 'origen', width: 12 },
+      { header: 'Folio local', key: 'folio_local', width: 28 },
+    ];
+    const encabezado = hoja.getRow(1);
+    encabezado.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    encabezado.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF131B2B' } };
+    encabezado.alignment = { vertical: 'middle' };
+    encabezado.height = 22;
+    for (const venta of ventas) {
+      hoja.addRow({
+        folio: venta.folio,
+        fecha: venta.fecha,
+        cajero: venta.cajero || '',
+        metodo_pago: venta.metodo_pago,
+        subtotal: Number(venta.subtotal) || 0,
+        descuento: Number(venta.descuento) || 0,
+        total: Number(venta.total) || 0,
+        total_cobrado: Number(venta.total_cobrado ?? venta.total) || 0,
+        monto_efectivo: Number(venta.monto_efectivo) || 0,
+        monto_tarjeta: Number(venta.monto_tarjeta) || 0,
+        comision_tarjeta: Number(venta.comision_tarjeta) || 0,
+        monto_recibido: Number(venta.monto_recibido) || 0,
+        cambio: Number(venta.cambio) || 0,
+        estado: venta.estado,
+        origen: venta.origen || 'online',
+        folio_local: venta.folio_local || '',
+      });
+    }
+    ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach((col) => {
+      hoja.getColumn(col).numFmt = '"$"#,##0.00';
+    });
+    hoja.autoFilter = { from: 'A1', to: 'P1' };
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    const buffer = await libro.xlsx.writeBuffer();
+    const marca = new Date();
+    const dos = (n) => String(n).padStart(2, '0');
+    const nombre = `Ventas_${marca.getFullYear()}${dos(marca.getMonth() + 1)}${dos(marca.getDate())}_${dos(
+      marca.getHours()
+    )}${dos(marca.getMinutes())}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error('Error al exportar ventas:', error);
+    res.status(500).json({ error: 'No se pudieron exportar las ventas: ' + error.message });
+  }
+});
+
 app.get('/api/ventas/:id/ticket', async (req, res) => {
   const idVenta = aEnteroPositivo(req.params.id);
   if (idVenta === null) {
