@@ -8043,6 +8043,52 @@ app.get('/api/caja/cortes/:id/ticket', async (req, res) => {
 });
 
 // Ticket de una venta ya registrada (para reimprimir o consultar)
+app.get('/api/ventas/resumen-dia', async (req, res) => {
+  try {
+    const [[totales]] = await pool.query(`
+      SELECT COUNT(*) AS ventas,
+        COALESCE(SUM(total), 0) AS total,
+        COALESCE(SUM(total_cobrado), 0) AS total_cobrado,
+        COALESCE(SUM(monto_efectivo), 0) AS efectivo,
+        COALESCE(SUM(monto_tarjeta), 0) AS tarjeta,
+        COALESCE(SUM(descuento), 0) AS descuento
+      FROM ventas
+      WHERE estado = 'pagada' AND DATE(fecha) = CURDATE()
+    `);
+    const [productos] = await pool.query(`
+      SELECT p.nombre_completo AS producto,
+        ROUND(SUM(GREATEST(0, dv.cantidad_base - COALESCE(dv.cantidad_base_devuelta, 0))), 3) AS cantidad,
+        ROUND(SUM(dv.subtotal), 2) AS importe
+      FROM detalles_ventas dv
+      INNER JOIN ventas v ON v.id = dv.id_venta
+      INNER JOIN presentaciones pr ON pr.id = dv.id_presentacion
+      INNER JOIN productos p ON p.id = pr.id_producto
+      WHERE v.estado = 'pagada' AND DATE(v.fecha) = CURDATE()
+      GROUP BY p.id, p.nombre_completo
+      ORDER BY cantidad DESC, importe DESC
+      LIMIT 5
+    `);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      fecha: new Date().toISOString().slice(0, 10),
+      ventas: Number(totales.ventas) || 0,
+      total: Number(totales.total) || 0,
+      total_cobrado: Number(totales.total_cobrado) || 0,
+      efectivo: Number(totales.efectivo) || 0,
+      tarjeta: Number(totales.tarjeta) || 0,
+      descuento: Number(totales.descuento) || 0,
+      top_productos: productos.map((fila) => ({
+        producto: fila.producto,
+        cantidad: Number(fila.cantidad) || 0,
+        importe: Number(fila.importe) || 0,
+      })),
+    });
+  } catch (error) {
+    console.error('Error al generar resumen diario:', error);
+    res.status(500).json({ error: 'No se pudo generar el resumen diario: ' + error.message });
+  }
+});
+
 app.get('/api/ventas/exportar', async (req, res) => {
   try {
     const buscar = (limpiarTexto(req.query.buscar) || '').slice(0, 60);

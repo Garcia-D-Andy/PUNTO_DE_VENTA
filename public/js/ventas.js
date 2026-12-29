@@ -27,6 +27,7 @@ const botonesRangoVentas = [...document.querySelectorAll(".ventasRangoBtn")];
 const limpiarFiltrosBtn = document.querySelector("#limpiarFiltros");
 const recargarVentasBtn = document.querySelector("#recargarVentas");
 const exportarVentasBtn = document.querySelector("#exportarVentasExcel");
+const descargarResumenDiarioBtn = document.querySelector("#descargarResumenDiario");
 const mensajeVentasEl = document.querySelector("#mensajeVentas");
 const estadoVentasEl = document.querySelector("#estadoVentas");
 const listaVentasEl = document.querySelector("#listaVentas");
@@ -1243,3 +1244,55 @@ async function compartirTicketPdfVenta(venta, boton) {
     boton.textContent = textoOriginal;
   }
 }
+
+async function descargarResumenDiario() {
+  if (!descargarResumenDiarioBtn) return;
+  const textoOriginal = descargarResumenDiarioBtn.textContent;
+  descargarResumenDiarioBtn.disabled = true;
+  descargarResumenDiarioBtn.textContent = "Generando...";
+  try {
+    const respuesta = await fetch("/api/ventas/resumen-dia", { cache: "no-store" });
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw new Error(datos.error || `HTTP ${respuesta.status}`);
+    const dinero = (valor) => `$${(Number(valor) || 0).toFixed(2)}`;
+    const lineas = [
+      "RESUMEN DIARIO DE VENTAS",
+      `Fecha: ${datos.fecha || ""}`,
+      "",
+      `Ventas: ${datos.ventas || 0}`,
+      `Total vendido: ${dinero(datos.total)}`,
+      `Total cobrado: ${dinero(datos.total_cobrado)}`,
+      `Efectivo: ${dinero(datos.efectivo)}`,
+      `Tarjeta: ${dinero(datos.tarjeta)}`,
+      `Descuentos: ${dinero(datos.descuento)}`,
+      "",
+      "TOP PRODUCTOS",
+    ];
+    if (Array.isArray(datos.top_productos) && datos.top_productos.length) {
+      datos.top_productos.forEach((item, indice) => {
+        lineas.push(`${indice + 1}. ${item.producto} ? ${item.cantidad} uds ? ${dinero(item.importe)}`);
+      });
+    } else {
+      lineas.push("Sin ventas registradas hoy.");
+    }
+    const contenido = "\uFEFF" + lineas.join("\r\n");
+    const blob = new Blob([contenido], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = `Resumen_Diario_${String(datos.fecha || "").replace(/-/g, "") || "hoy"}.txt`;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    mostrarMensajeVentas("Resumen diario descargado.", "exito");
+  } catch (error) {
+    console.error("Error al generar resumen diario:", error);
+    mostrarMensajeVentas(error.message || "No se pudo generar el resumen diario.", "error");
+  } finally {
+    descargarResumenDiarioBtn.disabled = false;
+    descargarResumenDiarioBtn.textContent = textoOriginal;
+  }
+}
+
+descargarResumenDiarioBtn?.addEventListener("click", descargarResumenDiario);
