@@ -1283,7 +1283,7 @@ function pareceCodigoBarrasProductos(texto) {
 function hayModalAbiertoEnProductos() {
   return Boolean(
     document.querySelector(
-      "#modalProducto:not([hidden]), #modalCategorias:not([hidden]), #modalCatalogo:not([hidden]), #modalConfirmarCambios:not([hidden]), #modalGranelRapido:not([hidden]), #modalPrecios:not([hidden]), #modalPreciosMasivos:not([hidden]), #modalAccionProducto:not([hidden]), #modalConfirmarStock:not([hidden]), #modalMermaProducto:not([hidden]), #modalEtiquetasMasivas:not([hidden]), #modalImportarProductos:not([hidden]), #modalSalirVentana:not([hidden])"
+      "#modalProducto:not([hidden]), #modalCategorias:not([hidden]), #modalCatalogo:not([hidden]), #modalConfirmarCambios:not([hidden]), #modalGranelRapido:not([hidden]), #modalPrecios:not([hidden]), #modalPreciosMasivos:not([hidden]), #modalVariantesProducto:not([hidden]), #modalAccionProducto:not([hidden]), #modalConfirmarStock:not([hidden]), #modalMermaProducto:not([hidden]), #modalEtiquetasMasivas:not([hidden]), #modalImportarProductos:not([hidden]), #modalSalirVentana:not([hidden])"
     )
   );
 }
@@ -1304,6 +1304,32 @@ function buscarCoincidenciaCodigoLocal(codigoEscaneado) {
         principal: true,
         etiqueta: null,
       };
+    }
+    for (const variante of producto.variantes ?? []) {
+      const codigosVariante = Array.isArray(variante.codigos) ? variante.codigos : [];
+      for (const codigoVariante of codigosVariante) {
+        const codigo = String(
+          typeof codigoVariante === "string" ? codigoVariante : codigoVariante?.codigo_barras || ""
+        ).trim();
+        if (!codigo || !variantes.has(normalizarCodigoEscaneo(codigo))) continue;
+        const presentacionVariante = (producto.presentaciones ?? []).find((pr) =>
+          codigosVariante.some(
+            (item) =>
+              typeof item === "object" &&
+              item?.codigo_barras === codigo &&
+              Number(item.id_presentacion) === Number(pr.id)
+          )
+        );
+        return {
+          codigo,
+          producto: producto.nombre_completo ?? producto.nombre ?? "",
+          presentacion: presentacionVariante?.nombre ?? "",
+          producto_activo: Number(producto.activo) !== 0,
+          presentacion_activo: true,
+          principal: false,
+          etiqueta: variante.nombre || null,
+        };
+      }
     }
   }
   return null;
@@ -1332,6 +1358,17 @@ async function buscarCoincidenciaCodigoRegistrado(codigoEscaneado) {
               principal: false,
               etiqueta: alt.etiqueta || null,
             });
+          }
+        }
+        for (const variante of pr.variantes ?? []) {
+          for (const codigoVariante of variante.codigos ?? []) {
+            if (codigoVariante) {
+              candidatos.push({
+                codigo: String(codigoVariante),
+                principal: false,
+                etiqueta: variante.nombre || null,
+              });
+            }
           }
         }
         const encontrado = candidatos.find((c) =>
@@ -4382,6 +4419,7 @@ function actualizarControlesProducto() {
     ? "Precio de costo por kilo ($)"
     : "Precio de costo por unidad base ($)";
   actualizarNombresPresentaciones();
+  window.actualizarResumenVariantesFormulario?.();
 }
 
 function manejarCambioManejaStock() {
@@ -6601,6 +6639,10 @@ document.addEventListener("keydown", (evento) => {
     cerrarAccionProducto();
     return;
   }
+  if (window.cerrarModalVariantesProducto?.()) {
+    evento.preventDefault();
+    return;
+  }
   if (!modalPrecios.hidden) {
     cerrarModalPrecios();
     return;
@@ -7689,4 +7731,524 @@ inicializar();
       actualizarResumen();
     }
   });
+})();
+
+// ============================================================
+// Sabores / variantes del producto (administracion)
+// ============================================================
+(function variantesProductoUI() {
+  const seccion = document.querySelector("#seccionVariantesProducto");
+  const abrirBtn = document.querySelector("#abrirVariantesProducto");
+  const resumenEl = document.querySelector("#variantesResumenProducto");
+  const modal = document.querySelector("#modalVariantesProducto");
+  if (!seccion || !abrirBtn || !resumenEl || !modal) return;
+
+  const ventana = modal.querySelector(".modalVariantesVentana");
+  const cerrarBtn = document.querySelector("#cerrarModalVariantes");
+  const cancelarBtn = document.querySelector("#cancelarVariantesProducto");
+  const agregarBtn = document.querySelector("#agregarVarianteProducto");
+  const guardarBtn = document.querySelector("#guardarVariantesProducto");
+  const listaEl = document.querySelector("#variantesLista");
+  const sinDatosEl = document.querySelector("#variantesSinDatos");
+  const tituloEl = document.querySelector("#tituloVariantesProducto");
+  const subtituloEl = document.querySelector("#subtituloVariantesProducto");
+  const mensajeEl = document.querySelector("#mensajeVariantesProducto");
+
+  const TEXTO_SIN_DATOS =
+    "Este producto todavía no tiene sabores. Agrega uno para asignarle su código de barras e imagen.";
+
+  const estado = {
+    idProducto: null,
+    presentaciones: [],
+    variantes: [],
+    cargando: false,
+    guardando: false,
+    ultimoFoco: null,
+    apertura: 0,
+  };
+
+  function mostrarMensaje(texto = "", tipo = "error") {
+    if (!mensajeEl) return;
+    if (!texto) {
+      mensajeEl.textContent = "";
+      mensajeEl.className = "formMensaje";
+      return;
+    }
+    mensajeEl.textContent = texto;
+    mensajeEl.className = `formMensaje visible ${tipo === "exito" ? "exito" : "error"}`;
+  }
+
+  function actualizarResumenFormulario() {
+    const esGranel = Boolean(esGranelCheckbox?.checked);
+    seccion.hidden = esGranel;
+    if (esGranel) return;
+
+    const esEdicion = modoFormulario === "editar" && Boolean(productoEnEdicion?.id);
+    abrirBtn.disabled = !esEdicion;
+    abrirBtn.title = esEdicion
+      ? "Administrar sabores, imágenes y códigos de barras del producto"
+      : "Guarda primero el producto para agregar sabores";
+
+    if (!esEdicion) {
+      resumenEl.textContent = "Guarda el producto primero para poder agregar sabores.";
+      return;
+    }
+
+    const variantes = Array.isArray(productoEnEdicion.variantes)
+      ? productoEnEdicion.variantes
+      : [];
+    if (variantes.length === 0) {
+      resumenEl.textContent = "Sin sabores. El producto se vende como producto normal.";
+      return;
+    }
+    const nombres = variantes.map((variante) => {
+      const activa = variante.activo === undefined ? true : Boolean(variante.activo);
+      return activa ? variante.nombre : `${variante.nombre} (inactivo)`;
+    });
+    const totalCodigos = variantes.reduce(
+      (suma, variante) => suma + (Array.isArray(variante.codigos) ? variante.codigos.length : 0),
+      0
+    );
+    resumenEl.textContent = `${variantes.length} sabor${variantes.length === 1 ? "" : "es"}: ${nombres.join(", ")} · ${totalCodigos} código${totalCodigos === 1 ? "" : "s"} de barras.`;
+  }
+  window.actualizarResumenVariantesFormulario = actualizarResumenFormulario;
+
+  function actualizarBotonGuardar() {
+    if (!guardarBtn || !agregarBtn) return;
+    guardarBtn.disabled = estado.cargando || estado.guardando;
+    guardarBtn.textContent = estado.guardando ? "Guardando..." : "Guardar sabores";
+    agregarBtn.disabled = estado.cargando || estado.guardando;
+  }
+
+  function crearSelectorPresentacion(idSeleccionado) {
+    const select = document.createElement("select");
+    select.className = "varianteCodigoPresentacion";
+    select.setAttribute("aria-label", "Presentación del código de barras");
+    estado.presentaciones.forEach((pr) => {
+      const etiqueta = `${pr.nombre}${Number(pr.factor) > 1 ? ` (${pr.factor} pz)` : ""}${pr.activo === false ? " (inactiva)" : ""}`;
+      const opcion = new Option(etiqueta, String(pr.id));
+      select.appendChild(opcion);
+    });
+    if (idSeleccionado !== null && idSeleccionado !== undefined) {
+      const existe = [...select.options].some((opcion) => opcion.value === String(idSeleccionado));
+      if (existe) select.value = String(idSeleccionado);
+    }
+    if (!select.value && select.options.length > 0) select.selectedIndex = 0;
+    return select;
+  }
+
+  function crearFilaCodigo(codigo = {}) {
+    const fila = document.createElement("div");
+    fila.className = "varianteCodigoFila";
+
+    const select = crearSelectorPresentacion(codigo.id_presentacion);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "varianteCodigoInput";
+    input.maxLength = 64;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = "Código de barras";
+    input.value = codigo.codigo_barras || "";
+
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "botonSecundario botonChico quitarCodigoVariante";
+    quitar.textContent = "Quitar";
+    quitar.addEventListener("click", () => {
+      fila.remove();
+      mostrarMensaje("");
+    });
+
+    fila.append(select, input, quitar);
+    return fila;
+  }
+
+  function actualizarVistaImagen(contenedor, url) {
+    const img = contenedor.querySelector(".varianteImagenPreview");
+    const vacio = contenedor.querySelector(".varianteImagenVacio");
+    const quitarBtn = contenedor.querySelector(".varianteQuitarImagen");
+    if (url) {
+      img.onerror = () => {
+        img.hidden = true;
+        vacio.hidden = false;
+      };
+      img.src = url;
+      img.hidden = false;
+      vacio.hidden = true;
+      if (quitarBtn) quitarBtn.hidden = false;
+    } else {
+      img.onerror = null;
+      img.removeAttribute("src");
+      img.hidden = true;
+      vacio.hidden = false;
+      if (quitarBtn) quitarBtn.hidden = true;
+    }
+  }
+
+  function crearFilaVariante(variante = {}) {
+    const fila = document.createElement("div");
+    fila.className = "varianteFila";
+    if (variante.id) fila.dataset.idVariante = String(variante.id);
+
+    // Imagen de la variante
+    const imagenCol = document.createElement("div");
+    imagenCol.className = "varianteImagenCol";
+
+    const preview = document.createElement("img");
+    preview.className = "varianteImagenPreview";
+    preview.alt = "Imagen del sabor";
+    preview.hidden = true;
+    const vacio = document.createElement("span");
+    vacio.className = "varianteImagenVacio";
+    vacio.textContent = "Sin imagen";
+    const archivoInput = document.createElement("input");
+    archivoInput.type = "file";
+    archivoInput.accept = "image/png,image/jpeg,image/webp,image/gif";
+    archivoInput.hidden = true;
+    const urlInput = document.createElement("input");
+    urlInput.type = "hidden";
+    urlInput.className = "varianteImagenUrl";
+    urlInput.value = variante.imagen_url || "";
+
+    const botonesImagen = document.createElement("div");
+    botonesImagen.className = "varianteImagenBotones";
+    const subirBtn = document.createElement("button");
+    subirBtn.type = "button";
+    subirBtn.className = "botonSecundario botonChico varianteSubirImagen";
+    subirBtn.textContent = "Subir imagen";
+    const quitarImagenBtn = document.createElement("button");
+    quitarImagenBtn.type = "button";
+    quitarImagenBtn.className = "botonSecundario botonChico varianteQuitarImagen";
+    quitarImagenBtn.textContent = "Quitar";
+    quitarImagenBtn.hidden = true;
+    botonesImagen.append(subirBtn, quitarImagenBtn);
+
+    const contenedorImagen = document.createElement("div");
+    contenedorImagen.append(preview, vacio, archivoInput, urlInput, botonesImagen);
+    imagenCol.appendChild(contenedorImagen);
+    // El contenedor auxiliar no debe afectar el layout de la columna.
+    contenedorImagen.style.display = "contents";
+    actualizarVistaImagen(contenedorImagen, variante.imagen_url || "");
+
+    subirBtn.addEventListener("click", () => archivoInput.click());
+    archivoInput.addEventListener("change", async () => {
+      const archivo = archivoInput.files?.[0];
+      if (!archivo) return;
+      const textoOriginal = subirBtn.textContent;
+      subirBtn.disabled = true;
+      subirBtn.textContent = "Subiendo...";
+      mostrarMensaje("");
+      try {
+        const url = await subirImagenProductoArchivo(archivo);
+        urlInput.value = url;
+        actualizarVistaImagen(contenedorImagen, url);
+      } catch (error) {
+        console.error("Error al subir imagen del sabor:", error);
+        mostrarMensaje(error.message || "No se pudo subir la imagen del sabor.", "error");
+      } finally {
+        archivoInput.value = "";
+        subirBtn.disabled = false;
+        subirBtn.textContent = textoOriginal;
+      }
+    });
+    quitarImagenBtn.addEventListener("click", () => {
+      urlInput.value = "";
+      actualizarVistaImagen(contenedorImagen, "");
+    });
+
+    // Datos y codigos
+    const datos = document.createElement("div");
+    datos.className = "varianteDatos";
+
+    const datosFila = document.createElement("div");
+    datosFila.className = "varianteDatosFila";
+    const labelNombre = document.createElement("label");
+    labelNombre.textContent = "Nombre del sabor *";
+    const nombreInput = document.createElement("input");
+    nombreInput.type = "text";
+    nombreInput.className = "varianteNombre";
+    nombreInput.maxLength = 100;
+    nombreInput.placeholder = "Ej. Uva";
+    nombreInput.autocomplete = "off";
+    nombreInput.value = variante.nombre || "";
+    nombreInput.addEventListener("input", () => mostrarMensaje(""));
+    labelNombre.appendChild(nombreInput);
+
+    const labelActiva = document.createElement("label");
+    labelActiva.className = "varianteActivaCheck";
+    const activaCheck = document.createElement("input");
+    activaCheck.type = "checkbox";
+    activaCheck.className = "varianteActiva";
+    activaCheck.checked = variante.activo === undefined ? true : Boolean(variante.activo);
+    const activaTexto = document.createElement("span");
+    activaTexto.textContent = "Activo";
+    labelActiva.append(activaCheck, activaTexto);
+    datosFila.append(labelNombre, labelActiva);
+
+    const codigosBloque = document.createElement("div");
+    codigosBloque.className = "varianteCodigos";
+    const codigosHeader = document.createElement("div");
+    codigosHeader.className = "varianteCodigosHeader";
+    const codigosTitulo = document.createElement("span");
+    codigosTitulo.textContent = "Códigos de barras del sabor *";
+    const agregarCodigoBtn = document.createElement("button");
+    agregarCodigoBtn.type = "button";
+    agregarCodigoBtn.className = "botonSecundario botonChico agregarCodigoVariante";
+    agregarCodigoBtn.textContent = "+ Código";
+    codigosHeader.append(codigosTitulo, agregarCodigoBtn);
+
+    const codigosLista = document.createElement("div");
+    codigosLista.className = "varianteCodigosLista";
+    const codigosIniciales =
+      Array.isArray(variante.codigos) && variante.codigos.length > 0
+        ? variante.codigos
+        : [{}];
+    codigosIniciales.forEach((codigo) => {
+      codigosLista.appendChild(crearFilaCodigo(codigo));
+    });
+    agregarCodigoBtn.addEventListener("click", () => {
+      const nueva = crearFilaCodigo({});
+      codigosLista.appendChild(nueva);
+      nueva.querySelector(".varianteCodigoInput")?.focus();
+    });
+
+    const quitarVarianteBtn = document.createElement("button");
+    quitarVarianteBtn.type = "button";
+    quitarVarianteBtn.className = "botonSecundario botonChico varianteEliminar";
+    quitarVarianteBtn.textContent = "Quitar sabor";
+    quitarVarianteBtn.addEventListener("click", () => {
+      fila.remove();
+      actualizarEstadoVacio();
+      mostrarMensaje("");
+    });
+
+    codigosBloque.append(codigosHeader, codigosLista);
+    datos.append(datosFila, codigosBloque, quitarVarianteBtn);
+    fila.append(imagenCol, datos);
+    return fila;
+  }
+
+  function actualizarEstadoVacio() {
+    const hay = Boolean(listaEl.querySelector(".varianteFila"));
+    sinDatosEl.hidden = hay;
+    if (!hay) sinDatosEl.textContent = TEXTO_SIN_DATOS;
+  }
+
+  function renderizarVariantes() {
+    listaEl.replaceChildren();
+    estado.variantes.forEach((variante) => {
+      listaEl.appendChild(crearFilaVariante(variante));
+    });
+    actualizarEstadoVacio();
+  }
+
+  function agregarVarianteEnBlanco() {
+    const fila = crearFilaVariante({
+      nombre: "",
+      imagen_url: "",
+      activo: true,
+      codigos: [{}],
+    });
+    listaEl.appendChild(fila);
+    actualizarEstadoVacio();
+    fila.scrollIntoView({ block: "nearest" });
+    fila.querySelector(".varianteNombre")?.focus();
+  }
+
+  async function abrirModal() {
+    if (estado.cargando || estado.guardando) return;
+    if (modoFormulario !== "editar" || !productoEnEdicion?.id) {
+      mostrarMensajePagina("Guarda el producto primero para poder agregar sabores.", "info");
+      return;
+    }
+    const apertura = ++estado.apertura;
+    estado.idProducto = Number(productoEnEdicion.id);
+    estado.cargando = true;
+    estado.ultimoFoco = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    mostrarMensaje("");
+    tituloEl.textContent = "Sabores / variantes";
+    subtituloEl.textContent = `${productoEnEdicion.sku ?? ""} - ${
+      productoEnEdicion.nombre_completo ?? productoEnEdicion.nombre ?? ""
+    }`.trim();
+    listaEl.replaceChildren();
+    sinDatosEl.hidden = false;
+    sinDatosEl.textContent = "Cargando sabores...";
+    modal.hidden = false;
+    document.body.classList.add("modalAbierto");
+    actualizarBotonGuardar();
+
+    try {
+      const respuesta = await fetch(`/api/productos/${estado.idProducto}/variantes`, {
+        cache: "no-store",
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      if (apertura !== estado.apertura || modal.hidden) return;
+      if (!respuesta.ok) {
+        throw new Error(cuerpo.error || `No se pudieron cargar los sabores (HTTP ${respuesta.status}).`);
+      }
+      estado.presentaciones = Array.isArray(cuerpo.presentaciones) ? cuerpo.presentaciones : [];
+      estado.variantes = Array.isArray(cuerpo.variantes) ? cuerpo.variantes : [];
+      renderizarVariantes();
+    } catch (error) {
+      console.error("Error al cargar sabores del producto:", error);
+      if (apertura !== estado.apertura) return;
+      estado.presentaciones = [];
+      estado.variantes = [];
+      sinDatosEl.hidden = false;
+      sinDatosEl.textContent = "No se pudieron cargar los sabores.";
+      mostrarMensaje(error.message || "No se pudieron cargar los sabores.", "error");
+    } finally {
+      if (apertura === estado.apertura) {
+        estado.cargando = false;
+        actualizarBotonGuardar();
+        window.setTimeout(() => {
+          if (!modal.hidden) {
+            ventana?.focus?.({ preventScroll: true });
+            window.enfocarCampoAutomatico?.(agregarBtn, { preventScroll: true });
+          }
+        }, 0);
+      }
+    }
+  }
+
+  function cerrarModal({ restaurarFoco = true } = {}) {
+    if (estado.guardando) return;
+    estado.apertura += 1;
+    estado.cargando = false;
+    modal.hidden = true;
+    if (!modalProducto || modalProducto.hidden) {
+      document.body.classList.remove("modalAbierto");
+    }
+    listaEl.replaceChildren();
+    sinDatosEl.hidden = true;
+    mostrarMensaje("");
+    estado.idProducto = null;
+    estado.presentaciones = [];
+    estado.variantes = [];
+    if (restaurarFoco && estado.ultimoFoco && document.contains(estado.ultimoFoco)) {
+      estado.ultimoFoco.focus({ preventScroll: true });
+    }
+    estado.ultimoFoco = null;
+  }
+  window.cerrarModalVariantesProducto = () => {
+    if (modal.hidden) return false;
+    cerrarModal();
+    return true;
+  };
+
+  function leerVariantesDelFormulario() {
+    const filas = [...listaEl.querySelectorAll(".varianteFila")];
+    const variantes = [];
+    const codigosVistos = new Set();
+    for (let i = 0; i < filas.length; i++) {
+      const fila = filas[i];
+      const nombreInput = fila.querySelector(".varianteNombre");
+      const nombre = String(nombreInput?.value ?? "").trim();
+      const numero = i + 1;
+      if (!nombre) {
+        throw Object.assign(new Error(`El sabor ${numero} necesita un nombre.`), {
+          campo: nombreInput,
+        });
+      }
+      const codigos = [];
+      const filasCodigo = [...fila.querySelectorAll(".varianteCodigoFila")];
+      for (const filaCodigo of filasCodigo) {
+        const inputCodigo = filaCodigo.querySelector(".varianteCodigoInput");
+        const selectPres = filaCodigo.querySelector(".varianteCodigoPresentacion");
+        const codigo = String(inputCodigo?.value ?? "").trim();
+        if (!codigo) continue;
+        const idPresentacion = Number(selectPres?.value);
+        if (!Number.isInteger(idPresentacion) || idPresentacion <= 0) {
+          throw Object.assign(
+            new Error(`El código ${codigo} del sabor "${nombre}" necesita una presentación.`),
+            { campo: selectPres }
+          );
+        }
+        const clave = codigo.toLowerCase();
+        if (codigosVistos.has(clave)) {
+          throw Object.assign(
+            new Error(`El código de barras ${codigo} está repetido en los sabores.`),
+            { campo: inputCodigo }
+          );
+        }
+        codigosVistos.add(clave);
+        codigos.push({ id_presentacion: idPresentacion, codigo_barras: codigo });
+      }
+      if (codigos.length === 0) {
+        throw Object.assign(
+          new Error(`El sabor "${nombre}" necesita al menos un código de barras.`),
+          { campo: fila.querySelector(".varianteCodigoInput") }
+        );
+      }
+      const payload = {
+        nombre,
+        imagen_url: String(fila.querySelector(".varianteImagenUrl")?.value ?? "").trim() || null,
+        activo: Boolean(fila.querySelector(".varianteActiva")?.checked),
+        codigos,
+      };
+      if (fila.dataset.idVariante) payload.id = Number(fila.dataset.idVariante);
+      variantes.push(payload);
+    }
+    return variantes;
+  }
+
+  async function guardarVariantes() {
+    if (estado.guardando || estado.cargando || !estado.idProducto) return;
+    let variantes;
+    try {
+      variantes = leerVariantesDelFormulario();
+    } catch (error) {
+      mostrarMensaje(error.message || "Revisa los sabores capturados.", "error");
+      window.enfocarCampoAutomatico?.(error.campo);
+      return;
+    }
+
+    estado.guardando = true;
+    mostrarMensaje("");
+    actualizarBotonGuardar();
+    try {
+      const respuesta = await fetch(`/api/productos/${estado.idProducto}/variantes`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantes }),
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        throw new Error(
+          cuerpo.error || `No se pudieron guardar los sabores (HTTP ${respuesta.status}).`
+        );
+      }
+      estado.variantes = Array.isArray(cuerpo.variantes) ? cuerpo.variantes : [];
+      if (productoEnEdicion && Number(productoEnEdicion.id) === estado.idProducto) {
+        productoEnEdicion.variantes = estado.variantes;
+      }
+      renderizarVariantes();
+      actualizarResumenFormulario();
+      mostrarMensaje(cuerpo.mensaje || "Sabores guardados correctamente.", "exito");
+      Promise.resolve(cargarProductos()).catch(() => {});
+    } catch (error) {
+      console.error("Error al guardar sabores:", error);
+      mostrarMensaje(error.message || "No se pudieron guardar los sabores.", "error");
+    } finally {
+      estado.guardando = false;
+      actualizarBotonGuardar();
+    }
+  }
+
+  abrirBtn.addEventListener("click", abrirModal);
+  cerrarBtn?.addEventListener("click", () => cerrarModal());
+  cancelarBtn?.addEventListener("click", () => cerrarModal());
+  agregarBtn?.addEventListener("click", () => {
+    mostrarMensaje("");
+    agregarVarianteEnBlanco();
+  });
+  guardarBtn?.addEventListener("click", guardarVariantes);
+  modal.addEventListener("click", (evento) => {
+    if (evento.target !== modal || estado.guardando || estado.cargando) return;
+    cerrarModal();
+  });
+
+  actualizarResumenFormulario();
 })();

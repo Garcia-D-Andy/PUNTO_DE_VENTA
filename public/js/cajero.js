@@ -310,6 +310,29 @@ let siguienteNumeroHoja = 1;
 // ------------------------------------------------------------
 // Utilidad: imagen con respaldo si falta o falla
 // ------------------------------------------------------------
+function nombreProductoConSabor(producto, sabor) {
+  const base = String(producto ?? "").trim() || "Producto";
+  const saborTexto = String(sabor ?? "").trim();
+  return saborTexto ? `${base} ${saborTexto}` : base;
+}
+
+function claveLineaItem(item) {
+  const idPresentacion = Number(item?.id_presentacion) || 0;
+  const idVariante = Number(item?.id_variante) || 0;
+  return `${idPresentacion}:${idVariante}`;
+}
+
+function mismaLineaItem(a, b) {
+  return claveLineaItem(a) === claveLineaItem(b);
+}
+
+function buscarVariantePresentacion(p, idVariante) {
+  if (!idVariante) return null;
+  return (p?.variantes || []).find(
+    (variante) => Number(variante.id_variante) === Number(idVariante)
+  ) || null;
+}
+
 function crearImagen(url, alt, clase) {
   const img = document.createElement("img");
   img.className = clase;
@@ -390,6 +413,15 @@ function normalizarItemGuardado(item) {
   if (!Number.isInteger(idPresentacion) || idPresentacion <= 0) return null;
 
   const esGranel = item.es_granel === true || Number(item.es_granel) === 1;
+  const idVarianteNumero = Number(item.id_variante);
+  const idVarianteGuardada =
+    !esGranel && Number.isInteger(idVarianteNumero) && idVarianteNumero > 0
+      ? idVarianteNumero
+      : null;
+  const saborGuardado =
+    idVarianteGuardada && typeof item.sabor_variante === "string" && item.sabor_variante.trim()
+      ? item.sabor_variante.trim()
+      : null;
   const manejaStock = item.maneja_stock === undefined ? true : Boolean(item.maneja_stock);
   const factor = Number(item.factor);
   const precio = Number(item.precio_venta);
@@ -408,6 +440,8 @@ function normalizarItemGuardado(item) {
       es_granel: true,
       maneja_stock: manejaStock,
       id_presentacion: idPresentacion,
+      id_variante: null,
+      sabor_variante: null,
       id_producto: Number(item.id_producto) || 0,
       producto: typeof item.producto === "string" ? item.producto : "",
       presentacion: typeof item.presentacion === "string" ? item.presentacion : "Kilogramo",
@@ -432,6 +466,8 @@ function normalizarItemGuardado(item) {
     es_granel: false,
     maneja_stock: manejaStock,
     id_presentacion: idPresentacion,
+    id_variante: idVarianteGuardada,
+    sabor_variante: saborGuardado,
     id_producto: Number(item.id_producto) || 0,
     producto: typeof item.producto === "string" ? item.producto : "",
     presentacion: typeof item.presentacion === "string" ? item.presentacion : "",
@@ -460,6 +496,8 @@ function guardarHojasVenta() {
         numero: hoja.numero,
         items: hoja.items.map((item) => ({
           id_presentacion: item.id_presentacion,
+          id_variante: item.id_variante ?? null,
+          sabor_variante: item.sabor_variante ?? null,
           id_producto: item.id_producto,
           producto: item.producto,
           presentacion: item.presentacion,
@@ -599,6 +637,8 @@ function reconciliarHojasConCatalogo() {
           es_granel: true,
           maneja_stock: manejaStock,
           id_presentacion: Number(p.id_presentacion),
+          id_variante: null,
+          sabor_variante: null,
           id_producto: idProducto,
           producto: p.producto,
           presentacion: p.presentacion,
@@ -650,18 +690,26 @@ function reconciliarHojasConCatalogo() {
         precioEfectivo
       );
 
+      const varianteGuardada = buscarVariantePresentacion(p, item.id_variante);
+      const idVarianteActual = varianteGuardada ? Number(varianteGuardada.id_variante) : null;
+      const saborVarianteActual = varianteGuardada ? varianteGuardada.nombre : null;
+      const productoMostrado = nombreProductoConSabor(p.producto, saborVarianteActual);
+      const imagenMostrada = varianteGuardada?.imagen_url || p.imagen_url || null;
+
       const actualizado = {
         es_granel: false,
         maneja_stock: manejaStock,
         id_presentacion: Number(p.id_presentacion),
+        id_variante: idVarianteActual,
+        sabor_variante: saborVarianteActual,
         id_producto: idProducto,
-        producto: p.producto,
+        producto: productoMostrado,
         presentacion: p.presentacion,
         factor,
         precio_venta: precioVenta,
         precio_mayorista: precioMayorista,
         tipo_precio: tipoPrecio,
-        imagen_url: p.imagen_url ?? null,
+        imagen_url: imagenMostrada,
         stockBase,
         cantidad,
         descuentoUnitario: descuento,
@@ -671,6 +719,8 @@ function reconciliarHojasConCatalogo() {
         item.es_granel !== true &&
         item.maneja_stock === actualizado.maneja_stock &&
         item.id_presentacion === actualizado.id_presentacion &&
+        (Number(item.id_variante) || null) === actualizado.id_variante &&
+        (item.sabor_variante ?? null) === actualizado.sabor_variante &&
         item.id_producto === actualizado.id_producto &&
         item.producto === actualizado.producto &&
         item.presentacion === actualizado.presentacion &&
@@ -1197,8 +1247,11 @@ function aplicarFiltrosYOrdenCaja(lista) {
   const texto = normalizarTextoBusquedaCaja(inputBusqueda?.value.trim() ?? "");
   const filtradas = lista.filter((p) => {
     if (texto) {
+      const saboresVariantes = (p.variantes || [])
+        .map((variante) => variante.nombre || "")
+        .join(" ");
       const textoProducto = normalizarTextoBusquedaCaja(
-        `${p.producto ?? ""} ${p.sabor ?? ""} ${p.presentacion ?? ""}`
+        `${p.producto ?? ""} ${p.sabor ?? ""} ${p.presentacion ?? ""} ${saboresVariantes}`
       );
       if (!textoProducto.includes(texto)) return false;
     }
@@ -1431,6 +1484,23 @@ function buscarCoincidenciaCodigo(texto) {
       }
     }
   }
+  for (const p of presentaciones) {
+    for (const variante of p.variantes || []) {
+      for (const codigoVariante of variante.codigos || []) {
+        const codigo = normalizarCodigoBarras(codigoVariante);
+        if (codigo && buscados.has(codigo)) {
+          return {
+            presentacion: p,
+            tipo: "menudeo",
+            etiqueta: variante.nombre || null,
+            codigo: codigoVariante,
+            principal: false,
+            variante,
+          };
+        }
+      }
+    }
+  }
   return null;
 }
 
@@ -1447,7 +1517,12 @@ function existeCodigoMasLargoConPrefijo(texto) {
     return variantes.some((variante) => otro.length > variante.length && otro.startsWith(variante));
   };
   return presentaciones.some(
-    (p) => coincide(p.codigo_barras) || (p.codigos_alternos || []).some((alt) => coincide(alt.codigo_barras))
+    (p) =>
+      coincide(p.codigo_barras) ||
+      (p.codigos_alternos || []).some((alt) => coincide(alt.codigo_barras)) ||
+      (p.variantes || []).some((variante) =>
+        (variante.codigos || []).some((codigo) => coincide(codigo))
+      )
   );
 }
 
@@ -1517,24 +1592,27 @@ function procesarCodigoBarras(p, opciones = {}) {
   const enfocarBuscador = opciones.enfocar !== false;
   const tipoPrecio = opciones.tipoPrecio === "mayoreo" ? "mayoreo" : "menudeo";
   const aplicaMayoreo = tipoPrecio === "mayoreo" && tienePrecioMayorista(p);
+  const variante = esGranel ? null : opciones.variante || null;
+  const saborVariante = variante?.nombre || null;
+  const nombreMostrado = nombreProductoConSabor(p.producto, saborVariante);
   limpiarBuscador();
 
   if (esGranel) {
     ultimoEscaneoExitosoMs = performance.now();
     reproducirSonidoEscaneoCaja(true);
     mostrarAvisoEscaneo(
-      `${p.producto} · ${p.presentacion}${aplicaMayoreo ? " (mayoreo)" : ""}: elige gramos o monto`,
+      `${nombreMostrado} · ${p.presentacion}${aplicaMayoreo ? " (mayoreo)" : ""}: elige gramos o monto`,
       "info"
     );
     abrirModalGranel(p, { tipoPrecio });
     return;
   }
 
-  const agregado = agregarAlCarrito(p, 1, { tipoPrecio });
+  const agregado = agregarAlCarrito(p, 1, { tipoPrecio, variante });
   if (!agregado) {
     reproducirSonidoEscaneoCaja(false);
     mostrarAvisoEscaneo(
-      `No se pudo agregar ${p.producto} · ${p.presentacion}: sin stock suficiente.`,
+      `No se pudo agregar ${nombreMostrado} · ${p.presentacion}: sin stock suficiente.`,
       "error"
     );
     if (enfocarBuscador) window.enfocarCampoAutomatico?.(inputBusqueda);
@@ -1546,12 +1624,14 @@ function procesarCodigoBarras(p, opciones = {}) {
   // En celular/tableta ya se mostró la leyenda "Se agregó ... al carrito"
   // desde agregarAlCarrito; en escritorio se conserva el aviso de escaneo.
   if (!esDispositivoTactil()) {
-    const item = carrito.find(
-      (fila) => Number(fila.id_presentacion) === Number(p.id_presentacion)
-    );
+    const claveBuscada = claveLineaItem({
+      id_presentacion: p.id_presentacion,
+      id_variante: variante?.id_variante ?? null,
+    });
+    const item = carrito.find((fila) => claveLineaItem(fila) === claveBuscada);
     const cantidad = item ? item.cantidad : 1;
     mostrarAvisoEscaneo(
-      `${p.producto} · ${p.presentacion}${aplicaMayoreo ? " (mayoreo)" : ""} agregado (${cantidad})`,
+      `${nombreMostrado} · ${p.presentacion}${aplicaMayoreo ? " (mayoreo)" : ""} agregado (${cantidad})`,
       "exito"
     );
   }
@@ -1571,7 +1651,10 @@ inputBusqueda?.addEventListener("input", () => {
 
   const coincidenciaCodigo = buscarCoincidenciaCodigo(texto);
   if (coincidenciaCodigo && !existeCodigoMasLargoConPrefijo(texto)) {
-    procesarCodigoBarras(coincidenciaCodigo.presentacion, { tipoPrecio: coincidenciaCodigo.tipo });
+    procesarCodigoBarras(coincidenciaCodigo.presentacion, {
+      tipoPrecio: coincidenciaCodigo.tipo,
+      variante: coincidenciaCodigo.variante || null,
+    });
     return;
   }
 
@@ -1598,7 +1681,10 @@ inputBusqueda?.addEventListener("keydown", (evento) => {
   const coincidenciaCodigo = buscarCoincidenciaCodigo(texto);
   if (coincidenciaCodigo) {
     evento.preventDefault();
-    procesarCodigoBarras(coincidenciaCodigo.presentacion, { tipoPrecio: coincidenciaCodigo.tipo });
+    procesarCodigoBarras(coincidenciaCodigo.presentacion, {
+      tipoPrecio: coincidenciaCodigo.tipo,
+      variante: coincidenciaCodigo.variante || null,
+    });
     return;
   }
 
@@ -1724,6 +1810,7 @@ function procesarResultadoEscaner(texto) {
     procesarCodigoBarras(coincidencia.presentacion, {
       enfocar: false,
       tipoPrecio: coincidencia.tipo,
+      variante: coincidencia.variante || null,
     });
     return;
   }
@@ -1962,7 +2049,10 @@ document.addEventListener("keydown", (evento) => {
     evento.preventDefault();
     const coincidenciaCodigo = buscarCoincidenciaCodigo(codigo);
     if (coincidenciaCodigo) {
-      procesarCodigoBarras(coincidenciaCodigo.presentacion, { tipoPrecio: coincidenciaCodigo.tipo });
+      procesarCodigoBarras(coincidenciaCodigo.presentacion, {
+      tipoPrecio: coincidenciaCodigo.tipo,
+      variante: coincidenciaCodigo.variante || null,
+    });
       return;
     }
     if (pareceCodigoBarras(codigo) || /^\d{3,}$/.test(codigo)) {
@@ -1993,6 +2083,7 @@ document.addEventListener("keydown", (evento) => {
       evento.preventDefault();
       procesarCodigoBarras(coincidenciaCodigo.presentacion, {
         tipoPrecio: coincidenciaCodigo.tipo,
+        variante: coincidenciaCodigo.variante || null,
       });
     }
   }
@@ -2013,23 +2104,23 @@ function consumoBaseItem(item) {
 }
 
 // Unidades base que el carrito ya consume de un producto.
-// excluirIdPresentacion sirve para no contar la misma fila que se está editando.
-function unidadBaseEnCarrito(idProducto, excluirIdPresentacion = null) {
+// excluirClaveLinea sirve para no contar la misma fila (presentacion + sabor)
+// que se esta editando; los demas sabores si consumen del mismo stock.
+function unidadBaseEnCarrito(idProducto, excluirClaveLinea = null) {
   return carrito
     .filter(
       (item) =>
         Number(item.id_producto) === Number(idProducto) &&
-        (excluirIdPresentacion === null ||
-          Number(item.id_presentacion) !== Number(excluirIdPresentacion))
+        (excluirClaveLinea === null || claveLineaItem(item) !== excluirClaveLinea)
     )
     .reduce((suma, item) => suma + consumoBaseItem(item), 0);
 }
 
-// Máximo de unidades que caben en esta fila, descontando lo que
-// ya consumen las OTRAS presentaciones del mismo producto.
+// Maximo de unidades que caben en esta fila, descontando lo que
+// ya consumen las OTRAS presentaciones o sabores del mismo producto.
 function maximoPresentacion(item) {
   if (item.maneja_stock === false || modoOfflineCaja()) return 999999;
-  const usadoPorOtros = unidadBaseEnCarrito(item.id_producto, item.id_presentacion);
+  const usadoPorOtros = unidadBaseEnCarrito(item.id_producto, claveLineaItem(item));
   const restanteBase = item.stockBase - usadoPorOtros;
   return Math.max(0, Math.floor(restanteBase / item.factor));
 }
@@ -2093,9 +2184,18 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
   if (!(factor > 0)) return false;
   if (controlaStock && !(stockBase > 0)) return false;
 
-  const existente = carrito.find((item) => Number(item.id_presentacion) === idPresentacion);
+  const variante = p.es_granel || opciones.variante ? opciones.variante || null : null;
+  const idVariante = variante ? Number(variante.id_variante) : null;
+  const saborVariante = variante ? String(variante.nombre || "").trim() || null : null;
+  const nombreMostrado = nombreProductoConSabor(p.producto, saborVariante);
+  const imagenMostrada = variante?.imagen_url || p.imagen_url || null;
+  const claveNueva = claveLineaItem({
+    id_presentacion: idPresentacion,
+    id_variante: idVariante,
+  });
+  const existente = carrito.find((item) => claveLineaItem(item) === claveNueva);
   const cantidadActual = existente ? existente.cantidad : 0;
-  const usadoPorOtros = unidadBaseEnCarrito(idProducto, idPresentacion);
+  const usadoPorOtros = unidadBaseEnCarrito(idProducto, claveNueva);
 
   // ¿Alcanza el stock para la cantidad solicitada de esta presentación?
   // Una caja consume factor piezas; una pieza consume 1.
@@ -2116,6 +2216,10 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
     existente.maneja_stock = manejaStock;
     existente.precio_venta = Number(p.precio_venta);
     existente.precio_mayorista = precioMayorista;
+    existente.id_variante = idVariante;
+    existente.sabor_variante = saborVariante;
+    existente.producto = nombreMostrado;
+    existente.imagen_url = imagenMostrada;
     if (aplicarMayoreo) {
       existente.tipo_precio = "mayoreo";
       if (Number(existente.descuentoUnitario) > precioMayorista) existente.descuentoUnitario = 0;
@@ -2128,14 +2232,16 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
       es_granel: false,
       maneja_stock: manejaStock,
       id_presentacion: idPresentacion,
+      id_variante: idVariante,
+      sabor_variante: saborVariante,
       id_producto: idProducto,
-      producto: p.producto,
+      producto: nombreMostrado,
       presentacion: p.presentacion,
       factor,
       precio_venta: Number(p.precio_venta),
       precio_mayorista: precioMayorista,
       tipo_precio: aplicarMayoreo ? "mayoreo" : "menudeo",
-      imagen_url: p.imagen_url,
+      imagen_url: imagenMostrada,
       stockBase,
       cantidad: unidades,
       descuentoUnitario: 0,
@@ -2143,7 +2249,12 @@ function agregarAlCarrito(p, cantidad = 1, opciones = {}) {
   }
 
   renderizarCarrito();
-  if (!opciones.sinToast) mostrarToastProductoAgregado(p, unidades);
+  if (!opciones.sinToast) {
+    mostrarToastProductoAgregado(
+      { ...p, producto: nombreMostrado, imagen_url: imagenMostrada },
+      unidades
+    );
+  }
   return true;
 }
 
@@ -2172,8 +2283,8 @@ function calcularDisponibilidadCantidadProducto(p) {
   const idProducto = Number(p.id_producto);
   const manejaStock = Number(p.maneja_stock) !== 0 && !modoOfflineCaja();
   const stockBase = Number(p.stock_base);
-  const existente =
-    carrito.find((item) => Number(item.id_presentacion) === idPresentacion) || null;
+  const claveProducto = claveLineaItem({ id_presentacion: idPresentacion, id_variante: null });
+  const existente = carrito.find((item) => claveLineaItem(item) === claveProducto) || null;
   const cantidadActual = existente ? Number(existente.cantidad) || 0 : 0;
 
   if (!manejaStock) {
@@ -2185,7 +2296,7 @@ function calcularDisponibilidadCantidadProducto(p) {
     };
   }
 
-  const usadoPorOtros = unidadBaseEnCarrito(idProducto, idPresentacion);
+  const usadoPorOtros = unidadBaseEnCarrito(idProducto, claveProducto);
   const restanteBase = Number.isFinite(stockBase) ? stockBase - usadoPorOtros : 0;
   const maximoTotal =
     factor > 0 ? Math.max(0, Math.floor(restanteBase / factor + 0.0000001)) : 0;
@@ -2491,10 +2602,12 @@ document.addEventListener("keydown", (evento) => {
   }
 });
 
-function quitarDelCarrito(idPresentacion) {
-  const indice = carrito.findIndex(
-    (item) => Number(item.id_presentacion) === Number(idPresentacion)
-  );
+function quitarDelCarrito(itemOCodigo) {
+  const clave =
+    itemOCodigo && typeof itemOCodigo === "object"
+      ? claveLineaItem(itemOCodigo)
+      : claveLineaItem({ id_presentacion: itemOCodigo, id_variante: null });
+  const indice = carrito.findIndex((item) => claveLineaItem(item) === clave);
   if (indice !== -1) carrito.splice(indice, 1);
   renderizarCarrito();
 }
@@ -2654,7 +2767,7 @@ function pintarMenuPrincipal(item, menu, boton) {
   btnQuitarProducto.textContent = "Quitar producto";
   btnQuitarProducto.addEventListener("click", (evento) => {
     evento.stopPropagation();
-    quitarDelCarrito(item.id_presentacion);
+    quitarDelCarrito(item);
   });
 
   menu.append(titulo, btnDescuento, btnQuitarDescuento, btnQuitarProducto);
@@ -2831,7 +2944,7 @@ function crearCuadroVentaGranel(item) {
   botonQuitar.textContent = "×";
   botonQuitar.title = "Quitar del carrito";
   botonQuitar.setAttribute("aria-label", "Quitar del carrito");
-  botonQuitar.addEventListener("click", () => quitarDelCarrito(item.id_presentacion));
+  botonQuitar.addEventListener("click", () => quitarDelCarrito(item));
   optionPlus.appendChild(botonQuitar);
 
   const accionesGranel = document.createElement("div");
@@ -2917,6 +3030,7 @@ function crearCuadroVenta(item) {
   const contenedor = document.createElement("div");
   contenedor.className = "contenedorCantidadKit";
   contenedor.dataset.idPresentacion = String(item.id_presentacion);
+  contenedor.dataset.claveLinea = claveLineaItem(item);
 
   const grupoValor = document.createElement("div");
   grupoValor.className = "cantidadValor";
@@ -3007,7 +3121,7 @@ function crearCuadroVenta(item) {
   botonQuitar.textContent = "×";
   botonQuitar.title = "Quitar del carrito";
   botonQuitar.setAttribute("aria-label", "Quitar del carrito");
-  botonQuitar.addEventListener("click", () => quitarDelCarrito(item.id_presentacion));
+  botonQuitar.addEventListener("click", () => quitarDelCarrito(item));
 
   const botonOpciones = document.createElement("button");
   botonOpciones.type = "button";
@@ -3048,9 +3162,13 @@ function actualizarTotales() {
 // la cantidad actual y el stock disponible, y corrige el máximo del campo.
 function actualizarBotonesCantidadCarrito() {
   document.querySelectorAll(".cuadroVenta .contenedorCantidadKit[data-id-presentacion]").forEach((contenedor) => {
+    const clave = contenedor.dataset.claveLinea;
     const idPresentacion = Number(contenedor.dataset.idPresentacion);
-    const item = carrito.find(
-      (fila) => !fila.es_granel && Number(fila.id_presentacion) === idPresentacion
+    const item = carrito.find((fila) =>
+      !fila.es_granel &&
+      (clave
+        ? claveLineaItem(fila) === clave
+        : Number(fila.id_presentacion) === idPresentacion && !fila.id_variante)
     );
     if (!item) return;
     const input = contenedor.querySelector(".inputCantidad");
@@ -3190,7 +3308,7 @@ function actualizarStockGranel() {
     Number(granelProducto.stock_base) -
       unidadBaseEnCarrito(
         granelProducto.id_producto,
-        granelItemEnEdicion ? granelItemEnEdicion.id_presentacion : null
+        granelItemEnEdicion ? claveLineaItem(granelItemEnEdicion) : null
       )
   );
   granelStock.textContent = `Stock restante disponible: ${formatearGramos(
@@ -3259,7 +3377,7 @@ function calcularGranel() {
         Number(granelProducto.stock_base) -
           unidadBaseEnCarrito(
             granelProducto.id_producto,
-            granelItemEnEdicion ? granelItemEnEdicion.id_presentacion : null
+            granelItemEnEdicion ? claveLineaItem(granelItemEnEdicion) : null
           )
       );
       const consumoKg = gramos / 1000;
@@ -3874,6 +3992,7 @@ function construirItemsVenta() {
         }
       : {
           id_presentacion: item.id_presentacion,
+          id_variante: item.id_variante ?? null,
           tipo_precio,
           cantidad: item.cantidad,
           descuento_unitario: item.descuentoUnitario || 0,
@@ -3894,6 +4013,8 @@ function construirVentaOfflineDesdeCarrito() {
       : Math.max(0, Number(item.descuentoUnitario) || 0);
     return {
       id_presentacion: Number(item.id_presentacion),
+      id_variante: item.id_variante ? Number(item.id_variante) : null,
+      sabor_variante: item.sabor_variante || null,
       id_producto: Number(item.id_producto),
       producto: item.producto || "",
       presentacion: item.presentacion || "",

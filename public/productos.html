@@ -22,6 +22,7 @@
       <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
     <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
     <link rel="stylesheet" href="css/precios-masivos.css?v=20261228-1" />
+    <link rel="stylesheet" href="css/variantes-producto.css?v=20261229-1" />
 </head>
   <body class="productosPagina">
     <div class="upperInterface">
@@ -466,6 +467,28 @@
               <div id="presentacionesContenedor" class="presentacionesContenedor"></div>
             </section>
 
+            <section class="formSeccion" id="seccionVariantesProducto">
+              <div class="seccionTituloFila">
+                <div>
+                  <h3>Sabores / variantes</h3>
+                  <p class="ayuda">
+                    Los sabores comparten el mismo stock del producto. Cada sabor tiene su propio
+                    código de barras e imagen opcional; al escanearlo en Caja se muestra como
+                    "Producto Sabor".
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="botonSecundario botonChico"
+                  id="abrirVariantesProducto"
+                  title="Administrar sabores, imágenes y códigos de barras del producto"
+                >
+                  Administrar sabores
+                </button>
+              </div>
+              <div id="variantesResumenProducto" class="variantesResumenProducto"></div>
+            </section>
+
             <section class="formSeccion" id="seccionGranel" hidden>
               <h3>Venta a granel (por peso)</h3>
               <p class="ayuda">
@@ -833,6 +856,79 @@
     <!-- ============================================================
          Ventana flotante: edición rápida de precios y costos
          ============================================================ -->
+    <!-- ============================================================
+         Ventana flotante: sabores / variantes del producto
+         ============================================================ -->
+    <div class="modalFondo modalVariantesFondo" id="modalVariantesProducto" hidden>
+      <div
+        class="modalVentana modalVariantesVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloVariantesProducto"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloVariantesProducto">Sabores / variantes</h2>
+              <p id="subtituloVariantesProducto"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalVariantes"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              &#10005;
+            </button>
+          </div>
+
+          <div class="formProducto">
+            <section class="formSeccion">
+              <div class="seccionTituloFila">
+                <div>
+                  <h3>Sabores del producto</h3>
+                  <p class="ayuda">
+                    Todos los sabores descuentan del mismo inventario. Un sabor puede tener varios
+                    códigos de barras; cada código pertenece a una presentación del producto.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="botonSecundario botonChico"
+                  id="agregarVarianteProducto"
+                >
+                  + Agregar sabor
+                </button>
+              </div>
+              <div id="variantesLista" class="variantesLista"></div>
+              <p class="varianteSinDatos" id="variantesSinDatos" hidden>
+                Este producto todavía no tiene sabores. Agrega uno para asignarle su código de
+                barras e imagen.
+              </p>
+            </section>
+
+            <div
+              class="formMensaje"
+              id="mensajeVariantesProducto"
+              role="status"
+              aria-live="polite"
+            ></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarVariantesProducto">
+                Cancelar
+              </button>
+              <button type="button" class="botonPrimario" id="guardarVariantesProducto">
+                Guardar sabores
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="modalFondo modalPreciosFondo" id="modalPrecios" hidden>
       <div
         class="modalVentana modalPreciosVentana"
@@ -1414,7 +1510,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261228-precios-masivos"></script>
+    <script src="js/productos.js?v=20261229-sabores-2"></script>
     <script src="js/precios-masivos.js?v=20261228-1"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>

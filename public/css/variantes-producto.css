@@ -1,0 +1,204 @@
+/* ============================================================
+   Productos: sabores / variantes con stock compartido
+   ============================================================ */
+.modalVariantesFondo {
+  z-index: 64;
+}
+
+.modalVentana.modalVariantesVentana {
+  width: min(900px, 100%);
+}
+
+.modalVariantesVentana:focus {
+  outline: none;
+}
+
+.variantesResumenProducto {
+  padding: 9px 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.variantesLista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.varianteFila {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
+.varianteImagenCol {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.varianteImagenPreview {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border: 1px solid var(--lineas);
+  border-radius: 9px;
+  background-color: var(--secundary);
+}
+
+.varianteImagenVacio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 6px;
+  border: 1px dashed var(--lineas);
+  border-radius: 9px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font-size: 0.7rem;
+  text-align: center;
+  opacity: 0.75;
+}
+
+.varianteImagenBotones {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.varianteDatos {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.varianteDatosFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 9px;
+}
+
+.varianteActivaCheck {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  padding-bottom: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.varianteActivaCheck input {
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--colorOscuro);
+}
+
+.varianteCodigos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--secundary);
+}
+
+.varianteCodigosHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--colorOscuro);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.varianteCodigosLista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.varianteCodigoFila {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.72fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.varianteCodigoFila select,
+.varianteCodigoFila input {
+  height: 33px;
+  font-size: 0.84rem;
+}
+
+.varianteCodigoFila .botonSecundario {
+  height: 33px;
+  padding: 4px 8px;
+  font-size: 0.74rem;
+}
+
+.varianteEliminar {
+  align-self: flex-start;
+  color: var(--peligroTexto);
+  border-color: var(--peligroTexto);
+}
+
+.varianteSinDatos {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--lineas);
+  border-radius: 9px;
+  color: var(--colorOscuro);
+  font-size: 0.84rem;
+  text-align: center;
+  opacity: 0.8;
+}
+
+@media (max-width: 620px) {
+  .varianteFila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .varianteImagenCol {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .varianteImagenBotones {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .varianteDatosFila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .varianteActivaCheck {
+    padding-bottom: 0;
+  }
+
+  .varianteCodigoFila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -542,9 +542,16 @@
       if (!base) return;
       const slugActual = slugNegocioActual();
       if (base.slug && slugActual && base.slug !== slugActual) return;
-      const imagenesAntes = (base.presentaciones || [])
-        .map((p) => String(p.imagen_url || ""))
-        .join("|");
+      const imagenesDe = (lista) =>
+        (lista || [])
+          .map((p) => {
+            const variantes = (p.variantes || [])
+              .map((v) => `${v.id_variante || ""}:${v.imagen_url || ""}`)
+              .join(",");
+            return `${String(p.imagen_url || "")}[${variantes}]`;
+          })
+          .join("|");
+      const imagenesAntes = imagenesDe(base.presentaciones);
       const actualizado = {
         ...base,
         presentaciones,
@@ -552,9 +559,7 @@
       };
       await kvSet(KV_CATALOGO, actualizado);
       // Solo se recorre la caché de imágenes si cambió alguna URL de imagen.
-      const imagenesAhora = presentaciones
-        .map((p) => String(p.imagen_url || ""))
-        .join("|");
+      const imagenesAhora = imagenesDe(presentaciones);
       if (imagenesAntes !== imagenesAhora) {
         const urls = recolectarImagenes(presentaciones, actualizado.ticket);
         cachearImagenesEnSegundoPlano(urls);
@@ -1237,7 +1242,10 @@
       const url = normalizarUrl(ruta, base);
       if (url && !url.includes("/api/")) urls.add(url);
     };
-    for (const p of presentaciones || []) agregar(p?.imagen_url);
+    for (const p of presentaciones || []) {
+      agregar(p?.imagen_url);
+      for (const variante of p?.variantes || []) agregar(variante?.imagen_url);
+    }
     agregar(ticket?.negocio?.logo_url);
     const negocio = window.negocioActual || {};
     agregar(negocio?.logos?.barra);
@@ -1520,6 +1528,8 @@
       dispositivo_codigo: codigoDispositivo,
       items: items.map((item) => ({
         id_presentacion: Number(item.id_presentacion),
+        id_variante: item.id_variante ? Number(item.id_variante) : null,
+        sabor_variante: item.sabor_variante ? String(item.sabor_variante) : null,
         id_producto: Number(item.id_producto),
         producto: String(item.producto || ""),
         presentacion: String(item.presentacion || ""),
@@ -1589,6 +1599,8 @@
       monto_recibido: venta.monto_recibido,
       items: (venta.items || []).map((item) => ({
         id_presentacion: item.id_presentacion,
+        id_variante: item.id_variante || null,
+        sabor_variante: item.sabor_variante || null,
         es_granel: Boolean(item.es_granel),
         tipo_precio: item.tipo_precio,
         cantidad: item.es_granel ? undefined : item.cantidad,

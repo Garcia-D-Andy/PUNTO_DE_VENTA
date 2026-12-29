@@ -2691,6 +2691,104 @@ function limpiarTexto(valor) {
 }
 
 // Devuelve un entero positivo o null si no es válido
+// Nombre visible para venta/ticket de un producto con sabor/variante.
+// Ej.: ("Volt", "Mora-Azul") -> "Volt Mora-Azul"; sin sabor devuelve el nombre base.
+function nombreProductoConSabor(producto, sabor) {
+  const base = limpiarTexto(producto) || 'Producto';
+  const saborTexto = limpiarTexto(sabor);
+  return saborTexto ? `${base} ${saborTexto}` : base;
+}
+
+// Devuelve un Map id_presentacion -> variantes activas con sus codigos.
+// Cada variante: { id_variante, nombre, imagen_url, codigos: [codigo, ...] }.
+async function obtenerVariantesActivasPorPresentacion(conexion, idsPresentacion = null) {
+  if (Array.isArray(idsPresentacion) && idsPresentacion.length === 0) return new Map();
+  const filasParametros = [];
+  let filtro = '';
+  if (Array.isArray(idsPresentacion)) {
+    filtro = 'AND vc.id_presentacion IN (?)';
+    filasParametros.push(idsPresentacion);
+  }
+  const [filas] = await conexion.query(
+    `SELECT
+       v.id AS id_variante,
+       v.nombre,
+       v.imagen_url,
+       vc.id_presentacion,
+       vc.codigo_barras
+     FROM producto_variantes v
+     INNER JOIN variante_codigos_barras vc
+       ON vc.id_variante = v.id AND vc.activo = 1
+     INNER JOIN presentaciones pr
+       ON pr.id = vc.id_presentacion AND pr.activo = 1
+     INNER JOIN productos p
+       ON p.id = v.id_producto AND p.activo = 1
+     WHERE v.activo = 1
+       ${filtro}
+     ORDER BY v.id_producto ASC, v.orden ASC, v.id ASC, vc.id ASC`,
+    filasParametros
+  );
+  const mapa = new Map();
+  for (const fila of filas) {
+    const idPresentacion = Number(fila.id_presentacion);
+    if (!mapa.has(idPresentacion)) mapa.set(idPresentacion, []);
+    const lista = mapa.get(idPresentacion);
+    const idVariante = Number(fila.id_variante);
+    let variante = lista.find((item) => item.id_variante === idVariante);
+    if (!variante) {
+      variante = {
+        id_variante: idVariante,
+        nombre: fila.nombre,
+        imagen_url: fila.imagen_url ?? null,
+        codigos: [],
+      };
+      lista.push(variante);
+    }
+    if (fila.codigo_barras) variante.codigos.push(String(fila.codigo_barras));
+  }
+  return mapa;
+}
+
+// Variantes completas (incluye inactivas) de un producto para administrarlas.
+async function consultarVariantesProducto(conexion, idProducto) {
+  const [filas] = await conexion.query(
+    `SELECT
+       v.id, v.nombre, v.imagen_url, v.activo, v.orden,
+       vc.id AS id_codigo, vc.id_presentacion, vc.codigo_barras
+     FROM producto_variantes v
+     LEFT JOIN variante_codigos_barras vc ON vc.id_variante = v.id
+     WHERE v.id_producto = ?
+     ORDER BY v.orden ASC, v.id ASC, vc.id ASC`,
+    [idProducto]
+  );
+  const variantes = [];
+  const porId = new Map();
+  for (const fila of filas) {
+    const idVariante = Number(fila.id);
+    let variante = porId.get(idVariante);
+    if (!variante) {
+      variante = {
+        id: idVariante,
+        nombre: fila.nombre,
+        imagen_url: fila.imagen_url ?? null,
+        activo: Number(fila.activo) === 1,
+        orden: Number(fila.orden) || 0,
+        codigos: [],
+      };
+      porId.set(idVariante, variante);
+      variantes.push(variante);
+    }
+    if (fila.id_codigo !== null && fila.id_codigo !== undefined) {
+      variante.codigos.push({
+        id: Number(fila.id_codigo),
+        id_presentacion: Number(fila.id_presentacion),
+        codigo_barras: fila.codigo_barras,
+      });
+    }
+  }
+  return variantes;
+}
+
 function aEnteroPositivo(valor) {
   const numero = Number(valor);
   return Number.isInteger(numero) && numero > 0 ? numero : null;
@@ -2820,8 +2918,10 @@ async function reservarCodigoInterno(conexion, slug) {
       `SELECT 1 FROM presentaciones WHERE codigo_barras = ?
        UNION ALL
        SELECT 1 FROM presentacion_codigos WHERE codigo_barras = ?
+       UNION ALL
+       SELECT 1 FROM variante_codigos_barras WHERE codigo_barras = ?
        LIMIT 1`,
-      [codigo, codigo]
+      [codigo, codigo, codigo]
     );
     if (existentes.length === 0) {
       await conexion.query(
@@ -2876,6 +2976,24 @@ async function buscarCodigoBarrasDuplicado(
       id: alterno[0].id,
       id_presentacion: alterno[0].id_presentacion,
       id_producto: alterno[0].id_producto,
+    };
+  }
+
+  const [variante] = await conexion.query(
+    `SELECT vc.id, vc.id_variante, vc.id_presentacion, v.id_producto
+     FROM variante_codigos_barras vc
+     INNER JOIN producto_variantes v ON v.id = vc.id_variante
+     WHERE vc.codigo_barras = ?
+     LIMIT 1`,
+    [texto]
+  );
+  if (variante.length > 0) {
+    return {
+      tipo: 'variante',
+      id: variante[0].id,
+      id_variante: variante[0].id_variante,
+      id_presentacion: variante[0].id_presentacion,
+      id_producto: variante[0].id_producto,
     };
   }
   return null;
@@ -4309,6 +4427,43 @@ app.get('/api/productos', async (req, res) => {
       lotesPorProducto.get(lote.id_producto).push(lote);
     }
 
+    const [filasVariantes] = await pool.query(
+      `SELECT
+         v.id, v.id_producto, v.nombre, v.imagen_url, v.activo, v.orden,
+         vc.id AS id_codigo, vc.id_presentacion, vc.codigo_barras
+       FROM producto_variantes v
+       LEFT JOIN variante_codigos_barras vc ON vc.id_variante = v.id
+       ORDER BY v.id_producto ASC, v.orden ASC, v.id ASC, vc.id ASC`
+    );
+    const variantesPorProducto = new Map();
+    for (const fila of filasVariantes) {
+      const idProductoVariante = Number(fila.id_producto);
+      if (!variantesPorProducto.has(idProductoVariante)) {
+        variantesPorProducto.set(idProductoVariante, []);
+      }
+      const lista = variantesPorProducto.get(idProductoVariante);
+      const idVariante = Number(fila.id);
+      let variante = lista.find((item) => item.id === idVariante);
+      if (!variante) {
+        variante = {
+          id: idVariante,
+          nombre: fila.nombre,
+          imagen_url: fila.imagen_url ?? null,
+          activo: Number(fila.activo) === 1,
+          orden: Number(fila.orden) || 0,
+          codigos: [],
+        };
+        lista.push(variante);
+      }
+      if (fila.id_codigo !== null && fila.id_codigo !== undefined) {
+        variante.codigos.push({
+          id: Number(fila.id_codigo),
+          id_presentacion: Number(fila.id_presentacion),
+          codigo_barras: fila.codigo_barras,
+        });
+      }
+    }
+
     const respuesta = productos.map((p) => {
       const lotesProducto = lotesPorProducto.get(p.id) ?? [];
       const lotePrincipal = elegirLotePrincipal(lotesProducto);
@@ -4321,6 +4476,7 @@ app.get('/api/productos', async (req, res) => {
         ...p,
         sku: skuDeProducto(p.id),
         ultimo_costo: ultimoLote ? ultimoLote.costo_unitario : null,
+        variantes: variantesPorProducto.get(p.id) ?? [],
         presentaciones: presentacionesPorProducto.get(p.id) ?? [],
         lote: lotePrincipal
           ? {
@@ -4686,6 +4842,341 @@ app.post('/api/productos/precios-masivos/aplicar', async (req, res) => {
     console.error('Error al aplicar precios masivos:', error);
     res.status(500).json({
       error: 'No se pudieron actualizar los precios: ' + error.message,
+    });
+  } finally {
+    if (conexion) conexion.release();
+  }
+});
+
+// ============================================================
+// Sabores / variantes de un producto (stock compartido)
+// ============================================================
+// Cada variante tiene su nombre (sabor), imagen opcional y uno o varios
+// codigos de barras ligados a una presentacion del mismo producto.
+app.get('/api/productos/:id/variantes', async (req, res) => {
+  const idProducto = aEnteroPositivo(req.params.id);
+  if (idProducto === null) {
+    return res.status(400).json({ error: 'El id del producto no es valido.' });
+  }
+  try {
+    const [productos] = await pool.query(
+      `SELECT id, nombre, nombre_completo, es_granel
+       FROM productos WHERE id = ? LIMIT 1`,
+      [idProducto]
+    );
+    if (productos.length === 0) {
+      return res.status(404).json({ error: 'El producto no existe.' });
+    }
+    const producto = productos[0];
+    const [presentaciones] = await pool.query(
+      `SELECT id, nombre, factor, activo, precio_venta, precio_mayorista
+       FROM presentaciones
+       WHERE id_producto = ?
+       ORDER BY factor ASC, id ASC`,
+      [idProducto]
+    );
+    const variantes = await consultarVariantesProducto(pool, idProducto);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      id_producto: idProducto,
+      producto: producto.nombre_completo || producto.nombre,
+      es_granel: Number(producto.es_granel) === 1,
+      presentaciones: presentaciones.map((pr) => ({
+        id: Number(pr.id),
+        nombre: pr.nombre,
+        factor: Number(pr.factor),
+        activo: Number(pr.activo) === 1,
+      })),
+      variantes,
+    });
+  } catch (error) {
+    console.error('Error al consultar variantes del producto:', error);
+    res.status(500).json({
+      error: 'No se pudieron consultar los sabores del producto: ' + error.message,
+    });
+  }
+});
+
+app.put('/api/productos/:id/variantes', async (req, res) => {
+  const idProducto = aEnteroPositivo(req.params.id);
+  if (idProducto === null) {
+    return res.status(400).json({ error: 'El id del producto no es valido.' });
+  }
+  const variantesEntrada = req.body?.variantes;
+  if (!Array.isArray(variantesEntrada)) {
+    return res.status(400).json({ error: 'Envia la lista de sabores del producto.' });
+  }
+  if (variantesEntrada.length > 100) {
+    return res.status(400).json({ error: 'Un producto puede tener como maximo 100 sabores.' });
+  }
+
+  const nombresVistos = new Set();
+  const codigosVistos = new Set();
+  const variantes = [];
+  for (let i = 0; i < variantesEntrada.length; i++) {
+    const item = variantesEntrada[i] ?? {};
+    const numero = i + 1;
+    const id =
+      item.id === undefined || item.id === null || item.id === ''
+        ? null
+        : aEnteroPositivo(item.id);
+    if (item.id !== undefined && item.id !== null && item.id !== '' && id === null) {
+      return res.status(400).json({ error: `El sabor ${numero} tiene un id no valido.` });
+    }
+    const nombre = limpiarTexto(item.nombre);
+    if (!nombre) {
+      return res.status(400).json({ error: `El sabor ${numero} necesita un nombre.` });
+    }
+    if (nombre.length > 100) {
+      return res.status(400).json({ error: `El nombre del sabor ${numero} es demasiado largo.` });
+    }
+    const claveNombre = nombre.toLowerCase();
+    if (nombresVistos.has(claveNombre)) {
+      return res.status(400).json({ error: `El sabor "${nombre}" esta repetido.` });
+    }
+    nombresVistos.add(claveNombre);
+
+    const imagenUrl = limpiarTexto(item.imagen_url);
+    if (imagenUrl && imagenUrl.length > 500) {
+      return res.status(400).json({
+        error: `La imagen del sabor "${nombre}" no puede superar 500 caracteres.`,
+      });
+    }
+    const activo = item.activo === undefined ? true : aBooleano(item.activo, true);
+    if (activo === null) {
+      return res.status(400).json({
+        error: `El estado activo del sabor "${nombre}" no es valido.`,
+      });
+    }
+
+    const codigosEntrada = Array.isArray(item.codigos) ? item.codigos : [];
+    if (codigosEntrada.length === 0) {
+      return res.status(400).json({
+        error: `El sabor "${nombre}" necesita al menos un codigo de barras.`,
+      });
+    }
+    if (codigosEntrada.length > 30) {
+      return res.status(400).json({
+        error: `El sabor "${nombre}" puede tener como maximo 30 codigos de barras.`,
+      });
+    }
+    const codigos = [];
+    for (let j = 0; j < codigosEntrada.length; j++) {
+      const codigoItem = codigosEntrada[j] ?? {};
+      const codigo = limpiarTexto(codigoItem.codigo_barras);
+      if (!codigo) {
+        return res.status(400).json({
+          error: `El codigo ${j + 1} del sabor "${nombre}" esta vacio.`,
+        });
+      }
+      if (codigo.length > 64) {
+        return res.status(400).json({
+          error: `El codigo ${codigo} del sabor "${nombre}" no puede superar 64 caracteres.`,
+        });
+      }
+      const claveCodigo = codigo.toLowerCase();
+      if (codigosVistos.has(claveCodigo)) {
+        return res.status(400).json({
+          error: `El codigo de barras ${codigo} esta repetido en los sabores.`,
+        });
+      }
+      codigosVistos.add(claveCodigo);
+      const idPresentacion = aEnteroPositivo(codigoItem.id_presentacion);
+      if (idPresentacion === null) {
+        return res.status(400).json({
+          error: `El codigo ${codigo} del sabor "${nombre}" necesita una presentacion valida.`,
+        });
+      }
+      codigos.push({ id_presentacion: idPresentacion, codigo_barras: codigo });
+    }
+
+    variantes.push({ id, nombre, imagen_url: imagenUrl, activo, codigos });
+  }
+
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const [productos] = await conexion.query(
+      `SELECT id, nombre, nombre_completo, es_granel
+       FROM productos WHERE id = ? FOR UPDATE`,
+      [idProducto]
+    );
+    if (productos.length === 0) {
+      await conexion.rollback();
+      return res.status(404).json({ error: 'El producto no existe.' });
+    }
+    const producto = productos[0];
+    if (Number(producto.es_granel) === 1) {
+      await conexion.rollback();
+      return res.status(400).json({
+        error: 'Los productos a granel no usan sabores o variantes.',
+      });
+    }
+
+    const [presentaciones] = await conexion.query(
+      `SELECT id FROM presentaciones WHERE id_producto = ? FOR UPDATE`,
+      [idProducto]
+    );
+    const idsPresentaciones = new Set(presentaciones.map((pr) => Number(pr.id)));
+    for (const variante of variantes) {
+      for (const codigo of variante.codigos) {
+        if (!idsPresentaciones.has(codigo.id_presentacion)) {
+          await conexion.rollback();
+          return res.status(400).json({
+            error: `La presentacion del codigo ${codigo.codigo_barras} no pertenece a "${producto.nombre_completo || producto.nombre}".`,
+          });
+        }
+      }
+    }
+
+    const [existentes] = await conexion.query(
+      `SELECT id FROM producto_variantes WHERE id_producto = ? FOR UPDATE`,
+      [idProducto]
+    );
+    const idsExistentes = new Set(existentes.map((fila) => Number(fila.id)));
+    for (const variante of variantes) {
+      if (variante.id !== null && !idsExistentes.has(variante.id)) {
+        await conexion.rollback();
+        return res.status(400).json({
+          error: `El sabor "${variante.nombre}" ya no pertenece a este producto. Recarga e intenta de nuevo.`,
+        });
+      }
+    }
+
+    for (const variante of variantes) {
+      for (const codigo of variante.codigos) {
+        const [principal] = await conexion.query(
+          `SELECT id FROM presentaciones WHERE codigo_barras = ? LIMIT 1`,
+          [codigo.codigo_barras]
+        );
+        if (principal.length > 0) {
+          await conexion.rollback();
+          return res.status(409).json({
+            error: `El codigo ${codigo.codigo_barras} ya esta registrado como codigo principal de una presentacion.`,
+          });
+        }
+        const [alterno] = await conexion.query(
+          `SELECT id FROM presentacion_codigos WHERE codigo_barras = ? LIMIT 1`,
+          [codigo.codigo_barras]
+        );
+        if (alterno.length > 0) {
+          await conexion.rollback();
+          return res.status(409).json({
+            error: `El codigo ${codigo.codigo_barras} ya esta registrado como codigo alterno de una presentacion.`,
+          });
+        }
+        const [otroProducto] = await conexion.query(
+          `SELECT v.id_producto
+           FROM variante_codigos_barras vc
+           INNER JOIN producto_variantes v ON v.id = vc.id_variante
+           WHERE vc.codigo_barras = ? AND v.id_producto <> ?
+           LIMIT 1`,
+          [codigo.codigo_barras, idProducto]
+        );
+        if (otroProducto.length > 0) {
+          await conexion.rollback();
+          return res.status(409).json({
+            error: `El codigo ${codigo.codigo_barras} ya esta registrado en un sabor de otro producto.`,
+          });
+        }
+      }
+    }
+
+    const idsConservados = new Set(
+      variantes.filter((variante) => variante.id !== null).map((variante) => variante.id)
+    );
+    for (const existente of existentes) {
+      if (!idsConservados.has(Number(existente.id))) {
+        await conexion.query(
+          'UPDATE detalles_ventas SET id_variante = NULL WHERE id_variante = ?',
+          [existente.id]
+        );
+        await conexion.query('DELETE FROM producto_variantes WHERE id = ? AND id_producto = ?', [
+          existente.id,
+          idProducto,
+        ]);
+      }
+    }
+
+    for (let i = 0; i < variantes.length; i++) {
+      const variante = variantes[i];
+      let idVariante = variante.id;
+      if (idVariante !== null) {
+        await conexion.query(
+          `UPDATE producto_variantes
+           SET nombre = ?, imagen_url = ?, activo = ?, orden = ?
+           WHERE id = ? AND id_producto = ?`,
+          [variante.nombre, variante.imagen_url, variante.activo ? 1 : 0, i, idVariante, idProducto]
+        );
+        await conexion.query('DELETE FROM variante_codigos_barras WHERE id_variante = ?', [
+          idVariante,
+        ]);
+      } else {
+        const [resultado] = await conexion.query(
+          `INSERT INTO producto_variantes
+            (id_producto, nombre, imagen_url, activo, orden)
+           VALUES (?, ?, ?, ?, ?)`,
+          [idProducto, variante.nombre, variante.imagen_url, variante.activo ? 1 : 0, i]
+        );
+        idVariante = Number(resultado.insertId);
+      }
+      for (const codigo of variante.codigos) {
+        await conexion.query(
+          `INSERT INTO variante_codigos_barras
+            (id_variante, id_presentacion, codigo_barras, activo)
+           VALUES (?, ?, ?, 1)`,
+          [idVariante, codigo.id_presentacion, codigo.codigo_barras]
+        );
+      }
+    }
+
+    await conexion.commit();
+
+    const variantesGuardadas = await consultarVariantesProducto(pool, idProducto);
+    const nombreProducto = producto.nombre_completo || producto.nombre;
+    const totalCodigos = variantesGuardadas.reduce(
+      (suma, variante) => suma + variante.codigos.length,
+      0
+    );
+    await registrarAuditoria(req, {
+      accion: 'variantes_producto_actualizadas',
+      entidad: 'producto',
+      idEntidad: idProducto,
+      descripcion: `Actualizo los sabores de ${nombreProducto}: ${variantesGuardadas.length} sabor(es), ${totalCodigos} codigo(s) de barras.`,
+      detalle: {
+        id_producto: idProducto,
+        variantes: variantesGuardadas.map((variante) => ({
+          id: variante.id,
+          nombre: variante.nombre,
+          activo: variante.activo,
+          codigos: variante.codigos.map((codigo) => codigo.codigo_barras),
+        })),
+      },
+    });
+
+    res.json({
+      ok: true,
+      mensaje: `Sabores guardados para ${nombreProducto}.`,
+      variantes: variantesGuardadas,
+    });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback de sabores:', errorRollback);
+      }
+    }
+    if (error?.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        error: 'Ya existe un sabor con ese nombre o un codigo de barras repetido.',
+      });
+    }
+    console.error('Error al guardar variantes del producto:', error);
+    res.status(500).json({
+      error: 'No se pudieron guardar los sabores del producto: ' + error.message,
     });
   } finally {
     if (conexion) conexion.release();
@@ -6174,10 +6665,12 @@ app.get('/api/codigos-barras', async (req, res) => {
       }
       alternosPorPresentacion.get(alt.id_presentacion).push(alt);
     }
+    const variantesPorPresentacion = await obtenerVariantesActivasPorPresentacion(pool);
     res.json({
       presentaciones: presentaciones.map((pr) => ({
         ...pr,
         codigos_alternos: alternosPorPresentacion.get(pr.id_presentacion) ?? [],
+        variantes: variantesPorPresentacion.get(Number(pr.id_presentacion)) ?? [],
       })),
       tipos_codigo: TIPOS_CODIGO_ALTERNO.map((tipo) => ({
         valor: tipo,
@@ -6276,8 +6769,10 @@ app.post('/api/codigos-barras/generar-faltantes', async (req, res) => {
           `SELECT 1 FROM presentaciones WHERE codigo_barras = ?
            UNION ALL
            SELECT 1 FROM presentacion_codigos WHERE codigo_barras = ?
+           UNION ALL
+           SELECT 1 FROM variante_codigos_barras WHERE codigo_barras = ?
            LIMIT 1`,
-          [candidato, candidato]
+          [candidato, candidato, candidato]
         );
         if (existentes.length === 0) {
           codigo = candidato;
@@ -7439,7 +7934,8 @@ async function obtenerTicketVenta(idVenta, conexion = pool) {
 
   const [detalles] = await conexion.query(
     `SELECT
-       dv.id, dv.id_presentacion, dv.cantidad, dv.factor, dv.cantidad_base, dv.desperdicio,
+       dv.id, dv.id_presentacion, dv.id_variante, dv.sabor_variante,
+       dv.cantidad, dv.factor, dv.cantidad_base, dv.desperdicio,
        dv.precio_unitario, dv.tipo_precio, dv.descuento, dv.subtotal,
        pr.nombre AS presentacion, pr.factor AS factor_presentacion,
        p.nombre_completo AS producto, p.es_granel,
@@ -7518,7 +8014,10 @@ async function obtenerTicketVenta(idVenta, conexion = pool) {
       );
       return {
         id_presentacion: d.id_presentacion,
-        producto: d.producto,
+        id_variante: d.id_variante ?? null,
+        sabor_variante: d.sabor_variante ?? null,
+        producto: nombreProductoConSabor(d.producto, d.sabor_variante),
+        producto_base: d.producto,
         presentacion: d.presentacion,
         cantidad: cantidadNumero,
         cantidad_base: cantidadBaseNumero,
@@ -8409,15 +8908,15 @@ app.get('/api/ventas/resumen-dia', async (req, res) => {
       WHERE estado = 'pagada' AND DATE(fecha) = CURDATE()
     `);
     const [productos] = await pool.query(`
-      SELECT p.nombre_completo AS producto,
-        ROUND(SUM(GREATEST(0, dv.cantidad_base - COALESCE(dv.cantidad_base_devuelta, 0))), 3) AS cantidad,
-        ROUND(SUM(dv.subtotal), 2) AS importe
-      FROM detalles_ventas dv
-      INNER JOIN ventas v ON v.id = dv.id_venta
-      INNER JOIN presentaciones pr ON pr.id = dv.id_presentacion
+      SELECT p.nombre_completo AS producto, dv.sabor_variante,
+        ROUND(SUM(GREATEST(0, tv.cantidad_base - COALESCE(tv.cantidad_base_devuelta, 0))), 3) AS cantidad,
+        ROUND(SUM(tv.subtotal), 2) AS importe
+      FROM detalles_ventas tv
+      INNER JOIN ventas v ON v.id = tv.id_venta
+      INNER JOIN presentaciones pr ON pr.id = tv.id_presentacion
       INNER JOIN productos p ON p.id = pr.id_producto
       WHERE v.estado = 'pagada' AND DATE(v.fecha) = CURDATE()
-      GROUP BY p.id, p.nombre_completo
+      GROUP BY p.id, p.nombre_completo, tv.sabor_variante
       ORDER BY cantidad DESC, importe DESC
       LIMIT 5
     `);
@@ -8431,7 +8930,8 @@ app.get('/api/ventas/resumen-dia', async (req, res) => {
       tarjeta: Number(totales.tarjeta) || 0,
       descuento: Number(totales.descuento) || 0,
       top_productos: productos.map((fila) => ({
-        producto: fila.producto,
+        producto: nombreProductoConSabor(fila.producto, fila.sabor_variante),
+        sabor_variante: fila.sabor_variante ?? null,
         cantidad: Number(fila.cantidad) || 0,
         importe: Number(fila.importe) || 0,
       })),
@@ -8637,16 +9137,25 @@ app.post('/api/ventas', async (req, res) => {
   }
 
   const items = [];
-  const idsPresentacion = new Set();
+  const clavesLinea = new Set();
   for (const item of datos.items) {
     const idPresentacion = aEnteroPositivo(item?.id_presentacion);
     if (idPresentacion === null) {
       return res.status(400).json({ error: 'Una presentación de la venta no es válida.' });
     }
-    if (idsPresentacion.has(idPresentacion)) {
-      return res.status(400).json({ error: 'Hay una presentación repetida en la venta.' });
+    const varianteVacia =
+      item?.id_variante === undefined ||
+      item?.id_variante === null ||
+      String(item.id_variante).trim() === '';
+    const idVariante = varianteVacia ? null : aEnteroPositivo(item.id_variante);
+    if (!varianteVacia && idVariante === null) {
+      return res.status(400).json({ error: 'El sabor de una línea de la venta no es válido.' });
     }
-    idsPresentacion.add(idPresentacion);
+    const claveLinea = `${idPresentacion}:${idVariante ?? 0}`;
+    if (clavesLinea.has(claveLinea)) {
+      return res.status(400).json({ error: 'Hay una línea repetida en la venta.' });
+    }
+    clavesLinea.add(claveLinea);
 
     const tipoPrecioRaw = String(item?.tipo_precio ?? 'menudeo').trim().toLowerCase();
     if (!['menudeo', 'mayoreo'].includes(tipoPrecioRaw)) {
@@ -8654,6 +9163,9 @@ app.post('/api/ventas', async (req, res) => {
     }
     const tipoPrecio = tipoPrecioRaw;
     const esGranelItem = item?.es_granel === true || Number(item?.es_granel) === 1;
+    if (esGranelItem && idVariante !== null) {
+      return res.status(400).json({ error: 'Un producto a granel no puede llevar sabor.' });
+    }
 
     if (esGranelItem) {
       const gramosNumero = Number(item?.gramos);
@@ -8686,6 +9198,7 @@ app.post('/api/ventas', async (req, res) => {
 
       items.push({
         idPresentacion,
+        idVariante: null,
         esGranel: true,
         tipoPrecio,
         gramos,
@@ -8715,6 +9228,7 @@ app.post('/api/ventas', async (req, res) => {
 
     items.push({
       idPresentacion,
+      idVariante,
       esGranel: false,
       tipoPrecio,
       cantidad,
@@ -8750,6 +9264,21 @@ app.post('/api/ventas', async (req, res) => {
       listaIds
     );
     const presentacionPorId = new Map(presentacionesVenta.map((p) => [Number(p.id), p]));
+    const idsVariantesVenta = [
+      ...new Set(items.map((item) => item.idVariante).filter((id) => id !== null)),
+    ];
+    const variantesVentaPorId = new Map();
+    if (idsVariantesVenta.length > 0) {
+      const [variantesVenta] = await conexion.query(
+        `SELECT id, id_producto, nombre, activo
+         FROM producto_variantes
+         WHERE id IN (?)`,
+        [idsVariantesVenta]
+      );
+      for (const variante of variantesVenta) {
+        variantesVentaPorId.set(Number(variante.id), variante);
+      }
+    }
 
     for (const item of items) {
       const pr = presentacionPorId.get(item.idPresentacion);
@@ -8762,6 +9291,27 @@ app.post('/api/ventas', async (req, res) => {
         return res.status(400).json({
           error: `La presentación de "${pr.producto}" no está disponible para vender.`,
         });
+      }
+      if (item.idVariante !== null) {
+        const variante = variantesVentaPorId.get(item.idVariante);
+        if (!variante || Number(variante.id_producto) !== Number(pr.id_producto)) {
+          await conexion.rollback();
+          return res.status(400).json({
+            error: `El sabor seleccionado no pertenece a "${pr.producto}".`,
+          });
+        }
+        if (Number(variante.activo) !== 1) {
+          await conexion.rollback();
+          return res.status(400).json({
+            error: `El sabor "${variante.nombre}" de "${pr.producto}" no está disponible.`,
+          });
+        }
+        if (Number(pr.es_granel) === 1) {
+          await conexion.rollback();
+          return res.status(400).json({
+            error: `El producto a granel "${pr.producto}" no puede venderse con sabor.`,
+          });
+        }
       }
 
       const esGranelProducto = Number(pr.es_granel) === 1;
@@ -8884,10 +9434,15 @@ app.post('/api/ventas', async (req, res) => {
       subtotalGeneral = redondear(subtotalGeneral + brutoLinea, 2);
       descuentoGeneral = redondear(descuentoGeneral + descuentoLinea, 2);
 
+      const varianteLinea =
+        item.idVariante !== null ? variantesVentaPorId.get(item.idVariante) : null;
+      const saborVariante = varianteLinea?.nombre ?? null;
       const linea = {
         ...item,
+        idVariante: item.idVariante,
+        saborVariante,
         idProducto: Number(pr.id_producto),
-        producto: pr.producto,
+        producto: nombreProductoConSabor(pr.producto, saborVariante),
         presentacion: pr.presentacion,
         unidadAbrev: pr.unidad_abreviatura || '',
         factor,
@@ -9106,12 +9661,15 @@ app.post('/api/ventas', async (req, res) => {
     for (const linea of lineas) {
       const [resultadoDetalle] = await conexion.query(
         `INSERT INTO detalles_ventas
-          (id_venta, id_presentacion, cantidad, factor, cantidad_base, desperdicio,
+          (id_venta, id_presentacion, id_variante, sabor_variante,
+           cantidad, factor, cantidad_base, desperdicio,
            precio_unitario, tipo_precio, descuento, subtotal)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           idVenta,
           linea.idPresentacion,
+          linea.idVariante ?? null,
+          linea.saborVariante ?? null,
           linea.cantidad,
           linea.factor,
           linea.cantidadBase,
@@ -9321,9 +9879,11 @@ app.get('/api/offline/paquete', async (req, res) => {
         etiqueta: alt.etiqueta ?? null,
       });
     }
+    const variantesPorPresentacion = await obtenerVariantesActivasPorPresentacion(pool);
     const catalogo = presentaciones.map((pr) => ({
       ...pr,
       codigos_alternos: alternosPorPresentacion.get(pr.id_presentacion) ?? [],
+      variantes: variantesPorPresentacion.get(Number(pr.id_presentacion)) ?? [],
     }));
     const ticket = await obtenerNegocioYConfigTicket(pool);
     const version = crypto
@@ -9405,17 +9965,30 @@ async function sincronizarVentaOffline(req, datos) {
   if (itemsRaw.length > 200) throw errorOffline('La venta sin conexión tiene demasiadas líneas.');
 
   const items = [];
-  const idsPresentacion = new Set();
+  const clavesLinea = new Set();
   for (const item of itemsRaw) {
     const idPresentacion = aEnteroPositivo(item?.id_presentacion);
     if (idPresentacion === null) throw errorOffline('Una presentación de la venta sin conexión no es válida.');
-    if (idsPresentacion.has(idPresentacion)) {
-      throw errorOffline('Hay una presentación repetida en la venta sin conexión.');
+    const varianteVacia =
+      item?.id_variante === undefined ||
+      item?.id_variante === null ||
+      String(item.id_variante).trim() === '';
+    const idVariante = varianteVacia ? null : aEnteroPositivo(item.id_variante);
+    if (!varianteVacia && idVariante === null) {
+      throw errorOffline('El sabor de una línea de la venta sin conexión no es válido.');
     }
-    idsPresentacion.add(idPresentacion);
+    const saborSnapshot = limpiarTexto(item?.sabor_variante);
+    const claveLinea = `${idPresentacion}:${idVariante ?? 0}:${idVariante === null ? (saborSnapshot || '').toLowerCase() : ''}`;
+    if (clavesLinea.has(claveLinea)) {
+      throw errorOffline('Hay una línea repetida en la venta sin conexión.');
+    }
+    clavesLinea.add(claveLinea);
     const tipoPrecio =
       String(item?.tipo_precio ?? 'menudeo').trim().toLowerCase() === 'mayoreo' ? 'mayoreo' : 'menudeo';
     const esGranel = item?.es_granel === true || Number(item?.es_granel) === 1;
+    if (esGranel && (idVariante !== null || saborSnapshot)) {
+      throw errorOffline('Un producto a granel no puede llevar sabor.');
+    }
     const precioSnapshotNumero = Number(item?.precio_unitario);
     const precioSnapshot =
       item?.precio_unitario !== undefined &&
@@ -9440,6 +10013,8 @@ async function sincronizarVentaOffline(req, datos) {
       }
       items.push({
         idPresentacion,
+        idVariante: null,
+        saborSnapshot: null,
         esGranel: true,
         tipoPrecio,
         gramos,
@@ -9461,6 +10036,8 @@ async function sincronizarVentaOffline(req, datos) {
       }
       items.push({
         idPresentacion,
+        idVariante,
+        saborSnapshot: idVariante === null ? saborSnapshot : null,
         esGranel: false,
         tipoPrecio,
         cantidad,
@@ -9505,6 +10082,21 @@ async function sincronizarVentaOffline(req, datos) {
       listaIds
     );
     const presentacionPorId = new Map(presentacionesVenta.map((p) => [Number(p.id), p]));
+    const idsVariantesOffline = [
+      ...new Set(items.map((item) => item.idVariante).filter((id) => id !== null)),
+    ];
+    const variantesOfflinePorId = new Map();
+    if (idsVariantesOffline.length > 0) {
+      const [variantesOffline] = await conexion.query(
+        `SELECT id, id_producto, nombre, activo
+         FROM producto_variantes
+         WHERE id IN (?)`,
+        [idsVariantesOffline]
+      );
+      for (const variante of variantesOffline) {
+        variantesOfflinePorId.set(Number(variante.id), variante);
+      }
+    }
     for (const item of items) {
       const pr = presentacionPorId.get(item.idPresentacion);
       if (!pr) throw errorOffline('Una de las presentaciones de la venta sin conexión ya no existe.');
@@ -9599,11 +10191,43 @@ async function sincronizarVentaOffline(req, datos) {
       subtotalGeneral = redondear(subtotalGeneral + brutoLinea, 2);
       descuentoGeneral = redondear(descuentoGeneral + descuentoLinea, 2);
 
+      const varianteOfflineCandidata =
+        item.idVariante !== null ? variantesOfflinePorId.get(item.idVariante) : null;
+      let idVarianteLinea = item.idVariante;
+      let saborVariante = null;
+      if (item.idVariante !== null) {
+        if (
+          varianteOfflineCandidata &&
+          Number(varianteOfflineCandidata.id_producto) === Number(pr.id_producto)
+        ) {
+          saborVariante = varianteOfflineCandidata.nombre;
+          if (Number(varianteOfflineCandidata.activo) !== 1) {
+            advertencias.push(
+              `Sabor dado de baja al sincronizar: ${nombreProductoConSabor(pr.producto, saborVariante)}`
+            );
+          }
+        } else if (item.saborSnapshot) {
+          saborVariante = item.saborSnapshot;
+          idVarianteLinea = null;
+          advertencias.push(
+            `Sabor ya no registrado en ${pr.producto}; se conservó el texto "${saborVariante}".`
+          );
+        } else {
+          throw errorOffline(
+            `El sabor de "${pr.producto}" ya no existe y no se puede sincronizar la venta sin conexión.`
+          );
+        }
+      } else if (item.saborSnapshot) {
+        saborVariante = item.saborSnapshot;
+      }
+
       const linea = {
         ...item,
+        idVariante: idVarianteLinea,
+        saborVariante,
         descuentoUnitario: esGranelProducto ? 0 : Math.min(item.descuentoUnitario, precioUnitario),
         idProducto: Number(pr.id_producto),
-        producto: pr.producto,
+        producto: nombreProductoConSabor(pr.producto, saborVariante),
         presentacion: pr.presentacion,
         unidadAbrev: pr.unidad_abreviatura || '',
         factor,
@@ -9730,12 +10354,15 @@ async function sincronizarVentaOffline(req, datos) {
     for (const linea of lineas) {
       const [resultadoDetalle] = await conexion.query(
         `INSERT INTO detalles_ventas
-          (id_venta, id_presentacion, cantidad, factor, cantidad_base, desperdicio,
+          (id_venta, id_presentacion, id_variante, sabor_variante,
+           cantidad, factor, cantidad_base, desperdicio,
            precio_unitario, tipo_precio, descuento, subtotal)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           idVenta,
           linea.idPresentacion,
+          linea.idVariante ?? null,
+          linea.saborVariante ?? null,
           linea.cantidad,
           linea.factor,
           linea.cantidadBase,
@@ -10017,7 +10644,8 @@ app.get('/api/ventas/historial', async (req, res) => {
 
       const [filasDetalles] = await pool.query(
         `SELECT
-           dv.id, dv.id_venta, dv.id_presentacion, dv.cantidad, dv.factor,
+           dv.id, dv.id_venta, dv.id_presentacion, dv.id_variante, dv.sabor_variante,
+           dv.cantidad, dv.factor,
            dv.cantidad_base, dv.cantidad_base_devuelta, dv.desperdicio,
            dv.precio_unitario, dv.tipo_precio, dv.descuento, dv.subtotal,
            dv.cantidad_devuelta, dv.monto_devuelto, dv.costo_devuelto,
@@ -10047,7 +10675,7 @@ app.get('/api/ventas/historial', async (req, res) => {
       const [filasItemsDevueltos] = await pool.query(
         `SELECT
            dd.id_devolucion, dd.id_detalle, dd.cantidad, dd.cantidad_base,
-           dd.monto, dd.costo,
+           dd.monto, dd.costo, dv.sabor_variante,
            pr.nombre AS presentacion, p.nombre_completo AS producto,
            p.es_granel
          FROM devolucion_detalle dd
@@ -10073,7 +10701,10 @@ app.get('/api/ventas/historial', async (req, res) => {
         detallesPorVenta.get(idVentaFila).push({
           id: Number(fila.id),
           id_presentacion: Number(fila.id_presentacion),
-          producto: fila.producto,
+          id_variante: fila.id_variante ?? null,
+          sabor_variante: fila.sabor_variante ?? null,
+          producto: nombreProductoConSabor(fila.producto, fila.sabor_variante),
+          producto_base: fila.producto,
           presentacion: fila.presentacion,
           es_granel: esGranel,
           maneja_stock: Number(fila.maneja_stock) === 1,
@@ -10101,7 +10732,8 @@ app.get('/api/ventas/historial', async (req, res) => {
         const cantidad = redondear(Number(item.cantidad) || 0, 3);
         itemsPorDevolucion.get(idDevolucion).push({
           id_detalle: Number(item.id_detalle),
-          producto: item.producto,
+          producto: nombreProductoConSabor(item.producto, item.sabor_variante),
+          sabor_variante: item.sabor_variante ?? null,
           presentacion: item.presentacion,
           es_granel: esGranel,
           cantidad,
@@ -10245,7 +10877,8 @@ app.post('/api/ventas/:id/devoluciones', async (req, res) => {
 
     const [detalles] = await conexion.query(
       `SELECT
-         dv.id, dv.id_presentacion, dv.cantidad, dv.factor, dv.cantidad_base,
+         dv.id, dv.id_presentacion, dv.id_variante, dv.sabor_variante,
+         dv.cantidad, dv.factor, dv.cantidad_base,
          dv.cantidad_base_devuelta, dv.desperdicio, dv.precio_unitario,
          dv.descuento, dv.subtotal, dv.cantidad_devuelta, dv.monto_devuelto,
          dv.costo_devuelto,
@@ -12042,11 +12675,13 @@ app.get('/api/presentaciones', async (req, res) => {
         etiqueta: alt.etiqueta ?? null,
       });
     }
+    const variantesPorPresentacion = await obtenerVariantesActivasPorPresentacion(pool);
 
     res.json(
       presentaciones.map((pr) => ({
         ...pr,
         codigos_alternos: alternosPorPresentacion.get(pr.id_presentacion) ?? [],
+        variantes: variantesPorPresentacion.get(Number(pr.id_presentacion)) ?? [],
       }))
     );
   } catch (error) {
