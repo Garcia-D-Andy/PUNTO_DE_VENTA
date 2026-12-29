@@ -21,6 +21,7 @@
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
       <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
     <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+    <link rel="stylesheet" href="css/precios-masivos.css?v=20261228-1" />
 </head>
   <body class="productosPagina">
     <div class="upperInterface">
@@ -83,6 +84,14 @@
                 <span class="menuOpcionesFlecha" aria-hidden="true"></span>
               </button>
               <div class="productosMenuOpciones" id="menuOpcionesProductos">
+                <button
+                  type="button"
+                  class="botonAgregarProducto botonPreciosMasivos"
+                  id="abrirPreciosMasivos"
+                  title="Ajustar precios de varios productos con vista previa y redondeo"
+                >
+                  Actualizar precios
+                </button>
                 <button
                   type="button"
                   class="botonAgregarProducto botonCodigosBarras"
@@ -1028,6 +1037,163 @@
     </div>
 
     <!-- ============================================================
+         Ventana flotante: actualización masiva de precios
+         ============================================================ -->
+    <div class="modalFondo modalPreciosMasivosFondo" id="modalPreciosMasivos" hidden>
+      <div
+        class="modalVentana modalPreciosMasivosVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloPreciosMasivos"
+        tabindex="-1"
+      >
+        <div class="productoFormScroll">
+          <div class="formHeader formHeaderFila">
+            <div>
+              <h2 id="tituloPreciosMasivos">Actualizar precios en masa</h2>
+              <p id="subtituloPreciosMasivos">
+                Ajusta precios de venta o mayoreo con vista previa y redondeo antes de guardar.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarPreciosMasivos"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              &#10005;
+            </button>
+          </div>
+
+          <form id="formPreciosMasivos" class="formProducto" novalidate>
+            <section class="formSeccion">
+              <h3>1. Productos a actualizar</h3>
+              <div class="filaDos preciosMasivosFila">
+                <label for="preciosMasivosAlcance">
+                  Alcance *
+                  <select id="preciosMasivosAlcance">
+                    <option value="todos">Todos los productos activos</option>
+                    <option value="categoria">Por categoría</option>
+                    <option value="marca">Por marca</option>
+                    <option value="producto">Un solo producto</option>
+                  </select>
+                </label>
+                <label for="preciosMasivosObjetivo" id="preciosMasivosObjetivoLabel" hidden>
+                  <span id="preciosMasivosObjetivoTitulo">Selecciona una opción *</span>
+                  <select id="preciosMasivosObjetivo" disabled></select>
+                </label>
+              </div>
+              <p class="ayuda" id="ayudaPreciosMasivosAlcance">
+                Se incluyen solo productos y presentaciones activas.
+              </p>
+            </section>
+
+            <section class="formSeccion">
+              <h3>2. Ajuste y redondeo</h3>
+              <div class="filaDos preciosMasivosFila">
+                <label for="preciosMasivosTipoPrecio">
+                  Precio a actualizar *
+                  <select id="preciosMasivosTipoPrecio">
+                    <option value="venta">Precio de venta (menudeo)</option>
+                    <option value="mayorista">Precio de mayoreo</option>
+                    <option value="ambos">Venta y mayoreo</option>
+                  </select>
+                </label>
+                <label for="preciosMasivosModoAjuste">
+                  Tipo de ajuste *
+                  <select id="preciosMasivosModoAjuste">
+                    <option value="porcentaje">Porcentaje (%)</option>
+                    <option value="monto">Monto fijo ($)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="filaDos preciosMasivosFila">
+                <label for="preciosMasivosValor">
+                  <span id="preciosMasivosValorLabel">Porcentaje de ajuste (%) *</span>
+                  <span class="preciosMasivosCampoUnidad">
+                    <input
+                      type="number"
+                      id="preciosMasivosValor"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="Ej. 8 o -5"
+                      autocomplete="off"
+                    />
+                    <span class="preciosMasivosSufijo" id="preciosMasivosValorSufijo">%</span>
+                  </span>
+                </label>
+                <label for="preciosMasivosRedondeoModo">
+                  Redondeo
+                  <select id="preciosMasivosRedondeoModo">
+                    <option value="ninguno">Sin redondeo adicional</option>
+                    <option value="arriba">Hacia arriba</option>
+                    <option value="cercano">Al más cercano</option>
+                    <option value="abajo">Hacia abajo</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="filaDos preciosMasivosFila">
+                <label for="preciosMasivosRedondeoPaso" id="preciosMasivosRedondeoPasoLabel" hidden>
+                  Paso de redondeo *
+                  <select id="preciosMasivosRedondeoPaso" disabled>
+                    <option value="0.01">$0.01</option>
+                    <option value="0.05">$0.05</option>
+                    <option value="0.10">$0.10</option>
+                    <option value="0.50">$0.50</option>
+                    <option value="1" selected>$1.00</option>
+                    <option value="2">$2.00</option>
+                    <option value="5">$5.00</option>
+                    <option value="10">$10.00</option>
+                  </select>
+                </label>
+              </div>
+
+              <p class="ayuda" id="ayudaPreciosMasivosAjuste">
+                Usa un número positivo para aumentar o negativo para disminuir. El redondeo se
+                aplica después del ajuste. Sin redondeo, venta queda a 2 decimales y mayoreo hasta
+                4 decimales. Los precios nunca quedan negativos.
+              </p>
+            </section>
+
+            <section class="formSeccion preciosMasivosPreviewSeccion" id="preciosMasivosPreviewSeccion" hidden>
+              <div class="preciosMasivosPreviewHeader">
+                <h3>Vista previa</h3>
+                <span class="preciosMasivosPreviewResumen" id="preciosMasivosPreviewResumen"></span>
+              </div>
+              <div
+                class="preciosMasivosPreviewTablaContenedor"
+                id="preciosMasivosPreviewContenedor"
+              ></div>
+              <p class="ayuda" id="preciosMasivosPreviewNota"></p>
+            </section>
+
+            <div
+              class="formMensaje"
+              id="mensajePreciosMasivos"
+              role="status"
+              aria-live="polite"
+            ></div>
+
+            <div class="formBotones preciosMasivosBotones">
+              <button type="button" class="botonSecundario" id="cancelarPreciosMasivos">
+                Cancelar
+              </button>
+              <button type="submit" class="botonPrimario" id="previsualizarPreciosMasivos">
+                Generar vista previa
+              </button>
+              <button type="button" class="botonPrimario" id="aplicarPreciosMasivos" disabled>
+                Aplicar cambios
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
          Ventana flotante: impresión masiva de etiquetas
          (por producto, categoría o lote)
          ============================================================ -->
@@ -1248,7 +1414,8 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
     <script src="js/codigos-barras-utils.js?v=20261224-codigos"></script>
-    <script src="js/productos.js?v=20261227-filtros-productos-4"></script>
+    <script src="js/productos.js?v=20261228-precios-masivos"></script>
+    <script src="js/precios-masivos.js?v=20261228-1"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

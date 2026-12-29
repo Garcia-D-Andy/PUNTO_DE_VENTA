@@ -1283,7 +1283,7 @@ function pareceCodigoBarrasProductos(texto) {
 function hayModalAbiertoEnProductos() {
   return Boolean(
     document.querySelector(
-      "#modalProducto:not([hidden]), #modalCategorias:not([hidden]), #modalCatalogo:not([hidden]), #modalConfirmarCambios:not([hidden]), #modalGranelRapido:not([hidden]), #modalPrecios:not([hidden]), #modalAccionProducto:not([hidden]), #modalConfirmarStock:not([hidden]), #modalMermaProducto:not([hidden]), #modalEtiquetasMasivas:not([hidden]), #modalImportarProductos:not([hidden]), #modalSalirVentana:not([hidden])"
+      "#modalProducto:not([hidden]), #modalCategorias:not([hidden]), #modalCatalogo:not([hidden]), #modalConfirmarCambios:not([hidden]), #modalGranelRapido:not([hidden]), #modalPrecios:not([hidden]), #modalPreciosMasivos:not([hidden]), #modalAccionProducto:not([hidden]), #modalConfirmarStock:not([hidden]), #modalMermaProducto:not([hidden]), #modalEtiquetasMasivas:not([hidden]), #modalImportarProductos:not([hidden]), #modalSalirVentana:not([hidden])"
     )
   );
 }

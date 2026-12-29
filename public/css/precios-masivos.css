@@ -1,0 +1,177 @@
+/* ============================================================
+   Productos: actualizacion masiva de precios
+   ============================================================ */
+.modalPreciosMasivosFondo {
+  z-index: 62;
+}
+
+.modalVentana.modalPreciosMasivosVentana {
+  width: min(980px, 100%);
+}
+
+.modalPreciosMasivosVentana:focus {
+  outline: none;
+}
+
+.preciosMasivosFila {
+  align-items: flex-start;
+}
+
+.preciosMasivosCampoUnidad {
+  position: relative;
+  display: block;
+}
+
+.preciosMasivosCampoUnidad input {
+  padding-right: 38px;
+}
+
+.preciosMasivosSufijo {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  transform: translateY(-50%);
+  color: var(--colorOscuro);
+  font-size: 0.86rem;
+  font-weight: 700;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.preciosMasivosPreviewSeccion {
+  border-left: 4px solid var(--lineas);
+}
+
+.preciosMasivosPreviewHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.preciosMasivosPreviewResumen {
+  color: var(--colorOscuro);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.preciosMasivosPreviewTablaContenedor {
+  max-height: 310px;
+  overflow: auto;
+  border: 1px solid var(--lineas);
+  border-radius: 9px;
+  background-color: var(--primary);
+  scrollbar-width: thin;
+}
+
+.preciosMasivosPreviewTabla {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+}
+
+.preciosMasivosPreviewTabla th,
+.preciosMasivosPreviewTabla td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(var(--lineasRgb), 0.35);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.preciosMasivosPreviewTabla th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--secundary);
+  font-size: 0.72rem;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.preciosMasivosPreviewTabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.preciosMasivosPreviewProducto strong {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.preciosMasivosPreviewMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  opacity: 0.68;
+  line-height: 1.25;
+}
+
+.preciosMasivosCambioLinea {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+  line-height: 1.35;
+}
+
+.preciosMasivosCambioLinea + .preciosMasivosCambioLinea {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(var(--lineasRgb), 0.35);
+}
+
+.preciosMasivosCambioTipo {
+  font-weight: 700;
+}
+
+.preciosMasivosPrecioAnterior {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.preciosMasivosPrecioNuevo {
+  font-weight: 700;
+}
+
+.preciosMasivosFlecha {
+  opacity: 0.6;
+}
+
+.preciosMasivosPreviewNota {
+  margin: 0;
+}
+
+.preciosMasivosBotones {
+  flex-wrap: wrap;
+}
+
+.preciosMasivosBotones .botonPrimario,
+.preciosMasivosBotones .botonSecundario {
+  min-width: 150px;
+}
+
+@media (max-width: 700px) {
+  .modalVentana.modalPreciosMasivosVentana {
+    max-height: calc(100vh - 20px);
+  }
+
+  .preciosMasivosPreviewTabla th,
+  .preciosMasivosPreviewTabla td {
+    padding: 6px 6px;
+    font-size: 0.72rem;
+  }
+
+  .preciosMasivosBotones {
+    flex-direction: column-reverse;
+  }
+
+  .preciosMasivosBotones .botonPrimario,
+  .preciosMasivosBotones .botonSecundario {
+    width: 100%;
+    min-width: 0;
+  }
+}

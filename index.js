@@ -32,6 +32,11 @@ import {
   generarExportacionProductos,
   generarPlantillaImportacionProductos,
 } from './plantilla_productos.js';
+import {
+  normalizarReglasPreciosMasivos,
+  calcularCambiosPreciosMasivos,
+  describirReglasPreciosMasivos,
+} from './precios_masivos.js';
 
 // Preparar las columnas que usan las ventas cobradas sin conexion y que se
 // sincronizan al volver el servidor. Se ejecuta al arrancar y no modifica
@@ -4336,6 +4341,354 @@ app.get('/api/productos', async (req, res) => {
   } catch (error) {
     console.error('Error al consultar productos:', error);
     res.status(500).json({ error: 'Error al consultar productos: ' + error.message });
+  }
+});
+
+// ============================================================
+// Actualizacion masiva de precios (con vista previa y redondeo)
+// ============================================================
+async function consultarFilasPreciosMasivos(conexion, reglas, bloquear = false) {
+  const condiciones = ['pr.activo = 1', 'p.activo = 1'];
+  const parametros = [];
+  if (reglas.alcance === 'categoria') {
+    condiciones.push('p.id_categoria = ?');
+    parametros.push(reglas.id_categoria);
+  } else if (reglas.alcance === 'marca') {
+    condiciones.push('p.id_marca = ?');
+    parametros.push(reglas.id_marca);
+  } else if (reglas.alcance === 'producto') {
+    condiciones.push('p.id = ?');
+    parametros.push(reglas.id_producto);
+  }
+  const [filas] = await conexion.query(
+    `SELECT
+       pr.id AS id_presentacion,
+       pr.id_producto,
+       pr.nombre AS presentacion,
+       pr.factor,
+       pr.precio_venta,
+       pr.precio_mayorista,
+       p.es_granel,
+       COALESCE(NULLIF(TRIM(p.nombre_completo), ''), p.nombre) AS producto
+     FROM presentaciones pr
+     INNER JOIN productos p ON p.id = pr.id_producto
+     WHERE ${condiciones.join(' AND ')}
+     ORDER BY producto ASC, pr.factor ASC, pr.id ASC
+     ${bloquear ? 'FOR UPDATE' : ''}`,
+    parametros
+  );
+  return filas;
+}
+
+// Valida que los precios de mayoreo resultantes sigan respetando las reglas
+// del negocio (no quedar por debajo del costo ni del precio del kit por pieza).
+async function validarPreciosMasivosCalculados(conexion, filas, resultado) {
+  if (!resultado.items?.length) return null;
+  const idsProductos = [...new Set(resultado.items.map((item) => item.id_producto))];
+  const idsSet = new Set(idsProductos);
+  const [lotes] = await conexion.query(
+    `SELECT id, id_producto, costo_unitario, fecha_caducidad, estado,
+            (estado = 'disponible' AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())) AS vigente
+     FROM lotes
+     WHERE id_producto IN (?)`,
+    [idsProductos]
+  );
+  const lotesPorProducto = new Map();
+  for (const lote of lotes) {
+    const idProducto = Number(lote.id_producto);
+    if (!lotesPorProducto.has(idProducto)) lotesPorProducto.set(idProducto, []);
+    lotesPorProducto.get(idProducto).push(lote);
+  }
+  const itemsPorPresentacion = new Map(
+    resultado.items.map((item) => [Number(item.id_presentacion), item])
+  );
+  const presentacionesPorProducto = new Map();
+  const granelPorProducto = new Map();
+  for (const fila of filas) {
+    const idProducto = Number(fila.id_producto);
+    if (!idsSet.has(idProducto)) continue;
+    granelPorProducto.set(idProducto, Number(fila.es_granel) === 1);
+    const item = itemsPorPresentacion.get(Number(fila.id_presentacion));
+    const precioVenta =
+      item?.cambio_venta ? item.precio_venta_nuevo : Number(fila.precio_venta) || 0;
+    let precioMayorista = fila.precio_mayorista;
+    if (item?.cambio_mayorista) {
+      precioMayorista = item.precio_mayorista_nuevo;
+    } else if (
+      precioMayorista === null ||
+      precioMayorista === undefined ||
+      String(precioMayorista).trim() === ''
+    ) {
+      precioMayorista = null;
+    } else {
+      precioMayorista = Number(precioMayorista);
+    }
+    if (!presentacionesPorProducto.has(idProducto)) {
+      presentacionesPorProducto.set(idProducto, []);
+    }
+    presentacionesPorProducto.get(idProducto).push({
+      nombre: fila.presentacion,
+      factor: Number(fila.factor),
+      precio_venta: precioVenta,
+      precio_mayorista: precioMayorista,
+    });
+  }
+  for (const idProducto of idsProductos) {
+    const lotePrincipal = elegirLotePrincipal(lotesPorProducto.get(idProducto) ?? []);
+    const costoUnitario = lotePrincipal
+      ? redondear(Number(lotePrincipal.costo_unitario) || 0, 4)
+      : 0;
+    const error = validarPrecioMayorista({
+      esGranel: granelPorProducto.get(idProducto),
+      presentaciones: presentacionesPorProducto.get(idProducto) ?? [],
+      costoUnitario,
+    });
+    if (error) {
+      const nombre =
+        resultado.items.find((item) => item.id_producto === idProducto)?.producto ||
+        `Producto #${idProducto}`;
+      return {
+        error: `No se puede aplicar el cambio en "${nombre}": ${error.error}`,
+      };
+    }
+  }
+  return null;
+}
+
+app.get('/api/productos/precios-masivos/opciones', async (req, res) => {
+  try {
+    const [categorias] = await pool.query(
+      `SELECT c.id, c.categoria AS nombre,
+              COUNT(DISTINCT CASE WHEN p.activo = 1 THEN p.id END) AS productos,
+              COUNT(DISTINCT CASE WHEN p.activo = 1 AND pr.activo = 1 THEN pr.id END) AS presentaciones
+       FROM categoria c
+       LEFT JOIN productos p ON p.id_categoria = c.id AND p.activo = 1
+       LEFT JOIN presentaciones pr ON pr.id_producto = p.id AND pr.activo = 1
+       GROUP BY c.id, c.categoria
+       ORDER BY c.categoria ASC`
+    );
+    const [marcas] = await pool.query(
+      `SELECT m.id, m.marca_nombre AS nombre,
+              COUNT(DISTINCT CASE WHEN p.activo = 1 THEN p.id END) AS productos,
+              COUNT(DISTINCT CASE WHEN p.activo = 1 AND pr.activo = 1 THEN pr.id END) AS presentaciones
+       FROM marca m
+       LEFT JOIN productos p ON p.id_marca = m.id AND p.activo = 1
+       LEFT JOIN presentaciones pr ON pr.id_producto = p.id AND pr.activo = 1
+       WHERE m.estado = 1
+       GROUP BY m.id, m.marca_nombre
+       ORDER BY m.marca_nombre ASC`
+    );
+    const [productos] = await pool.query(
+      `SELECT p.id,
+              COALESCE(NULLIF(TRIM(p.nombre_completo), ''), p.nombre) AS nombre,
+              COUNT(pr.id) AS presentaciones
+       FROM productos p
+       INNER JOIN presentaciones pr ON pr.id_producto = p.id AND pr.activo = 1
+       WHERE p.activo = 1
+       GROUP BY p.id, p.nombre, p.nombre_completo
+       ORDER BY nombre ASC`
+    );
+    const [[totales]] = await pool.query(
+      `SELECT
+         COUNT(DISTINCT p.id) AS productos,
+         COUNT(pr.id) AS presentaciones
+       FROM productos p
+       INNER JOIN presentaciones pr ON pr.id_producto = p.id AND pr.activo = 1
+       WHERE p.activo = 1`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      categorias,
+      marcas,
+      productos,
+      totales: {
+        productos: Number(totales.productos) || 0,
+        presentaciones: Number(totales.presentaciones) || 0,
+      },
+    });
+  } catch (error) {
+    console.error('Error al consultar opciones de precios masivos:', error);
+    res.status(500).json({
+      error: 'No se pudieron cargar las opciones de precios masivos: ' + error.message,
+    });
+  }
+});
+
+app.post('/api/productos/precios-masivos/vista-previa', async (req, res) => {
+  const validacion = normalizarReglasPreciosMasivos(req.body);
+  if (validacion.error) {
+    return res.status(400).json({ error: validacion.error });
+  }
+  const reglas = validacion.reglas;
+  try {
+    const filas = await consultarFilasPreciosMasivos(pool, reglas, false);
+    const resultado = calcularCambiosPreciosMasivos(filas, reglas);
+    if (resultado.error) {
+      return res.status(400).json({ error: resultado.error });
+    }
+    const errorMayorista = await validarPreciosMasivosCalculados(pool, filas, resultado);
+    if (errorMayorista) {
+      return res.status(400).json({ error: errorMayorista.error });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      reglas,
+      descripcion: describirReglasPreciosMasivos(reglas),
+      huella: resultado.huella,
+      resumen: resultado.resumen,
+      items: resultado.items.map((item) => ({
+        ...item,
+        sku: skuDeProducto(item.id_producto),
+      })),
+    });
+  } catch (error) {
+    console.error('Error al generar vista previa de precios masivos:', error);
+    res.status(500).json({
+      error: 'No se pudo generar la vista previa de precios: ' + error.message,
+    });
+  }
+});
+
+app.post('/api/productos/precios-masivos/aplicar', async (req, res) => {
+  const validacion = normalizarReglasPreciosMasivos(req.body);
+  if (validacion.error) {
+    return res.status(400).json({ error: validacion.error });
+  }
+  const huellaCliente =
+    typeof req.body?.huella === 'string' ? req.body.huella.trim() : '';
+  if (!huellaCliente) {
+    return res.status(400).json({
+      error: 'Primero genera la vista previa para confirmar los precios nuevos.',
+    });
+  }
+  const reglas = validacion.reglas;
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const filas = await consultarFilasPreciosMasivos(conexion, reglas, true);
+    const resultado = calcularCambiosPreciosMasivos(filas, reglas);
+    if (resultado.error) {
+      await conexion.rollback();
+      return res.status(400).json({ error: resultado.error });
+    }
+    if (resultado.huella !== huellaCliente) {
+      await conexion.rollback();
+      return res.status(409).json({
+        error:
+          'Los precios cambiaron desde la vista previa. Genera una vista previa nueva para aplicar los cambios con datos actuales.',
+        codigo: 'vista_previa_desactualizada',
+      });
+    }
+    if (resultado.items.length === 0) {
+      await conexion.rollback();
+      return res.status(400).json({
+        error: 'No hay precios por actualizar con estas reglas.',
+      });
+    }
+    const errorMayorista = await validarPreciosMasivosCalculados(conexion, filas, resultado);
+    if (errorMayorista) {
+      await conexion.rollback();
+      return res.status(400).json({ error: errorMayorista.error });
+    }
+
+    for (const item of resultado.items) {
+      if (item.cambio_venta && item.cambio_mayorista) {
+        await conexion.query(
+          `UPDATE presentaciones
+           SET precio_venta = ?, precio_mayorista = ?
+           WHERE id = ? AND id_producto = ?`,
+          [
+            item.precio_venta_nuevo,
+            item.precio_mayorista_nuevo,
+            item.id_presentacion,
+            item.id_producto,
+          ]
+        );
+      } else if (item.cambio_venta) {
+        await conexion.query(
+          `UPDATE presentaciones
+           SET precio_venta = ?
+           WHERE id = ? AND id_producto = ?`,
+          [item.precio_venta_nuevo, item.id_presentacion, item.id_producto]
+        );
+      } else if (item.cambio_mayorista) {
+        await conexion.query(
+          `UPDATE presentaciones
+           SET precio_mayorista = ?
+           WHERE id = ? AND id_producto = ?`,
+          [item.precio_mayorista_nuevo, item.id_presentacion, item.id_producto]
+        );
+      }
+    }
+
+    await conexion.commit();
+
+    const resumen = resultado.resumen;
+    const descripcionReglas = describirReglasPreciosMasivos(reglas);
+    const textoCambio = (item) => {
+      const partes = [];
+      if (item.cambio_venta) {
+        partes.push(
+          `Precio ${item.presentacion}: $${item.precio_venta_actual.toFixed(2)} -> $${item.precio_venta_nuevo.toFixed(2)}`
+        );
+      }
+      if (item.cambio_mayorista) {
+        partes.push(
+          `Mayoreo ${item.presentacion}: $${item.precio_mayorista_actual.toFixed(4)} -> $${item.precio_mayorista_nuevo.toFixed(4)}`
+        );
+      }
+      return `${item.producto} (${item.sku}) - ${partes.join(', ')}`;
+    };
+    const muestra = resultado.items.slice(0, 8).map(textoCambio).join('; ');
+    await registrarAuditoria(req, {
+      accion: 'precios_actualizados_masivo',
+      entidad: 'producto',
+      idEntidad: 'masivo',
+      descripcion: `Actualizó precios en masa: ${resumen.productos_afectados} producto(s), ${resumen.con_cambios} presentación(es). ${descripcionReglas}.${muestra ? ` Ejemplos: ${muestra}${resultado.items.length > 8 ? '; ...' : ''}` : ''}`,
+      detalle: {
+        reglas,
+        descripcion_reglas: descripcionReglas,
+        resumen,
+        huella: resultado.huella,
+        cambios: resultado.items.slice(0, 100).map((item) => ({
+          id_producto: item.id_producto,
+          sku: item.sku,
+          producto: item.producto,
+          id_presentacion: item.id_presentacion,
+          presentacion: item.presentacion,
+          precio_venta_actual: item.precio_venta_actual,
+          precio_venta_nuevo: item.cambio_venta ? item.precio_venta_nuevo : null,
+          precio_mayorista_actual: item.precio_mayorista_actual,
+          precio_mayorista_nuevo: item.cambio_mayorista
+            ? item.precio_mayorista_nuevo
+            : null,
+        })),
+        origen: 'actualizacion_masiva_precios',
+      },
+    });
+
+    res.json({
+      ok: true,
+      mensaje: `Precios actualizados en ${resumen.productos_afectados} producto(s) y ${resumen.con_cambios} presentación(es).`,
+      resumen,
+      huella: resultado.huella,
+    });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback de precios masivos:', errorRollback);
+      }
+    }
+    console.error('Error al aplicar precios masivos:', error);
+    res.status(500).json({
+      error: 'No se pudieron actualizar los precios: ' + error.message,
+    });
+  } finally {
+    if (conexion) conexion.release();
   }
 });
 
