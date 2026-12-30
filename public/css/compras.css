@@ -944,6 +944,11 @@ body.modalAbierto {
   margin-top: 14px;
 }
 
+#selectorLotesProducto .selectorProductoMenu {
+  position: static;
+  margin-top: 2px;
+}
+
 .lotesProductoResultado {
   max-height: 340px;
   padding: 10px;

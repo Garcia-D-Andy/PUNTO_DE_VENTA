@@ -123,6 +123,15 @@ const modalLotesProductoScroll = modalLotesProducto.querySelector(".movimientoSc
 const btnCerrarModalLotesProducto = document.querySelector("#cerrarModalLotesProducto");
 const btnCancelarLotesProducto = document.querySelector("#cancelarLotesProducto");
 const selectLotesProducto = document.querySelector("#lotesProductoSelect");
+const selectorLotesProducto = document.querySelector("#selectorLotesProducto");
+const lotesSelectorBoton = document.querySelector("#lotesSelectorBoton");
+const lotesSelectorMiniatura = document.querySelector("#lotesSelectorMiniatura");
+const lotesSelectorNombre = document.querySelector("#lotesSelectorNombre");
+const lotesSelectorDetalle = document.querySelector("#lotesSelectorDetalle");
+const lotesProductoMenu = document.querySelector("#lotesProductoMenu");
+const lotesProductoBusqueda = document.querySelector("#lotesProductoBusqueda");
+const lotesProductoOpciones = document.querySelector("#lotesProductoOpciones");
+const lotesProductoVacio = document.querySelector("#lotesProductoVacio");
 const lotesProductoInfo = document.querySelector("#lotesProductoInfo");
 const lotesProductoMiniatura = document.querySelector("#lotesProductoMiniatura");
 const lotesProductoNombre = document.querySelector("#lotesProductoNombre");
@@ -878,12 +887,15 @@ function llenarProductosLotes() {
   placeholder.textContent = "Elige un producto";
   selectLotesProducto.appendChild(placeholder);
 
+  const fragmentoOpciones = document.createDocumentFragment();
   productosCompraOrdenados.forEach((producto) => {
     const opcion = document.createElement("option");
     opcion.value = String(producto.id);
     opcion.textContent = `${nombreProductoConContenido(producto)} · ${producto.sku}`;
     selectLotesProducto.appendChild(opcion);
+    fragmentoOpciones.appendChild(crearOpcionProducto(producto));
   });
+  lotesProductoOpciones.replaceChildren(fragmentoOpciones);
 
   if (
     valorPrevio &&
@@ -893,6 +905,89 @@ function llenarProductosLotes() {
   } else {
     selectLotesProducto.value = "";
   }
+  actualizarSelectorLotesProducto();
+  filtrarOpcionesLotesProducto();
+}
+
+function actualizarSelectorLotesProducto() {
+  const producto =
+    productosCompraOrdenados.find(
+      (item) => String(item.id) === String(selectLotesProducto.value)
+    ) ?? null;
+  lotesSelectorMiniatura.replaceChildren(crearMiniaturaProducto(producto));
+  if (!producto) {
+    lotesSelectorNombre.textContent = "Elige un producto";
+    lotesSelectorDetalle.textContent = "";
+    selectorLotesProducto.classList.remove("conSeleccion");
+  } else {
+    lotesSelectorNombre.textContent = nombreProductoConContenido(producto);
+    lotesSelectorDetalle.textContent = detalleProductoCompra(producto);
+    selectorLotesProducto.classList.add("conSeleccion");
+  }
+  lotesProductoOpciones.querySelectorAll(".selectorProductoOpcion").forEach((opcion) => {
+    const activa = producto && opcion.dataset.idProducto === String(producto.id);
+    opcion.setAttribute("aria-selected", activa ? "true" : "false");
+  });
+}
+
+function opcionesLotesProductoVisibles() {
+  return [...lotesProductoOpciones.querySelectorAll(".selectorProductoOpcion")].filter(
+    (opcion) => !opcion.hidden
+  );
+}
+
+function filtrarOpcionesLotesProducto() {
+  const consulta = String(lotesProductoBusqueda.value ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  let visibles = 0;
+  lotesProductoOpciones.querySelectorAll(".selectorProductoOpcion").forEach((opcion) => {
+    const coincide = !consulta || opcion.dataset.busqueda.includes(consulta);
+    opcion.hidden = !coincide;
+    if (coincide) visibles += 1;
+  });
+  lotesProductoVacio.hidden = visibles > 0;
+}
+
+function abrirSelectorLotesProducto() {
+  if (!lotesProductoMenu.hidden) return;
+  lotesProductoMenu.hidden = false;
+  lotesSelectorBoton.setAttribute("aria-expanded", "true");
+  selectorLotesProducto.classList.add("abierto");
+  lotesProductoBusqueda.value = "";
+  filtrarOpcionesLotesProducto();
+  const seleccionada = lotesProductoOpciones.querySelector(
+    '.selectorProductoOpcion[aria-selected="true"]'
+  );
+  if (seleccionada) seleccionada.scrollIntoView({ block: "nearest" });
+  try {
+    lotesProductoBusqueda.focus({ preventScroll: true });
+  } catch (error) {
+    lotesProductoBusqueda.focus();
+  }
+}
+
+function cerrarSelectorLotesProducto({ enfocarBoton = false } = {}) {
+  if (lotesProductoMenu.hidden) return;
+  lotesProductoMenu.hidden = true;
+  lotesSelectorBoton.setAttribute("aria-expanded", "false");
+  selectorLotesProducto.classList.remove("abierto");
+  if (enfocarBoton) {
+    try {
+      lotesSelectorBoton.focus({ preventScroll: true });
+    } catch (error) {
+      lotesSelectorBoton.focus();
+    }
+  }
+}
+
+function elegirProductoLote(idProducto) {
+  selectLotesProducto.value = String(idProducto ?? "");
+  actualizarSelectorLotesProducto();
+  cerrarSelectorLotesProducto({ enfocarBoton: true });
+  cargarLotesProducto(selectLotesProducto.value);
 }
 
 async function cargarDatosFormulario() {
@@ -1931,20 +2026,24 @@ function limpiarLotesProducto() {
   lotesProductoMiniatura.replaceChildren();
   lotesProductoNombre.textContent = "";
   lotesProductoDetalle.textContent = "";
+  cerrarSelectorLotesProducto();
+  lotesProductoBusqueda.value = "";
   mostrarEstadoLotes("Elige un producto para consultar sus lotes.");
 }
 
 function abrirModalLotesProducto() {
   llenarProductosLotes();
   selectLotesProducto.value = "";
+  actualizarSelectorLotesProducto();
   limpiarLotesProducto();
   modalLotesProducto.hidden = false;
   sincronizarClaseModalAbierto();
   modalLotesProductoScroll.scrollTop = 0;
-  window.enfocarCampoAutomatico?.(selectLotesProducto);
+  window.enfocarCampoAutomatico?.(lotesSelectorBoton);
 }
 
 function cerrarModalLotesProducto() {
+  cerrarSelectorLotesProducto();
   modalLotesProducto.hidden = true;
   limpiarLotesProducto();
   sincronizarClaseModalAbierto();
@@ -2637,7 +2736,66 @@ btnAbrirLotesProducto.addEventListener("click", abrirModalLotesProducto);
 btnCerrarModalLotesProducto.addEventListener("click", cerrarModalLotesProducto);
 btnCancelarLotesProducto.addEventListener("click", cerrarModalLotesProducto);
 selectLotesProducto.addEventListener("change", () => {
+  actualizarSelectorLotesProducto();
   cargarLotesProducto(selectLotesProducto.value);
+});
+
+lotesSelectorBoton.addEventListener("click", () => {
+  if (lotesProductoMenu.hidden) abrirSelectorLotesProducto();
+  else cerrarSelectorLotesProducto();
+});
+lotesSelectorBoton.addEventListener("keydown", (evento) => {
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    abrirSelectorLotesProducto();
+  }
+});
+lotesProductoBusqueda.addEventListener("input", filtrarOpcionesLotesProducto);
+lotesProductoBusqueda.addEventListener("keydown", (evento) => {
+  const visibles = opcionesLotesProductoVisibles();
+  if (evento.key === "Escape") {
+    evento.preventDefault();
+    evento.stopPropagation();
+    cerrarSelectorLotesProducto({ enfocarBoton: true });
+  } else if (evento.key === "ArrowDown") {
+    evento.preventDefault();
+    visibles[0]?.focus();
+  } else if (evento.key === "ArrowUp") {
+    evento.preventDefault();
+    visibles[visibles.length - 1]?.focus();
+  } else if (evento.key === "Enter") {
+    evento.preventDefault();
+    visibles[0]?.click();
+  }
+});
+lotesProductoOpciones.addEventListener("click", (evento) => {
+  const opcion = evento.target.closest(".selectorProductoOpcion");
+  if (!opcion) return;
+  elegirProductoLote(opcion.dataset.idProducto);
+});
+lotesProductoOpciones.addEventListener("keydown", (evento) => {
+  const opcion = evento.target.closest(".selectorProductoOpcion");
+  if (evento.key === "Escape") {
+    evento.preventDefault();
+    evento.stopPropagation();
+    cerrarSelectorLotesProducto({ enfocarBoton: true });
+    return;
+  }
+  if (!opcion) return;
+  const visibles = opcionesLotesProductoVisibles();
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    const indice = visibles.indexOf(opcion);
+    const paso = evento.key === "ArrowDown" ? 1 : -1;
+    const siguiente = visibles[(indice + paso + visibles.length) % visibles.length];
+    siguiente?.focus();
+  } else if (evento.key === "Home") {
+    evento.preventDefault();
+    visibles[0]?.focus();
+  } else if (evento.key === "End") {
+    evento.preventDefault();
+    visibles[visibles.length - 1]?.focus();
+  }
 });
 
 botonGenerarLoteCompra.addEventListener("click", () => {
@@ -2695,6 +2853,10 @@ document.addEventListener("keydown", (evento) => {
     return;
   }
   if (!modalLotesProducto.hidden) {
+    if (!lotesProductoMenu.hidden) {
+      cerrarSelectorLotesProducto({ enfocarBoton: true });
+      return;
+    }
     cerrarModalLotesProducto();
     return;
   }
@@ -2706,8 +2868,12 @@ document.addEventListener("keydown", (evento) => {
 });
 
 document.addEventListener("click", (evento) => {
-  if (menuProducto.hidden) return;
-  if (!selectorProducto.contains(evento.target)) cerrarSelectorProducto();
+  if (!menuProducto.hidden && !selectorProducto.contains(evento.target)) {
+    cerrarSelectorProducto();
+  }
+  if (!lotesProductoMenu.hidden && !selectorLotesProducto.contains(evento.target)) {
+    cerrarSelectorLotesProducto();
+  }
 });
 
 opcionesTipo.forEach((boton) => {
