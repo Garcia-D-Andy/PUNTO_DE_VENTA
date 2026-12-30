@@ -13359,7 +13359,7 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
     }
     const producto = productos[0];
     const [presentacionesProducto] = await pool.query(
-      `SELECT id, nombre, factor, activo
+      `SELECT id, nombre, factor, activo, imagen_url
        FROM presentaciones
        WHERE id_producto = ? AND activo = 1
        ORDER BY factor ASC, id ASC`,
@@ -13432,6 +13432,7 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
           id: Number(pr.id),
           nombre: pr.nombre,
           factor: Number(pr.factor) || 1,
+          imagen_url: pr.imagen_url ?? null,
           activo: Number(pr.activo) === 1,
         })),
       },
@@ -13490,7 +13491,7 @@ app.get('/api/lotes/buscar', async (req, res) => {
     }
     const fila = filas[0];
     const [presentacionesProducto] = await pool.query(
-      `SELECT id, nombre, factor, activo
+      `SELECT id, nombre, factor, activo, imagen_url
        FROM presentaciones
        WHERE id_producto = ? AND activo = 1
        ORDER BY factor ASC, id ASC`,
@@ -13518,6 +13519,7 @@ app.get('/api/lotes/buscar', async (req, res) => {
           id: Number(pr.id),
           nombre: pr.nombre,
           factor: Number(pr.factor) || 1,
+          imagen_url: pr.imagen_url ?? null,
           activo: Number(pr.activo) === 1,
         })),
       },
