@@ -243,42 +243,35 @@ body.notificacionesAbiertas {
   overflow: hidden;
 }
 
-/* En celular el botón de avisos queda en la barra inferior, antes de Menú */
+/* Entrada de Notificaciones dentro del menú móvil */
+.navMasNotificaciones {
+  font: inherit;
+  text-align: left;
+}
+
+.navMasNotificacionesBadge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--peligro);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.navMasNotificacionesBadge[hidden] {
+  display: none !important;
+}
+
+/* En celular el botón de la barra lateral no se muestra: vive en el menú */
 @media (max-width: 640px) {
-  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton {
-    display: flex !important;
-    flex: 0 0 54px;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    width: 54px;
-    min-width: 54px;
-    height: 58px;
-    padding: 4px 2px;
-    border: none;
-    background-color: var(--colorOscuro);
-    color: var(--primary);
-  }
-
-  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton:hover {
-    background-color: var(--hoverSidebar);
-  }
-
-  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton .navEtiqueta {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    color: var(--primary);
-    font-size: 0.6rem;
-    line-height: 1.05;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .notificacionesBadge {
-    top: 2px;
-    right: 5px;
+  body.appConNavegacion .sidebar .notificacionesNavItem {
+    display: none !important;
   }
 }

@@ -13,6 +13,7 @@
   let cargando = false;
   let boton = null;
   let badge = null;
+  let badgeMenu = null;
   let fondo = null;
   let subtitulo = null;
   let cuerpo = null;
@@ -231,6 +232,39 @@
       total > 0 ? `Notificaciones (${total} avisos)` : "Notificaciones"
     );
     boton.title = total > 0 ? `Notificaciones (${total} avisos)` : "Notificaciones";
+    if (badgeMenu) {
+      badgeMenu.hidden = total === 0;
+      badgeMenu.textContent = total > 99 ? "99+" : String(total);
+    }
+  }
+
+  function agregarAlMenuNotificaciones() {
+    const lista = document.querySelector("#menuMasNavegacion .navMasLista");
+    if (!lista) return false;
+    const existente = lista.querySelector("#navMasNotificaciones");
+    if (existente) {
+      badgeMenu = existente.querySelector("#navMasNotificacionesBadge");
+      return true;
+    }
+
+    const item = document.createElement("button");
+    item.type = "button";
+    item.id = "navMasNotificaciones";
+    item.className = "navMasEnlace navMasNotificaciones";
+    item.innerHTML =
+      '<img class="navMasIcono" src="aseets/notificaciones.svg" alt="" aria-hidden="true" />' +
+      '<span class="navMasTexto">Notificaciones</span>' +
+      '<span class="navMasNotificacionesBadge" id="navMasNotificacionesBadge" hidden>0</span>' +
+      '<span class="navMasFlecha" aria-hidden="true">&gt;</span>';
+    badgeMenu = item.querySelector("#navMasNotificacionesBadge");
+    item.addEventListener("click", () => {
+      const cerrarMenu = document.querySelector("#cerrarMenuMas");
+      if (cerrarMenu) cerrarMenu.click();
+      window.setTimeout(() => abrirPanel(), 0);
+    });
+    lista.insertBefore(item, lista.firstChild);
+    actualizarBadge();
+    return true;
   }
 
   async function cargarNotificaciones({ silencioso = false } = {}) {
@@ -268,10 +302,14 @@
     if (boton) {
       boton.setAttribute("aria-expanded", "false");
       if (restaurarFoco) {
-        try {
-          boton.focus({ preventScroll: true });
-        } catch (error) {
-          boton.focus();
+        const botonVisible = boton.offsetParent !== null;
+        const destino = botonVisible ? boton : document.querySelector("#botonMasMovil");
+        if (destino) {
+          try {
+            destino.focus({ preventScroll: true });
+          } catch (error) {
+            destino.focus();
+          }
         }
       }
     }
@@ -365,6 +403,13 @@
   function iniciar() {
     if (!construirBoton()) return;
     construirPanel();
+
+    if (!agregarAlMenuNotificaciones()) {
+      const observadorMenu = new MutationObserver(() => {
+        if (agregarAlMenuNotificaciones()) observadorMenu.disconnect();
+      });
+      observadorMenu.observe(document.body, { childList: true, subtree: true });
+    }
 
     window.NotificacionesPOS = {
       actualizar: () => cargarNotificaciones({ silencioso: true }),
