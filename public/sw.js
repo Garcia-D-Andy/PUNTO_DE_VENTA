@@ -5,7 +5,7 @@
 // - La API nunca se cachea: las ventas sin conexión viven en IndexedDB
 //   y se sincronizan cuando el servidor vuelve a responder.
 // ============================================================
-const CACHE_POS = "pos-pwa-v125";
+const CACHE_POS = "pos-pwa-v126";
 const CORE = [
   "/offline.html",
   "/manifest.webmanifest",

@@ -13269,6 +13269,13 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
       return res.status(404).json({ error: 'El producto indicado no existe.' });
     }
     const producto = productos[0];
+    const [presentacionesProducto] = await pool.query(
+      `SELECT id, nombre, factor, activo
+       FROM presentaciones
+       WHERE id_producto = ? AND activo = 1
+       ORDER BY factor ASC, id ASC`,
+      [idProducto]
+    );
     const [filasLotes] = await pool.query(
       `SELECT
          l.id, l.codigo_lote, l.proveedor,
@@ -13299,6 +13306,12 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
           producto.maneja_caducidad === null || producto.maneja_caducidad === undefined
             ? true
             : Number(producto.maneja_caducidad) !== 0,
+        presentaciones: presentacionesProducto.map((pr) => ({
+          id: Number(pr.id),
+          nombre: pr.nombre,
+          factor: Number(pr.factor) || 1,
+          activo: Number(pr.activo) === 1,
+        })),
       },
       lotes: filasLotes.map((lote) => ({
         id: Number(lote.id),

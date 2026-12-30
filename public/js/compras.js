@@ -1962,6 +1962,26 @@ async function cargarLotesProducto(idProducto) {
   }
 }
 
+function formatearExistenciaLotePorCajas(producto, cantidad) {
+  const total = Number(cantidad) || 0;
+  const unidadBase = producto?.unidad_base_abreviatura || "Pz";
+  const presentaciones = Array.isArray(producto?.presentaciones)
+    ? producto.presentaciones
+    : [];
+  const caja = presentaciones
+    .filter((pr) => Number(pr.factor) > 1)
+    .sort((a, b) => Number(b.factor) - Number(a.factor))[0];
+  if (!caja) return `${formatearUnidades(total)} ${unidadBase}`;
+
+  const factor = Number(caja.factor) || 1;
+  const cajas = Math.floor((total + 0.0000001) / factor);
+  const piezas = redondear(total - cajas * factor, 3);
+  if (cajas <= 0) return `${formatearUnidades(piezas)} ${unidadBase}`;
+  return `${formatearUnidades(cajas)} ${cajas === 1 ? "caja" : "cajas"} + ${formatearUnidades(
+    piezas
+  )} ${unidadBase}`;
+}
+
 function renderizarLotesProducto(datos) {
   const producto = datos?.producto;
   const lotes = Array.isArray(datos?.lotes) ? datos.lotes : [];
@@ -1981,7 +2001,6 @@ function renderizarLotesProducto(datos) {
     return;
   }
 
-  const unidad = producto.unidad_base_abreviatura || "Pz";
   const tabla = document.createElement("table");
   tabla.className = "tablaLotesProducto";
 
@@ -2026,7 +2045,10 @@ function renderizarLotesProducto(datos) {
     }
 
     const tdExistencia = document.createElement("td");
-    tdExistencia.textContent = `${formatearUnidades(lote.cantidad_disponible)} ${unidad}`;
+    tdExistencia.textContent = formatearExistenciaLotePorCajas(
+      producto,
+      lote.cantidad_inicial
+    );
 
     const tdProveedor = document.createElement("td");
     tdProveedor.textContent = lote.proveedor || "—";
@@ -2057,7 +2079,6 @@ function renderizarLotesProducto(datos) {
 
 function construirContenidoImpresionLotes({ producto, lotes, individual = false }) {
   const nombre = nombreProductoConContenido(producto);
-  const unidad = producto.unidad_base_abreviatura || "Pz";
   const ahora = new Date();
   const fechaImpresion = `${String(ahora.getDate()).padStart(2, "0")}/${String(
     ahora.getMonth() + 1
@@ -2087,11 +2108,10 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
         <div><strong>Fecha de compra:</strong> ${escaparHtml(textoCompra(lote))}</div>
         <div><strong>Fecha de caducidad:</strong> ${escaparHtml(textoCaducidad(lote))}</div>
         <div><strong>Existencia:</strong> ${escaparHtml(
-          `${formatearUnidades(lote.cantidad_disponible)} ${unidad}`
+          formatearExistenciaLotePorCajas(producto, lote.cantidad_inicial)
         )}</div>
         <div><strong>Proveedor:</strong> ${escaparHtml(lote.proveedor || "—")}</div>
       </div>
-      <p class="hojaLotesPie">Generado desde Compras y gastos.</p>
     </div>`;
   }
 
@@ -2101,7 +2121,7 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
         <td class="hojaLotesCodigo">${escaparHtml(lote.codigo_lote || "(sin número)")}</td>
         <td>${escaparHtml(textoCompra(lote))}</td>
         <td>${escaparHtml(textoCaducidad(lote))}</td>
-        <td>${escaparHtml(`${formatearUnidades(lote.cantidad_disponible)} ${unidad}`)}</td>
+        <td>${escaparHtml(formatearExistenciaLotePorCajas(producto, lote.cantidad_inicial))}</td>
         <td>${escaparHtml(lote.proveedor || "—")}</td>
       </tr>`
     )
@@ -2127,7 +2147,6 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
       </thead>
       <tbody>${filas}</tbody>
     </table>
-    <p class="hojaLotesPie">Generado desde Compras y gastos.</p>
   </div>`;
 }
 
