@@ -129,6 +129,25 @@ const lotesProductoNombre = document.querySelector("#lotesProductoNombre");
 const lotesProductoDetalle = document.querySelector("#lotesProductoDetalle");
 const lotesProductoResultado = document.querySelector("#lotesProductoResultado");
 
+// Lector de código de barras de lotes
+const btnAbrirLectorCodigo = document.querySelector("#abrirLectorCodigo");
+const btnFlotanteLectorCodigo = document.querySelector("#abrirLectorCodigoFlotante");
+const modalLectorCodigo = document.querySelector("#modalLectorCodigo");
+const modalLectorCodigoScroll = modalLectorCodigo.querySelector(".movimientoScroll");
+const btnCerrarModalLectorCodigo = document.querySelector("#cerrarModalLectorCodigo");
+const btnCancelarLectorCodigo = document.querySelector("#cancelarLectorCodigo");
+const lectorControles = document.querySelector("#lectorControles");
+const lectorCodigoInput = document.querySelector("#lectorCodigoInput");
+const btnBuscarLoteCodigo = document.querySelector("#buscarLoteCodigo");
+const btnAbrirCamaraLector = document.querySelector("#abrirCamaraLector");
+const lectorCamara = document.querySelector("#lectorCamara");
+const lectorCamaraMarco = document.querySelector("#lectorCamaraMarco");
+const lectorCamaraVideo = document.querySelector("#lectorCamaraVideo");
+const lectorCamaraEstado = document.querySelector("#lectorCamaraEstado");
+const lectorCamaraMensaje = document.querySelector("#lectorCamaraMensaje");
+const btnCerrarCamaraLector = document.querySelector("#cerrarCamaraLector");
+const lectorResultado = document.querySelector("#lectorResultado");
+
 // Estado
 let productos = [];
 let productosCompraOrdenados = [];
@@ -140,6 +159,10 @@ let costoAnterior = 0;
 let registroCompraEditando = null;
 let registroCompraEliminando = null;
 let lotesProductoActual = null;
+let consultaLectorCodigo = 0;
+let lectorCamaraControles = null;
+let lectorCamaraActiva = false;
+let lectorCamaraProcesando = false;
 let temporizadorMensajePagina = null;
 
 // ------------------------------------------------------------
@@ -1481,6 +1504,7 @@ formMovimiento.addEventListener("submit", async (evento) => {
 function sincronizarClaseModalAbierto() {
   const hayModalAbierto =
     !modal.hidden ||
+    !modalLectorCodigo.hidden ||
     !modalLotesProducto.hidden ||
     !modalEditarCompra.hidden ||
     !modalEliminarCompra.hidden;
@@ -2206,6 +2230,378 @@ function imprimirLotesProducto(lotesSeleccionados = null) {
 }
 
 // ------------------------------------------------------------
+// SECCIÓN 8: lector de código de barras de lotes
+// ------------------------------------------------------------
+function ponerResultadoLector(texto, clase = "lotesVacio") {
+  lectorResultado.replaceChildren();
+  const parrafo = document.createElement("p");
+  parrafo.className = clase;
+  parrafo.textContent = texto;
+  lectorResultado.appendChild(parrafo);
+}
+
+function crearDatoLector(etiqueta, valor, opciones = {}) {
+  const caja = document.createElement("div");
+  caja.className = `lectorDato${opciones.ancho ? " lectorDatoAncho" : ""}`;
+  const etiquetaEl = document.createElement("span");
+  etiquetaEl.className = "lectorDatoEtiqueta";
+  etiquetaEl.textContent = etiqueta;
+  const valorEl = document.createElement("span");
+  valorEl.className = `lectorDatoValor${opciones.claseValor ? ` ${opciones.claseValor}` : ""}`;
+  valorEl.textContent = valor;
+  caja.append(etiquetaEl, valorEl);
+  return caja;
+}
+
+function renderizarLoteLector({ producto, lote }) {
+  lectorResultado.replaceChildren();
+
+  const tarjetaProducto = document.createElement("div");
+  tarjetaProducto.className = "productoEdicion";
+  const miniatura = document.createElement("span");
+  miniatura.className = "selectorProductoMiniatura";
+  miniatura.setAttribute("aria-hidden", "true");
+  miniatura.appendChild(crearMiniaturaProducto(producto));
+  const resumen = document.createElement("span");
+  resumen.className = "selectorProductoResumen";
+  const nombre = document.createElement("span");
+  nombre.className = "selectorProductoNombre";
+  nombre.textContent = nombreProductoConContenido(producto);
+  const detalleProducto = document.createElement("span");
+  detalleProducto.className = "selectorProductoDetalle";
+  detalleProducto.textContent = detalleProductoCompra(producto);
+  resumen.append(nombre, detalleProducto);
+  tarjetaProducto.append(miniatura, resumen);
+  lectorResultado.appendChild(tarjetaProducto);
+
+  const datos = document.createElement("div");
+  datos.className = "lectorDatos";
+  datos.append(
+    crearDatoLector("Lote", lote.codigo_lote || "(sin número)"),
+    crearDatoLector("Código de barras", lote.codigo_barras || "—"),
+    crearDatoLector(
+      "Fecha de compra",
+      lote.fecha_compra ? formatearFechaCorta(lote.fecha_compra) : "Sin fecha"
+    ),
+    crearDatoLector(
+      "Fecha de caducidad",
+      !producto.maneja_caducidad
+        ? "No maneja caducidad"
+        : lote.fecha_caducidad
+          ? `${formatearFechaCorta(lote.fecha_caducidad)}${lote.vigente ? "" : " (caducado)"}`
+          : "Sin fecha",
+      {
+        claseValor:
+          producto.maneja_caducidad && lote.fecha_caducidad && !lote.vigente
+            ? "caducado"
+            : "",
+      }
+    )
+  );
+  lectorResultado.appendChild(datos);
+
+  const unidad = producto.unidad_base_abreviatura || "Pz";
+  const agotado = Number(lote.cantidad_disponible) <= 0.0005;
+  const existencia = document.createElement("div");
+  existencia.className = `lectorExistencia${agotado ? " agotada" : ""}`;
+  const etiqueta = document.createElement("span");
+  etiqueta.className = "lectorExistenciaEtiqueta";
+  etiqueta.textContent = agotado ? "Sin existencia en este lote" : "Quedan en este lote";
+  const valor = document.createElement("strong");
+  valor.className = "lectorExistenciaValor";
+  valor.textContent = `${formatearUnidades(lote.cantidad_disponible)} ${unidad}`;
+  existencia.append(etiqueta, valor);
+
+  const equivalente = formatearExistenciaLotePorCajas(
+    producto,
+    lote.cantidad_disponible
+  );
+  if (equivalente !== valor.textContent) {
+    const equivalencia = document.createElement("span");
+    equivalencia.className = "lectorExistenciaEquivalencia";
+    equivalencia.textContent = `Equivale a ${equivalente}`;
+    existencia.appendChild(equivalencia);
+  }
+  lectorResultado.appendChild(existencia);
+  void unidad;
+}
+
+async function buscarLotePorCodigo(codigo) {
+  const texto = String(codigo ?? "").trim();
+  if (!texto) {
+    ponerResultadoLector(
+      "Escribe o escanea el código de barras del lote.",
+      "lectorResultadoError"
+    );
+    lectorCodigoInput.focus();
+    return;
+  }
+
+  const consulta = ++consultaLectorCodigo;
+  ponerResultadoLector("Buscando lote...", "lectorResultadoCargando");
+  try {
+    const respuesta = await fetch(`/api/lotes/buscar?codigo=${encodeURIComponent(texto)}`, {
+      cache: "no-store",
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (consulta !== consultaLectorCodigo) return;
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo consultar el lote (HTTP ${respuesta.status}).`);
+    }
+    renderizarLoteLector(cuerpo);
+  } catch (error) {
+    if (consulta !== consultaLectorCodigo) return;
+    console.error("Error al buscar lote por código de barras:", error);
+    ponerResultadoLector(
+      error.message || "No se encontró un lote con ese código.",
+      "lectorResultadoError"
+    );
+  }
+}
+
+function mostrarMensajeCamaraLector(texto) {
+  if (!lectorCamaraMensaje) return;
+  if (!texto) {
+    lectorCamaraMensaje.textContent = "";
+    lectorCamaraMensaje.className = "formMensaje";
+    return;
+  }
+  lectorCamaraMensaje.textContent = texto;
+  lectorCamaraMensaje.className = "formMensaje error";
+}
+
+function ponerEstadoCamaraLector(texto) {
+  if (lectorCamaraEstado) lectorCamaraEstado.textContent = texto;
+}
+
+function mensajeErrorCamaraLector(error) {
+  const nombre = String(error?.name || "");
+  if (
+    nombre === "NotAllowedError" ||
+    nombre === "PermissionDeniedError" ||
+    nombre === "SecurityError"
+  ) {
+    return "No se dio permiso para usar la cámara. Permite el acceso a la cámara en el navegador e inténtalo de nuevo.";
+  }
+  if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError") {
+    return "No se encontró una cámara en este dispositivo.";
+  }
+  if (nombre === "NotReadableError" || nombre === "TrackStartError") {
+    return "La cámara está siendo usada por otra aplicación. Ciérrala e inténtalo de nuevo.";
+  }
+  if (nombre === "OverconstrainedError") {
+    return "La cámara de este dispositivo no cumple con los requisitos para escanear.";
+  }
+  if (nombre === "AbortError") {
+    return "No se pudo iniciar la cámara. Inténtalo de nuevo.";
+  }
+  return "No se pudo abrir la cámara. Revisa los permisos del navegador e inténtalo de nuevo.";
+}
+
+function detenerLectorCamara() {
+  lectorCamaraActiva = false;
+  if (lectorCamaraControles) {
+    try {
+      lectorCamaraControles.stop();
+    } catch (error) {
+      console.warn("No se pudo detener el lector de cámara:", error);
+    }
+    lectorCamaraControles = null;
+  }
+  if (lectorCamaraVideo) {
+    const stream = lectorCamaraVideo.srcObject;
+    if (stream && typeof stream.getTracks === "function") {
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (error) {}
+      });
+    }
+    try {
+      lectorCamaraVideo.pause();
+    } catch (error) {}
+    lectorCamaraVideo.srcObject = null;
+    lectorCamaraVideo.removeAttribute("src");
+  }
+  lectorCamaraMarco?.classList.remove("sinCamara");
+  if (lectorCamara) lectorCamara.hidden = true;
+}
+
+function cerrarCamaraLector() {
+  detenerLectorCamara();
+  lectorCamaraProcesando = false;
+  mostrarMensajeCamaraLector("");
+  lectorControles.hidden = false;
+  window.enfocarCampoAutomatico?.(btnAbrirCamaraLector);
+}
+
+function mostrarCamaraLectorSinCamara(titulo, mensaje) {
+  lectorControles.hidden = true;
+  lectorCamara.hidden = false;
+  lectorCamaraMarco.classList.add("sinCamara");
+  ponerEstadoCamaraLector(titulo);
+  mostrarMensajeCamaraLector(mensaje);
+  btnCerrarCamaraLector?.focus({ preventScroll: true });
+}
+
+function procesarCodigoLectorCamara(texto) {
+  if (!lectorCamaraActiva || lectorCamaraProcesando) return;
+  const codigo = String(texto ?? "").trim();
+  if (!codigo) return;
+  lectorCamaraProcesando = true;
+  detenerLectorCamara();
+  lectorControles.hidden = false;
+  lectorCodigoInput.value = codigo;
+  buscarLotePorCodigo(codigo);
+}
+
+async function abrirCamaraLector() {
+  if (!lectorCamara || !lectorCamaraVideo || !lectorCamaraMarco) return;
+
+  if (!window.isSecureContext) {
+    mostrarCamaraLectorSinCamara(
+      "Se requiere HTTPS",
+      "La cámara solo funciona con una conexión segura HTTPS. Abre el sistema con https://... e inténtalo de nuevo."
+    );
+    return;
+  }
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    mostrarCamaraLectorSinCamara(
+      "Cámara no disponible",
+      "Este navegador no permite usar la cámara. Actualiza el navegador o usa un lector de códigos."
+    );
+    return;
+  }
+  const ZX = window.ZXingBrowser;
+  if (!ZX || typeof ZX.BrowserMultiFormatReader !== "function") {
+    mostrarCamaraLectorSinCamara(
+      "Lector no disponible",
+      "No se pudo cargar el lector de códigos. Recarga la página e inténtalo de nuevo."
+    );
+    return;
+  }
+
+  mostrarMensajeCamaraLector("");
+  lectorCamaraMarco.classList.remove("sinCamara");
+  ponerEstadoCamaraLector("Preparando cámara...");
+  lectorCamaraProcesando = false;
+  lectorCamaraActiva = true;
+  lectorControles.hidden = true;
+  lectorCamara.hidden = false;
+  btnCerrarCamaraLector?.focus({ preventScroll: true });
+
+  const lector = new ZX.BrowserMultiFormatReader();
+  const nombresFormatos = [
+    "EAN_13",
+    "EAN_8",
+    "UPC_A",
+    "UPC_E",
+    "CODE_128",
+    "CODE_39",
+    "CODE_93",
+    "ITF",
+    "CODABAR",
+    "QR_CODE",
+    "DATA_MATRIX",
+  ];
+  const formatos = nombresFormatos
+    .map((nombre) => ZX.BarcodeFormat?.[nombre])
+    .filter((valor) => valor !== undefined && valor !== null);
+  if (formatos.length) {
+    try {
+      lector.possibleFormats = formatos;
+    } catch (error) {
+      console.warn("No se pudieron restringir los formatos de código:", error);
+    }
+  }
+
+  const alDetectar = (resultado, error) => {
+    if (!lectorCamaraActiva || lectorCamaraProcesando) return;
+    if (resultado) {
+      procesarCodigoLectorCamara(
+        typeof resultado.getText === "function" ? resultado.getText() : String(resultado)
+      );
+      return;
+    }
+    if (!error) return;
+    const nombre = String(error.name || error.constructor?.name || "");
+    if (/NotFound|Checksum|Format/i.test(nombre)) return;
+  };
+
+  try {
+    let controles;
+    try {
+      controles = await lector.decodeFromConstraints(
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        },
+        lectorCamaraVideo,
+        alDetectar
+      );
+    } catch (error) {
+      if (!lectorCamaraActiva) return;
+      if (String(error?.name || "") === "OverconstrainedError") {
+        controles = await lector.decodeFromConstraints(
+          { audio: false, video: true },
+          lectorCamaraVideo,
+          alDetectar
+        );
+      } else {
+        throw error;
+      }
+    }
+    if (!lectorCamaraActiva) {
+      try {
+        controles?.stop();
+      } catch (error) {}
+      return;
+    }
+    lectorCamaraControles = controles;
+    ponerEstadoCamaraLector("Buscando código...");
+  } catch (error) {
+    if (!lectorCamaraActiva) return;
+    lectorCamaraActiva = false;
+    console.error("Error al iniciar la cámara del lector:", error);
+    lectorCamaraMarco.classList.add("sinCamara");
+    ponerEstadoCamaraLector("Cámara no disponible");
+    mostrarMensajeCamaraLector(mensajeErrorCamaraLector(error));
+  }
+}
+
+function abrirModalLectorCodigo() {
+  detenerLectorCamara();
+  lectorCamaraProcesando = false;
+  lectorControles.hidden = false;
+  lectorCodigoInput.value = "";
+  mostrarMensajeCamaraLector("");
+  ponerResultadoLector("Escribe o escanea el código de barras del lote.");
+  modalLectorCodigo.hidden = false;
+  sincronizarClaseModalAbierto();
+  modalLectorCodigoScroll.scrollTop = 0;
+  window.enfocarCampoAutomatico?.(lectorCodigoInput, { seleccionar: true });
+}
+
+function cerrarModalLectorCodigo() {
+  detenerLectorCamara();
+  lectorCamaraProcesando = false;
+  lectorControles.hidden = false;
+  mostrarMensajeCamaraLector("");
+  consultaLectorCodigo += 1;
+  modalLectorCodigo.hidden = true;
+  sincronizarClaseModalAbierto();
+}
+
+// ------------------------------------------------------------
 // Eventos
 // ------------------------------------------------------------
 btnAbrirModal.addEventListener("click", abrirModal);
@@ -2218,6 +2614,25 @@ btnCerrarModalEditarCompra.addEventListener("click", cerrarModalEditarCompra);
 btnCancelarEditarCompra.addEventListener("click", cerrarModalEditarCompra);
 btnCerrarModalEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
 btnCancelarEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
+btnAbrirLectorCodigo.addEventListener("click", abrirModalLectorCodigo);
+btnFlotanteLectorCodigo.addEventListener("click", abrirModalLectorCodigo);
+btnCerrarModalLectorCodigo.addEventListener("click", cerrarModalLectorCodigo);
+btnCancelarLectorCodigo.addEventListener("click", cerrarModalLectorCodigo);
+btnBuscarLoteCodigo.addEventListener("click", () =>
+  buscarLotePorCodigo(lectorCodigoInput.value)
+);
+lectorCodigoInput.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") {
+    evento.preventDefault();
+    buscarLotePorCodigo(lectorCodigoInput.value);
+  }
+});
+btnAbrirCamaraLector.addEventListener("click", abrirCamaraLector);
+btnCerrarCamaraLector.addEventListener("click", cerrarCamaraLector);
+modalLectorCodigo.addEventListener("click", (evento) => {
+  if (evento.target === modalLectorCodigo) cerrarModalLectorCodigo();
+});
+
 btnAbrirLotesProducto.addEventListener("click", abrirModalLotesProducto);
 btnCerrarModalLotesProducto.addEventListener("click", cerrarModalLotesProducto);
 btnCancelarLotesProducto.addEventListener("click", cerrarModalLotesProducto);
@@ -2265,6 +2680,12 @@ cuerpoMovimientos.addEventListener("click", (evento) => {
 
 document.addEventListener("keydown", (evento) => {
   if (evento.key !== "Escape") return;
+  if (!modalLectorCodigo.hidden) {
+    evento.preventDefault();
+    if (!lectorCamara.hidden) cerrarCamaraLector();
+    else cerrarModalLectorCodigo();
+    return;
+  }
   if (!modal.hidden) {
     if (!menuProducto.hidden) {
       cerrarSelectorProducto({ enfocarBoton: true });
@@ -2364,6 +2785,21 @@ selectEstadoPago.addEventListener("change", actualizarCamposPagoCompra);
 editarCompraCantidad.addEventListener("input", actualizarTotalPreviewEdicion);
 editarCompraCosto.addEventListener("input", actualizarTotalPreviewEdicion);
 editarCompraEstadoPago.addEventListener("change", actualizarCamposPagoEditarCompra);
+
+document.addEventListener("visibilitychange", () => {
+  if (
+    document.hidden &&
+    modalLectorCodigo &&
+    !modalLectorCodigo.hidden &&
+    lectorCamara &&
+    !lectorCamara.hidden
+  ) {
+    cerrarCamaraLector();
+  }
+});
+window.addEventListener("pagehide", () => {
+  if (lectorCamara && !lectorCamara.hidden) detenerLectorCamara();
+});
 
 // ------------------------------------------------------------
 // Arranque

@@ -856,7 +856,9 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/productos' || ruta.startsWith('/api/productos/')) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
-  if (ruta === '/api/lotes/siguiente-codigo') return ['productos', 'compras'];
+  if (ruta === '/api/lotes/siguiente-codigo' || ruta === '/api/lotes/buscar') {
+    return ['productos', 'compras'];
+  }
   if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
   if (ruta === '/api/marcas' || ruta.startsWith('/api/marcas/')) return ['productos'];
   if (ruta === '/api/envases' || ruta.startsWith('/api/envases/')) return ['productos'];
@@ -10489,13 +10491,27 @@ app.post('/api/ventas', async (req, res) => {
 
     // Lotes vigentes de los productos vendidos (bloqueados para descontar en FEFO)
     const [lotesVigentes] = await conexion.query(
-      `SELECT id, id_producto, cantidad_disponible, costo_unitario
-       FROM lotes
-       WHERE id_producto IN (${marcadoresProductos})
-         AND estado = 'disponible'
-         AND cantidad_disponible > 0
-         AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())
-       ORDER BY (fecha_caducidad IS NULL) ASC, fecha_caducidad ASC, id ASC
+      `SELECT l.id, l.id_producto, l.cantidad_disponible, l.costo_unitario
+       FROM lotes l
+       INNER JOIN productos p ON p.id = l.id_producto
+       WHERE l.id_producto IN (${marcadoresProductos})
+         AND l.estado = 'disponible'
+         AND l.cantidad_disponible > 0
+         AND (
+           COALESCE(p.maneja_caducidad, 1) = 0
+           OR l.fecha_caducidad IS NULL
+           OR l.fecha_caducidad >= CURDATE()
+         )
+       ORDER BY
+         CASE
+           WHEN COALESCE(p.maneja_caducidad, 1) = 1 AND l.fecha_caducidad IS NULL THEN 1
+           ELSE 0
+         END ASC,
+         CASE
+           WHEN COALESCE(p.maneja_caducidad, 1) = 1 THEN l.fecha_caducidad
+           ELSE NULL
+         END ASC,
+         l.id ASC
        FOR UPDATE`,
       idsProductos
     );
@@ -11190,13 +11206,27 @@ async function sincronizarVentaOffline(req, datos) {
     const montoTarjeta = 0;
 
     const [lotesVigentes] = await conexion.query(
-      `SELECT id, id_producto, cantidad_disponible, costo_unitario
-       FROM lotes
-       WHERE id_producto IN (${marcadoresProductos})
-         AND estado = 'disponible'
-         AND cantidad_disponible > 0
-         AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())
-       ORDER BY (fecha_caducidad IS NULL) ASC, fecha_caducidad ASC, id ASC
+      `SELECT l.id, l.id_producto, l.cantidad_disponible, l.costo_unitario
+       FROM lotes l
+       INNER JOIN productos p ON p.id = l.id_producto
+       WHERE l.id_producto IN (${marcadoresProductos})
+         AND l.estado = 'disponible'
+         AND l.cantidad_disponible > 0
+         AND (
+           COALESCE(p.maneja_caducidad, 1) = 0
+           OR l.fecha_caducidad IS NULL
+           OR l.fecha_caducidad >= CURDATE()
+         )
+       ORDER BY
+         CASE
+           WHEN COALESCE(p.maneja_caducidad, 1) = 1 AND l.fecha_caducidad IS NULL THEN 1
+           ELSE 0
+         END ASC,
+         CASE
+           WHEN COALESCE(p.maneja_caducidad, 1) = 1 THEN l.fecha_caducidad
+           ELSE NULL
+         END ASC,
+         l.id ASC
        FOR UPDATE`,
       idsProductos
     );
@@ -13421,6 +13451,93 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
   } catch (error) {
     console.error('Error al consultar lotes del producto:', error);
     res.status(500).json({ error: 'No se pudieron consultar los lotes: ' + error.message });
+  }
+});
+
+// Consulta un lote por su código de barras (lectura con cámara o escrita).
+app.get('/api/lotes/buscar', async (req, res) => {
+  const codigo = limpiarTexto(req.query.codigo);
+  if (!codigo) {
+    return res
+      .status(400)
+      .json({ error: 'Escribe o escanea el código de barras del lote.' });
+  }
+  try {
+    const [filas] = await pool.query(
+      `SELECT
+         l.id, l.id_producto, l.codigo_lote, l.codigo_barras,
+         DATE_FORMAT(l.fecha_compra, '%Y-%m-%d') AS fecha_compra,
+         DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
+         l.cantidad_inicial, l.cantidad_disponible, l.estado,
+         (l.estado = 'disponible' AND (l.fecha_caducidad IS NULL OR l.fecha_caducidad >= CURDATE())) AS vigente,
+         p.id AS producto_id, p.nombre, p.sabor, p.nombre_completo, p.contenido,
+         p.maneja_stock, p.maneja_caducidad, p.imagen_url,
+         uc.abreviatura AS unidad_contenido_abreviatura,
+         uc.unidad_nombre AS unidad_contenido,
+         ub.abreviatura AS unidad_base_abreviatura
+       FROM lotes l
+       INNER JOIN productos p ON p.id = l.id_producto
+       LEFT JOIN unidad uc ON uc.id = p.id_unidad_contenido
+       LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
+       WHERE l.codigo_barras = ?
+       LIMIT 1`,
+      [codigo]
+    );
+    if (filas.length === 0) {
+      return res.status(404).json({
+        error: 'No se encontró un lote con ese código de barras.',
+      });
+    }
+    const fila = filas[0];
+    const [presentacionesProducto] = await pool.query(
+      `SELECT id, nombre, factor, activo
+       FROM presentaciones
+       WHERE id_producto = ? AND activo = 1
+       ORDER BY factor ASC, id ASC`,
+      [fila.producto_id]
+    );
+
+    res.json({
+      producto: {
+        id: Number(fila.producto_id),
+        nombre: fila.nombre,
+        sabor: fila.sabor ?? null,
+        nombre_completo: fila.nombre_completo ?? fila.nombre,
+        sku: skuDeProducto(fila.producto_id),
+        contenido: fila.contenido,
+        unidad_contenido: fila.unidad_contenido ?? null,
+        unidad_contenido_abreviatura: fila.unidad_contenido_abreviatura ?? null,
+        unidad_base_abreviatura: fila.unidad_base_abreviatura ?? null,
+        imagen_url: fila.imagen_url ?? null,
+        maneja_stock: Number(fila.maneja_stock) === 1,
+        maneja_caducidad:
+          fila.maneja_caducidad === null || fila.maneja_caducidad === undefined
+            ? true
+            : Number(fila.maneja_caducidad) !== 0,
+        presentaciones: presentacionesProducto.map((pr) => ({
+          id: Number(pr.id),
+          nombre: pr.nombre,
+          factor: Number(pr.factor) || 1,
+          activo: Number(pr.activo) === 1,
+        })),
+      },
+      lote: {
+        id: Number(fila.id),
+        codigo_lote: fila.codigo_lote ?? null,
+        codigo_barras: fila.codigo_barras ?? null,
+        fecha_compra: fila.fecha_compra ?? null,
+        fecha_caducidad: fila.fecha_caducidad ?? null,
+        cantidad_inicial: Number(fila.cantidad_inicial) || 0,
+        cantidad_disponible: Number(fila.cantidad_disponible) || 0,
+        estado: fila.estado,
+        vigente: Number(fila.vigente) === 1,
+      },
+    });
+  } catch (error) {
+    console.error('Error al buscar lote por código de barras:', error);
+    res
+      .status(500)
+      .json({ error: 'No se pudo consultar el lote: ' + error.message });
   }
 });
 

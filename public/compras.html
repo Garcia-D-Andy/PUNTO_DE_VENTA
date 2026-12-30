@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Compras y gastos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/compras.css?v=20261230-lotes-barcode-2" />
+    <link rel="stylesheet" href="css/compras.css?v=20261230-lector-codigo" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -76,6 +76,17 @@
                 <span class="resumenChip" id="resumenCompras">Compras: $0.00</span>
                 <span class="resumenChip" id="resumenGastos">Gastos: $0.00</span>
               </div>
+              <button
+                type="button"
+                class="botonLectorCodigo"
+                id="abrirLectorCodigo"
+                title="Leer código de barras de un lote"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M19 5v14M21 5v14" />
+                </svg>
+                Leer código
+              </button>
               <button
                 type="button"
                 class="botonLotesProducto"
@@ -381,6 +392,108 @@
       </div>
     </div>
 
+    <!-- Botón flotante móvil: lector de código de barras de lotes -->
+    <button
+      type="button"
+      class="botonFlotanteLectorCodigo"
+      id="abrirLectorCodigoFlotante"
+      title="Leer código de barras"
+      aria-label="Leer código de barras"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M19 5v14M21 5v14" />
+      </svg>
+    </button>
+
+    <!-- ============================================================
+         Ventana flotante: lector de código de barras de lotes
+         ============================================================ -->
+    <div class="modalFondo" id="modalLectorCodigo" hidden>
+      <div
+        class="modalVentana modalVentanaLector"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloLectorCodigo"
+      >
+        <div class="movimientoScroll">
+          <div class="modalHeaderFila">
+            <div>
+              <h2 id="tituloLectorCodigo">Leer código de barras</h2>
+              <p id="subtituloLectorCodigo">Escribe el código o escanéalo con la cámara.</p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalLectorCodigo"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="formMovimiento lectorFormulario">
+            <div class="lectorControles" id="lectorControles">
+              <label>
+                Código de barras del lote
+                <span class="campoConBoton">
+                  <input
+                    type="text"
+                    id="lectorCodigoInput"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Escribe o escanea el código"
+                  />
+                  <button type="button" class="botonSecundario botonBuscarCodigo" id="buscarLoteCodigo">
+                    Buscar
+                  </button>
+                </span>
+              </label>
+              <button type="button" class="botonEscanearCodigo" id="abrirCamaraLector">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+                  <circle cx="12" cy="12" r="3.5" />
+                </svg>
+                Escanear con cámara
+              </button>
+            </div>
+
+            <div class="lectorCamara" id="lectorCamara" hidden>
+              <div class="escanerMarco" id="lectorCamaraMarco">
+                <video
+                  id="lectorCamaraVideo"
+                  class="escanerVideo"
+                  playsinline
+                  muted
+                  autoplay
+                  aria-label="Vista de la cámara para escanear códigos"
+                ></video>
+                <div class="escanerGuia" aria-hidden="true"></div>
+                <div class="escanerEstado" id="lectorCamaraEstado" role="status" aria-live="polite">
+                  Preparando cámara...
+                </div>
+              </div>
+              <p class="escanerAyuda">Apunta la cámara al código de barras del lote.</p>
+              <div class="formMensaje" id="lectorCamaraMensaje" role="alert"></div>
+              <div class="formBotones">
+                <button type="button" class="botonSecundario" id="cerrarCamaraLector">
+                  Cerrar cámara
+                </button>
+              </div>
+            </div>
+
+            <div class="lectorResultado" id="lectorResultado">
+              <p class="lotesVacio">Escribe o escanea el código de barras del lote.</p>
+            </div>
+          </div>
+
+          <div class="formBotones lotesBotones">
+            <button type="button" class="botonSecundario" id="cancelarLectorCodigo">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ============================================================
          Ventana flotante: consulta e impresión de lotes por producto
          ============================================================ -->
@@ -607,7 +720,8 @@
     <script src="js/sesion.js?v=20261229-orden-menu"></script>
     <script src="js/notificaciones.js?v=20261229-6"></script>
     <script src="js/codigos-barras-utils.js?v=20261230-lotes-barcode"></script>
-    <script src="js/compras.js?v=20261230-lotes-barcode-2"></script>
+    <script src="vendor/zxing-browser.min.js?v=20261227-offline-2"></script>
+    <script src="js/compras.js?v=20261230-lector-codigo"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>
