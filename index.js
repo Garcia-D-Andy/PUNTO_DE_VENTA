@@ -12660,6 +12660,9 @@ app.get('/api/conteos/:id', async (req, res) => {
       conteo: cabecera,
       detalles,
       resumen: resumenConteoDetalles(detalles),
+      puede_corregir: Boolean(
+        req.usuario?.esAdminGeneral && cabecera.estado === 'cerrado' && cabecera.ajuste_aplicado
+      ),
     });
   } catch (error) {
     console.error('Error al consultar conteo físico:', error);
@@ -13190,6 +13193,518 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
     res
       .status(status)
       .json({ error: status === 500 ? 'No se pudo aplicar el conteo: ' + error.message : error.message });
+  } finally {
+    if (conexion) conexion.release();
+  }
+});
+
+// Corrige las cantidades contadas de un conteo ya aplicado.
+// Exclusivo de la cuenta unica de administrador general (dueno).
+app.post('/api/conteos/:id/corregir', async (req, res) => {
+  if (!req.usuario?.esAdminGeneral) {
+    return res.status(403).json({
+      error: 'Solo la cuenta única de administrador general puede modificar un conteo ya aplicado.',
+    });
+  }
+  const idConteo = aEnteroPositivo(req.params.id);
+  if (idConteo === null) return res.status(400).json({ error: 'El id del conteo no es válido.' });
+  const datos = req.body ?? {};
+  const items = datos.items;
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Envía los productos con la cantidad corregida.' });
+  }
+  if (items.length > 2000) {
+    return res.status(400).json({ error: 'La corrección tiene demasiados productos.' });
+  }
+  const observaciones = limpiarTexto(datos.observaciones);
+  if (observaciones && observaciones.length > 500) {
+    return res.status(400).json({ error: 'La observación de la corrección no puede superar 500 caracteres.' });
+  }
+
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const [cabeceras] = await conexion.query(
+      `SELECT ${CAMPOS_CABECERA_CONTEO} FROM conteos_fisicos WHERE id = ? FOR UPDATE`,
+      [idConteo]
+    );
+    if (cabeceras.length === 0) {
+      await conexion.rollback();
+      return res.status(404).json({ error: 'El conteo físico no existe.' });
+    }
+    const cabecera = cabeceras[0];
+    if (cabecera.estado !== 'cerrado' || Number(cabecera.ajuste_aplicado) !== 1) {
+      await conexion.rollback();
+      return res.status(409).json({
+        error: 'Solo se pueden corregir conteos cerrados que ya aplicaron su ajuste de inventario.',
+      });
+    }
+
+    const [filasDetalle] = await conexion.query(
+      `SELECT id, id_producto, producto_nombre, producto_sku, unidad_abreviatura,
+              stock_sistema, cantidad_contada, diferencia
+       FROM conteo_fisico_detalles
+       WHERE id_conteo = ?
+       ORDER BY id ASC
+       FOR UPDATE`,
+      [idConteo]
+    );
+    const detallesPorId = new Map(filasDetalle.map((fila) => [Number(fila.id), fila]));
+    const idsVistos = new Set();
+    const cambios = [];
+    for (const item of items) {
+      const idDetalle = aEnteroPositivo(item?.id_detalle);
+      if (idDetalle === null) {
+        throw errorConteo(400, 'Uno de los productos de la corrección no es válido.');
+      }
+      if (idsVistos.has(idDetalle)) {
+        throw errorConteo(400, 'Hay un producto repetido en la corrección.');
+      }
+      idsVistos.add(idDetalle);
+      const detalle = detallesPorId.get(idDetalle);
+      if (!detalle) {
+        throw errorConteo(400, 'Uno de los productos no pertenece a este conteo.');
+      }
+      if (detalle.cantidad_contada === null || detalle.cantidad_contada === undefined) {
+        throw errorConteo(
+          400,
+          `El producto "${detalle.producto_nombre}" no se contó en este conteo; no se puede corregir.`
+        );
+      }
+      const valor = item?.cantidad_contada;
+      if (valor === undefined || valor === null || String(valor).trim() === '') {
+        throw errorConteo(400, 'La cantidad corregida de cada producto es obligatoria.');
+      }
+      const numero = Number(valor);
+      if (!Number.isFinite(numero) || numero < 0) {
+        throw errorConteo(400, 'La cantidad corregida debe ser un número mayor o igual a 0.');
+      }
+      if (numero > 1000000) {
+        throw errorConteo(400, 'La cantidad corregida de un producto es demasiado grande.');
+      }
+      const anterior = redondear(Number(detalle.cantidad_contada) || 0, 3);
+      const nueva = redondear(numero, 3);
+      if (Math.abs(nueva - anterior) <= 0.0005) continue;
+      cambios.push({ idDetalle, detalle, anterior, nueva });
+    }
+    if (cambios.length === 0) {
+      await conexion.rollback();
+      return res.status(400).json({ error: 'No hay cantidades modificadas que corregir.' });
+    }
+
+    const usuario = req.usuario || {};
+    const nombreContador = usuario.nombre || usuario.usuario || 'Administrador general';
+    const fechaAjusteOriginal = cabecera.fecha_ajuste || cabecera.fecha_cierre || null;
+    const correcciones = [];
+    let cambioPerdidaMontoTotal = 0;
+    let cambioPerdidaUnidadesTotal = 0;
+
+    const agregarMovimientoCorreccion = async ({
+      idProducto,
+      idLote,
+      cantidad,
+      stockResultante,
+      motivo,
+    }) => {
+      const [resultado] = await conexion.query(
+        `INSERT INTO movimientos_inventario
+          (id_producto, id_lote, tipo, cantidad, stock_resultante, motivo,
+           referencia_tipo, referencia_id, id_usuario)
+         VALUES (?, ?, 'ajuste', ?, ?, ?, 'conteo_fisico', ?, ?)`,
+        [
+          idProducto,
+          idLote,
+          redondear(cantidad, 3),
+          redondear(stockResultante, 3),
+          motivo.slice(0, 255),
+          idConteo,
+          usuario.id ?? null,
+        ]
+      );
+      return resultado.insertId;
+    };
+
+    for (const cambio of cambios) {
+      const idProducto = Number(cambio.detalle.id_producto) || 0;
+      if (!idProducto) {
+        throw errorConteo(
+          409,
+          `No se puede corregir el conteo: el producto "${cambio.detalle.producto_nombre}" ya no existe.`
+        );
+      }
+      const [productos] = await conexion.query(
+        'SELECT id, nombre_completo FROM productos WHERE id = ? FOR UPDATE',
+        [idProducto]
+      );
+      if (productos.length === 0) {
+        throw errorConteo(
+          409,
+          `No se puede corregir el conteo: el producto "${cambio.detalle.producto_nombre}" ya no existe.`
+        );
+      }
+      const nombreProducto = productos[0].nombre_completo || cambio.detalle.producto_nombre;
+      const skuProducto = cambio.detalle.producto_sku || skuDeProducto(idProducto);
+      const unidad = cambio.detalle.unidad_abreviatura || '';
+      const delta = redondear(cambio.nueva - cambio.anterior, 3);
+
+      const [[movimientoPrevio]] = await conexion.query(
+        `SELECT COALESCE(SUM(cantidad), 0) AS ajuste
+         FROM movimientos_inventario
+         WHERE referencia_tipo = 'conteo_fisico'
+           AND referencia_id = ?
+           AND id_producto = ?
+           AND tipo = 'ajuste'`,
+        [idConteo, idProducto]
+      );
+      const ajusteAnterior = redondear(Number(movimientoPrevio?.ajuste) || 0, 3);
+      const [[perdidaPrevia]] = await conexion.query(
+        `SELECT COALESCE(SUM(cantidad), 0) AS unidades
+         FROM perdidas_conteo_fisico
+         WHERE id_conteo = ? AND id_producto = ?`,
+        [idConteo, idProducto]
+      );
+      const perdidaUnidadesAnterior = redondear(Number(perdidaPrevia?.unidades) || 0, 3);
+      const ajusteNuevo = redondear(ajusteAnterior + delta, 3);
+      const faltanteNuevo = Math.max(0, redondear(-ajusteNuevo, 3));
+      const cambioUnidadesPerdidaTeorico = redondear(
+        faltanteNuevo - perdidaUnidadesAnterior,
+        3
+      );
+
+      const [[stockPrevio]] = await conexion.query(
+        `SELECT COALESCE(SUM(cantidad_disponible), 0) AS stock
+         FROM lotes
+         WHERE id_producto = ? AND estado = 'disponible'`,
+        [idProducto]
+      );
+      let stockCorriente = redondear(Number(stockPrevio?.stock) || 0, 3);
+      let cambioMontoPerdida = 0;
+      let cambioUnidadesPerdida = 0;
+
+      if (delta > 0) {
+        const unidadesPorRevertir = Math.min(
+          delta,
+          Math.max(0, redondear(-cambioUnidadesPerdidaTeorico, 3))
+        );
+        let pendienteRevertir = unidadesPorRevertir;
+        let restauradoEnLotes = 0;
+
+        if (pendienteRevertir > 0.0005) {
+          const [perdidasFilas] = await conexion.query(
+            `SELECT id, id_lote, cantidad, costo_unitario, monto
+             FROM perdidas_conteo_fisico
+             WHERE id_conteo = ? AND id_producto = ? AND cantidad > 0.0005
+             ORDER BY id ASC
+             FOR UPDATE`,
+            [idConteo, idProducto]
+          );
+          for (const filaPerdida of perdidasFilas) {
+            if (pendienteRevertir <= 0.0005) break;
+            const cantidadFila = redondear(Number(filaPerdida.cantidad) || 0, 3);
+            if (cantidadFila <= 0.0005) continue;
+            const restaurar = redondear(Math.min(cantidadFila, pendienteRevertir), 3);
+            if (restaurar <= 0.0005) continue;
+            const cantidadRestante = redondear(cantidadFila - restaurar, 3);
+            const costoUnitario = redondear(Number(filaPerdida.costo_unitario) || 0, 4);
+            const montoAnterior = redondear(Number(filaPerdida.monto) || 0, 2);
+            const montoRestante =
+              cantidadRestante <= 0.0005
+                ? 0
+                : redondear(cantidadRestante * costoUnitario, 2);
+            if (cantidadRestante <= 0.0005) {
+              await conexion.query('DELETE FROM perdidas_conteo_fisico WHERE id = ?', [filaPerdida.id]);
+            } else {
+              await conexion.query(
+                'UPDATE perdidas_conteo_fisico SET cantidad = ?, monto = ? WHERE id = ?',
+                [cantidadRestante, montoRestante, filaPerdida.id]
+              );
+            }
+            cambioMontoPerdida = redondear(
+              cambioMontoPerdida - (montoAnterior - montoRestante),
+              2
+            );
+            cambioUnidadesPerdida = redondear(cambioUnidadesPerdida - restaurar, 3);
+            pendienteRevertir = redondear(pendienteRevertir - restaurar, 3);
+
+            let restaurado = false;
+            if (filaPerdida.id_lote !== null && filaPerdida.id_lote !== undefined) {
+              const [resultadoLote] = await conexion.query(
+                `UPDATE lotes
+                 SET cantidad_disponible = cantidad_disponible + ?, estado = 'disponible'
+                 WHERE id = ?`,
+                [restaurar, filaPerdida.id_lote]
+              );
+              if (resultadoLote.affectedRows > 0) {
+                restaurado = true;
+                restauradoEnLotes = redondear(restauradoEnLotes + restaurar, 3);
+                stockCorriente = redondear(stockCorriente + restaurar, 3);
+                await agregarMovimientoCorreccion({
+                  idProducto,
+                  idLote: filaPerdida.id_lote,
+                  cantidad: restaurar,
+                  stockResultante: stockCorriente,
+                  motivo: `Corrección conteo físico #${idConteo} (reversión de faltante)`,
+                });
+              }
+            }
+            if (!restaurado) {
+              // El lote ya no existe: se repondrá en el lote destino más abajo.
+            }
+          }
+        }
+
+        const faltantePorAgregar = redondear(Math.max(0, delta - restauradoEnLotes), 3);
+        if (faltantePorAgregar > 0.0005) {
+          let idLoteDestino = null;
+          const [movimientoPositivo] = await conexion.query(
+            `SELECT id_lote
+             FROM movimientos_inventario
+             WHERE referencia_tipo = 'conteo_fisico'
+               AND referencia_id = ?
+               AND id_producto = ?
+               AND cantidad > 0
+               AND id_lote IS NOT NULL
+             ORDER BY id DESC
+             LIMIT 1`,
+            [idConteo, idProducto]
+          );
+          if (movimientoPositivo.length > 0) {
+            const [loteExiste] = await conexion.query('SELECT id FROM lotes WHERE id = ?', [
+              movimientoPositivo[0].id_lote,
+            ]);
+            if (loteExiste.length > 0) idLoteDestino = movimientoPositivo[0].id_lote;
+          }
+          if (idLoteDestino === null) {
+            const [lotesDisponibles] = await conexion.query(
+              `SELECT id
+               FROM lotes
+               WHERE id_producto = ?
+                 AND estado = 'disponible'
+                 AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())
+               ORDER BY (fecha_caducidad IS NULL) ASC, fecha_caducidad ASC, id ASC
+               LIMIT 1
+               FOR UPDATE`,
+              [idProducto]
+            );
+            if (lotesDisponibles.length > 0) idLoteDestino = lotesDisponibles[0].id;
+          }
+          if (idLoteDestino !== null) {
+            await conexion.query(
+              `UPDATE lotes
+               SET cantidad_inicial = cantidad_inicial + ?,
+                   cantidad_disponible = cantidad_disponible + ?,
+                   estado = 'disponible'
+               WHERE id = ?`,
+              [faltantePorAgregar, faltantePorAgregar, idLoteDestino]
+            );
+          } else {
+            const [[referenciaCosto]] = await conexion.query(
+              `SELECT COALESCE(
+                 (SELECT costo_unitario FROM lotes WHERE id_producto = ? ORDER BY id DESC LIMIT 1),
+                 0
+               ) AS costo`,
+              [idProducto]
+            );
+            const costoNuevo = redondear(Number(referenciaCosto?.costo) || 0, 4);
+            const [loteNuevo] = await conexion.query(
+              `INSERT INTO lotes
+                (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+                 costo_unitario, cantidad_inicial, cantidad_disponible, estado)
+               VALUES (?, ?, 'Corrección de conteo físico', CURDATE(), NULL, ?, ?, ?, 'disponible')`,
+              [idProducto, `CONTEO-${idConteo}`, costoNuevo, faltantePorAgregar, faltantePorAgregar]
+            );
+            idLoteDestino = loteNuevo.insertId;
+          }
+          stockCorriente = redondear(stockCorriente + faltantePorAgregar, 3);
+          await agregarMovimientoCorreccion({
+            idProducto,
+            idLote: idLoteDestino,
+            cantidad: faltantePorAgregar,
+            stockResultante: stockCorriente,
+            motivo: `Corrección conteo físico #${idConteo} (sobrante)`,
+          });
+        }
+      } else {
+        let pendienteQuitar = redondear(-delta, 3);
+        let pendientePerdida = Math.max(
+          0,
+          Math.min(redondear(cambioUnidadesPerdidaTeorico, 3), redondear(-delta, 3))
+        );
+        const [lotesVigentes] = await conexion.query(
+          `SELECT id, cantidad_disponible, costo_unitario
+           FROM lotes
+           WHERE id_producto = ?
+             AND estado = 'disponible'
+             AND (fecha_caducidad IS NULL OR fecha_caducidad >= CURDATE())
+           ORDER BY (fecha_caducidad IS NULL) ASC, fecha_caducidad ASC, id ASC
+           FOR UPDATE`,
+          [idProducto]
+        );
+        for (const lote of lotesVigentes) {
+          if (pendienteQuitar <= 0.0005) break;
+          const disponible = redondear(Number(lote.cantidad_disponible) || 0, 3);
+          if (disponible <= 0.0005) continue;
+          const quitar = redondear(Math.min(disponible, pendienteQuitar), 3);
+          if (quitar <= 0.0005) continue;
+          const nuevaDisponible = redondear(disponible - quitar, 3);
+          await conexion.query(
+            'UPDATE lotes SET cantidad_disponible = ?, estado = ? WHERE id = ?',
+            [nuevaDisponible, nuevaDisponible > 0.0005 ? 'disponible' : 'agotado', lote.id]
+          );
+          stockCorriente = redondear(stockCorriente - quitar, 3);
+          const idMovimiento = await agregarMovimientoCorreccion({
+            idProducto,
+            idLote: lote.id,
+            cantidad: -quitar,
+            stockResultante: stockCorriente,
+            motivo: `Corrección conteo físico #${idConteo} (faltante)`,
+          });
+          const unidadesPerdida = redondear(Math.min(quitar, pendientePerdida), 3);
+          if (unidadesPerdida > 0.0005) {
+            const costoUnitario = redondear(Number(lote.costo_unitario) || 0, 4);
+            const montoPerdida = redondear(unidadesPerdida * costoUnitario, 2);
+            await conexion.query(
+              `INSERT INTO perdidas_conteo_fisico
+                (id_movimiento, id_conteo, id_producto, id_lote, cantidad,
+                 costo_unitario, monto, fecha, id_usuario)
+               VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, NOW()), ?)`,
+              [
+                idMovimiento,
+                idConteo,
+                idProducto,
+                lote.id,
+                unidadesPerdida,
+                costoUnitario,
+                montoPerdida,
+                fechaAjusteOriginal,
+                usuario.id ?? null,
+              ]
+            );
+            cambioMontoPerdida = redondear(cambioMontoPerdida + montoPerdida, 2);
+            cambioUnidadesPerdida = redondear(cambioUnidadesPerdida + unidadesPerdida, 3);
+            pendientePerdida = redondear(pendientePerdida - unidadesPerdida, 3);
+          }
+          pendienteQuitar = redondear(pendienteQuitar - quitar, 3);
+        }
+        if (pendienteQuitar > 0.0005) {
+          throw errorConteo(
+            409,
+            `No hay existencias suficientes en lotes vigentes para aplicar la corrección de "${nombreProducto}".`
+          );
+        }
+      }
+
+      const nuevaDiferencia = redondear(
+        cambio.nueva - (Number(cambio.detalle.stock_sistema) || 0),
+        3
+      );
+      await conexion.query(
+        `UPDATE conteo_fisico_detalles
+         SET cantidad_contada = ?, diferencia = ?, contado_por = ?, actualizado_en = NOW()
+         WHERE id = ? AND id_conteo = ?`,
+        [cambio.nueva, nuevaDiferencia, nombreContador, cambio.idDetalle, idConteo]
+      );
+
+      correcciones.push({
+        id_producto: idProducto,
+        producto: nombreProducto,
+        sku: skuProducto,
+        unidad,
+        cantidad_anterior: cambio.anterior,
+        cantidad_nueva: cambio.nueva,
+        ajuste_inventario: delta,
+        cambio_perdida_monto: cambioMontoPerdida,
+        cambio_perdida_unidades: cambioUnidadesPerdida,
+      });
+      cambioPerdidaMontoTotal = redondear(cambioPerdidaMontoTotal + cambioMontoPerdida, 2);
+      cambioPerdidaUnidadesTotal = redondear(
+        cambioPerdidaUnidadesTotal + cambioUnidadesPerdida,
+        3
+      );
+    }
+
+    const [[totales]] = await conexion.query(
+      `SELECT
+         COUNT(CASE WHEN cantidad_contada IS NOT NULL THEN 1 END) AS contados,
+         COUNT(CASE WHEN cantidad_contada IS NOT NULL AND ABS(diferencia) > 0.0005 THEN 1 END) AS diferencias
+       FROM conteo_fisico_detalles
+       WHERE id_conteo = ?`,
+      [idConteo]
+    );
+    await conexion.query(
+      'UPDATE conteos_fisicos SET total_contados = ?, total_diferencias = ? WHERE id = ?',
+      [Number(totales?.contados) || 0, Number(totales?.diferencias) || 0, idConteo]
+    );
+    await conexion.commit();
+
+    const resumenCambios = correcciones
+      .map((item) => {
+        const unidad = item.unidad ? ` ${item.unidad}` : '';
+        const signo = item.ajuste_inventario > 0 ? '+' : '';
+        const perdida =
+          Math.abs(item.cambio_perdida_monto) > 0.004
+            ? `; pérdida ${item.cambio_perdida_monto > 0 ? '+' : '-'}$${Math.abs(
+                item.cambio_perdida_monto
+              ).toFixed(2)}`
+            : '';
+        return `${item.producto} (${item.sku}): ${formatearCantidadAuditoria(
+          item.cantidad_anterior
+        )}${unidad} -> ${formatearCantidadAuditoria(item.cantidad_nueva)}${unidad}; inventario ${signo}${formatearCantidadAuditoria(
+          item.ajuste_inventario
+        )}${unidad}${perdida}`;
+      })
+      .join(' | ');
+    await registrarAuditoria(req, {
+      accion: 'conteo_fisico_corregido',
+      entidad: 'conteo_fisico',
+      idEntidad: idConteo,
+      descripcion: `Corrigió el conteo físico #${idConteo} (${correcciones.length} producto(s)): ${resumenCambios}${
+        observaciones ? `; observación: ${observaciones}` : ''
+      }`.slice(0, 500),
+      detalle: {
+        id_conteo: idConteo,
+        correcciones,
+        perdidas: {
+          cambio_monto: cambioPerdidaMontoTotal,
+          cambio_unidades: cambioPerdidaUnidadesTotal,
+        },
+        observaciones,
+        cuenta: usuario.usuario ?? null,
+      },
+    });
+
+    const mensajePerdida =
+      cambioPerdidaMontoTotal > 0.004
+        ? ` Se registró una pérdida adicional de $${cambioPerdidaMontoTotal.toFixed(2)}.`
+        : cambioPerdidaMontoTotal < -0.004
+          ? ` Se revirtió una pérdida de $${Math.abs(cambioPerdidaMontoTotal).toFixed(2)}.`
+          : '';
+    res.json({
+      mensaje: `Conteo físico #${idConteo} corregido. Se actualizaron ${correcciones.length} producto(s).${mensajePerdida}`,
+      id_conteo: idConteo,
+      correcciones,
+      perdidas: {
+        cambio_monto: cambioPerdidaMontoTotal,
+        cambio_unidades: cambioPerdidaUnidadesTotal,
+      },
+      total_contados: Number(totales?.contados) || 0,
+      total_diferencias: Number(totales?.diferencias) || 0,
+    });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback al corregir conteo:', errorRollback);
+      }
+    }
+    const status = error.statusCode || 500;
+    if (status >= 500) console.error('Error al corregir conteo físico:', error);
+    res
+      .status(status)
+      .json({ error: status === 500 ? 'No se pudo corregir el conteo: ' + error.message : error.message });
   } finally {
     if (conexion) conexion.release();
   }

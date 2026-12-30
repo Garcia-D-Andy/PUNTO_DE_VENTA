@@ -16,7 +16,7 @@
     <title>Conteo físico de inventario | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
     <link rel="stylesheet" href="css/ventas.css" />
-    <link rel="stylesheet" href="css/conteo.css" />
+    <link rel="stylesheet" href="css/conteo.css?v=20261230-correccion" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -325,8 +325,72 @@
           <div class="conteoModalLista" id="listaDetalleConteo"></div>
         </div>
         <div class="conteoModalAcciones">
+          <button
+            type="button"
+            class="conteoBotonPeligro"
+            id="btnCorregirConteoDetalle"
+            hidden
+          >
+            Corregir conteo
+          </button>
           <button type="button" class="conteoBotonPrimario" id="cerrarDetalleConteoBtn">
             Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: corregir un conteo ya aplicado (solo administrador general) -->
+    <div class="conteoModalFondo" id="modalCorregirConteo" hidden>
+      <div
+        class="conteoModalVentana conteoModalVentanaGrande"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalCorregirConteo"
+        tabindex="-1"
+      >
+        <div class="conteoModalHeader">
+          <h2 id="tituloModalCorregirConteo">Corregir conteo aplicado</h2>
+          <button
+            type="button"
+            class="conteoModalCerrar"
+            id="cerrarModalCorregirConteo"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div class="conteoModalBody">
+          <p class="conteoSubtitulo" id="subtituloCorregirConteo"></p>
+          <div class="conteoModalAviso">
+            La corrección ajusta el inventario actual y la pérdida registrada en este conteo.
+            Solo la cuenta única de administrador general puede aplicar este cambio y quedará en auditoría.
+          </div>
+          <div class="conteoModalLista" id="listaCorregirConteo"></div>
+          <label class="conteoCorreccionObs" for="observacionCorregirConteo">
+            Observación de la corrección (opcional)
+            <input
+              type="text"
+              id="observacionCorregirConteo"
+              maxlength="500"
+              autocomplete="off"
+              placeholder="Ej. Se contó mal una caja"
+            />
+          </label>
+          <div
+            class="cobroMensaje"
+            id="mensajeModalCorregir"
+            role="status"
+            aria-live="polite"
+          ></div>
+        </div>
+        <div class="conteoModalAcciones">
+          <button type="button" class="ventasBotonSecundario" id="cancelarCorregirConteo">
+            Cancelar
+          </button>
+          <button type="button" class="conteoBotonPrimario" id="confirmarCorregirConteo">
+            Guardar corrección
           </button>
         </div>
       </div>
@@ -335,7 +399,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261229-orden-menu"></script>
     <script src="js/notificaciones.js?v=20261229-6"></script>
-    <script src="js/conteo.js?v=20261230-perdidas-conteo"></script>
+    <script src="js/conteo.js?v=20261230-correccion-admin"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

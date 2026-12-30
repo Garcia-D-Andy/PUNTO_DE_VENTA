@@ -50,6 +50,17 @@ const tituloModalDetalleConteoEl = document.querySelector("#tituloModalDetalleCo
 const subtituloDetalleConteoEl = document.querySelector("#subtituloDetalleConteo");
 const resumenDetalleConteoEl = document.querySelector("#resumenDetalleConteo");
 const listaDetalleConteoEl = document.querySelector("#listaDetalleConteo");
+const btnCorregirConteoDetalle = document.querySelector("#btnCorregirConteoDetalle");
+
+const modalCorregirConteo = document.querySelector("#modalCorregirConteo");
+const cerrarModalCorregirConteoBtn = document.querySelector("#cerrarModalCorregirConteo");
+const cancelarCorregirConteoBtn = document.querySelector("#cancelarCorregirConteo");
+const confirmarCorregirConteoBtn = document.querySelector("#confirmarCorregirConteo");
+const tituloModalCorregirConteoEl = document.querySelector("#tituloModalCorregirConteo");
+const subtituloCorregirConteoEl = document.querySelector("#subtituloCorregirConteo");
+const listaCorregirConteoEl = document.querySelector("#listaCorregirConteo");
+const observacionCorregirConteoEl = document.querySelector("#observacionCorregirConteo");
+const mensajeModalCorregirEl = document.querySelector("#mensajeModalCorregir");
 
 const formatoNumeroConteo = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 3 });
 
@@ -61,6 +72,9 @@ let aplicandoConteo = false;
 let cancelandoConteo = false;
 let temporizadorMensajeConteo = null;
 let ultimoFocoModal = null;
+let detalleConteoActual = null;
+let corrigiendoConteo = false;
+let ultimoFocoCorreccion = null;
 
 function redondearConteo(valor, decimales = 3) {
   const factor = 10 ** decimales;
@@ -840,13 +854,18 @@ async function cancelarConteoActivo() {
 }
 
 function cerrarModalDetalleConteo() {
+  if (corrigiendoConteo) return;
+  if (modalCorregirConteo && !modalCorregirConteo.hidden) cerrarModalCorregirConteo({ enfocarBoton: false });
   if (!modalDetalleConteo) return;
   modalDetalleConteo.hidden = true;
+  detalleConteoActual = null;
+  if (btnCorregirConteoDetalle) btnCorregirConteoDetalle.hidden = true;
 }
 
 async function abrirDetalleConteo(idConteo) {
   try {
     mostrarMensajeConteo("");
+    if (btnCorregirConteoDetalle) btnCorregirConteoDetalle.hidden = true;
     const respuesta = await fetch(`/api/conteos/${idConteo}`, { cache: "no-store" });
     const cuerpo = await respuesta.json().catch(() => ({}));
     if (!respuesta.ok) {
@@ -854,6 +873,13 @@ async function abrirDetalleConteo(idConteo) {
     }
     const conteo = cuerpo.conteo;
     const detalles = cuerpo.detalles || [];
+    detalleConteoActual = {
+      id: idConteo,
+      conteo,
+      detalles,
+      resumen: cuerpo.resumen || {},
+      puede_corregir: Boolean(cuerpo.puede_corregir),
+    };
     tituloModalDetalleConteoEl.textContent = `${etiquetaTipoConteo(conteo)} #${conteo.id}`;
     const filtroDetalle = describirFiltroConteoCiclico(conteo.filtro_ciclico);
     subtituloDetalleConteoEl.textContent = `Iniciado: ${formatearFechaConteo(
@@ -913,11 +939,178 @@ async function abrirDetalleConteo(idConteo) {
       }
     }
     listaDetalleConteoEl.replaceChildren(fragmento);
+    const conteoCorregible =
+      detalleConteoActual.puede_corregir &&
+      detalles.some(
+        (detalle) =>
+          detalle.cantidad_contada !== null && detalle.cantidad_contada !== undefined
+      );
+    if (btnCorregirConteoDetalle) btnCorregirConteoDetalle.hidden = !conteoCorregible;
     modalDetalleConteo.hidden = false;
     window.setTimeout(() => cerrarDetalleConteoBtn?.focus({ preventScroll: true }), 0);
   } catch (error) {
     console.error("Error al abrir detalle de conteo:", error);
+    detalleConteoActual = null;
+    if (btnCorregirConteoDetalle) btnCorregirConteoDetalle.hidden = true;
     mostrarMensajeConteo(error.message || "No se pudo consultar el conteo.", "error", false);
+  }
+}
+
+// ------------------------------------------------------------
+// Corrección de un conteo aplicado (solo administrador general)
+// ------------------------------------------------------------
+function mostrarMensajeCorreccion(texto, esError = false) {
+  if (!mensajeModalCorregirEl) return;
+  mensajeModalCorregirEl.textContent = texto || "";
+  mensajeModalCorregirEl.className = `cobroMensaje${texto ? ` visible${esError ? " error" : ""}` : ""}`;
+}
+
+function cerrarModalCorregirConteo({ enfocarBoton = true } = {}) {
+  if (corrigiendoConteo) return;
+  if (!modalCorregirConteo) return;
+  modalCorregirConteo.hidden = true;
+  listaCorregirConteoEl?.replaceChildren();
+  if (observacionCorregirConteoEl) observacionCorregirConteoEl.value = "";
+  mostrarMensajeCorreccion("");
+  if (enfocarBoton && btnCorregirConteoDetalle && !btnCorregirConteoDetalle.hidden) {
+    window.setTimeout(() => btnCorregirConteoDetalle.focus({ preventScroll: true }), 0);
+  }
+  ultimoFocoCorreccion = null;
+}
+
+function abrirModalCorregirConteo() {
+  if (!detalleConteoActual || !modalCorregirConteo || corrigiendoConteo) return;
+  if (!detalleConteoActual.puede_corregir) return;
+  const detalles = detalleConteoActual.detalles || [];
+  const corregibles = detalles.filter(
+    (detalle) => detalle.cantidad_contada !== null && detalle.cantidad_contada !== undefined
+  );
+  if (corregibles.length === 0) return;
+
+  const conteo = detalleConteoActual.conteo || {};
+  tituloModalCorregirConteoEl.textContent = `Corregir conteo #${detalleConteoActual.id}`;
+  subtituloCorregirConteoEl.textContent = `Cerrado: ${formatearFechaConteo(conteo.fecha_cierre)} · Cerró: ${
+    conteo.nombre_cierre || conteo.usuario_cierre || "-"
+  } · Modifica solo las cantidades contadas que fueron incorrectas.`;
+
+  const fragmento = document.createDocumentFragment();
+  corregibles.forEach((detalle, indice) => {
+    const item = document.createElement("div");
+    item.className = "conteoModalItem";
+    const info = document.createElement("div");
+    info.className = "conteoCorreccionInfo";
+    const nombre = document.createElement("strong");
+    nombre.textContent = `${detalle.producto_nombre}${
+      detalle.producto_sku ? ` (${detalle.producto_sku})` : ""
+    }`;
+    const linea = document.createElement("div");
+    const unidad = unidadConteo(detalle);
+    linea.textContent = `Sistema: ${formatearNumeroConteo(detalle.stock_sistema)}${unidad} · Contado actual: ${formatearNumeroConteo(
+      detalle.cantidad_contada
+    )}${unidad}`;
+    info.append(nombre, linea);
+
+    const etiqueta = document.createElement("label");
+    etiqueta.className = "conteoInputWrap";
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "conteoInput";
+    input.min = "0";
+    input.step = "0.001";
+    input.inputMode = "decimal";
+    input.autocomplete = "off";
+    input.dataset.idDetalle = String(detalle.id);
+    input.dataset.cantidadAnterior = String(detalle.cantidad_contada);
+    input.value = String(detalle.cantidad_contada);
+    input.setAttribute(
+      "aria-label",
+      `Cantidad corregida de ${detalle.producto_nombre}`
+    );
+    const unidadEl = document.createElement("span");
+    unidadEl.className = "conteoUnidad";
+    unidadEl.textContent = unidad.trim() || "Pz";
+    etiqueta.append(input, unidadEl);
+    item.append(info, etiqueta);
+    fragmento.appendChild(item);
+    if (indice === 0) input.dataset.primerCampo = "1";
+  });
+  listaCorregirConteoEl.replaceChildren(fragmento);
+  if (observacionCorregirConteoEl) observacionCorregirConteoEl.value = "";
+  mostrarMensajeCorreccion("");
+  if (confirmarCorregirConteoBtn) confirmarCorregirConteoBtn.disabled = false;
+  ultimoFocoCorreccion = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  modalCorregirConteo.hidden = false;
+  window.setTimeout(() => {
+    const primerInput = listaCorregirConteoEl.querySelector("[data-primer-campo='1']");
+    (primerInput || confirmarCorregirConteoBtn)?.focus({ preventScroll: true });
+  }, 0);
+}
+
+async function confirmarCorregirConteo() {
+  if (!detalleConteoActual || corrigiendoConteo) return;
+  const idConteo = detalleConteoActual.id;
+  const inputs = [...listaCorregirConteoEl.querySelectorAll("input[data-id-detalle]")];
+  const items = [];
+  for (const input of inputs) {
+    const texto = String(input.value ?? "").trim();
+    if (texto === "") {
+      mostrarMensajeCorreccion("Escribe la cantidad corregida de todos los productos.", true);
+      input.focus();
+      return;
+    }
+    const numero = Number(texto);
+    if (!Number.isFinite(numero) || numero < 0) {
+      mostrarMensajeCorreccion("Las cantidades corregidas deben ser números mayores o iguales a 0.", true);
+      input.focus();
+      return;
+    }
+    const anterior = Number(input.dataset.cantidadAnterior);
+    if (Math.abs(redondearConteo(numero) - redondearConteo(anterior)) > 0.0005) {
+      items.push({
+        id_detalle: Number(input.dataset.idDetalle),
+        cantidad_contada: redondearConteo(numero),
+      });
+    }
+  }
+  if (items.length === 0) {
+    mostrarMensajeCorreccion("No hay cantidades modificadas que guardar.", true);
+    return;
+  }
+
+  corrigiendoConteo = true;
+  if (confirmarCorregirConteoBtn) confirmarCorregirConteoBtn.disabled = true;
+  mostrarMensajeCorreccion("Guardando corrección...");
+  try {
+    const respuesta = await fetch(`/api/conteos/${idConteo}/corregir`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items,
+        observaciones: (observacionCorregirConteoEl?.value || "").trim(),
+      }),
+    });
+    const cuerpo = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo corregir el conteo (HTTP ${respuesta.status}).`);
+    }
+    corrigiendoConteo = false;
+    modalCorregirConteo.hidden = true;
+    listaCorregirConteoEl?.replaceChildren();
+    if (observacionCorregirConteoEl) observacionCorregirConteoEl.value = "";
+    mostrarMensajeCorreccion("");
+    modalDetalleConteo.hidden = true;
+    detalleConteoActual = null;
+    if (btnCorregirConteoDetalle) btnCorregirConteoDetalle.hidden = true;
+    ultimoFocoCorreccion = null;
+    await cargarConteos({
+      mensajeExito: cuerpo.mensaje || "Conteo corregido correctamente.",
+    });
+  } catch (error) {
+    console.error("Error al corregir conteo:", error);
+    mostrarMensajeCorreccion(error.message || "No se pudo corregir el conteo.", true);
+  } finally {
+    corrigiendoConteo = false;
+    if (confirmarCorregirConteoBtn) confirmarCorregirConteoBtn.disabled = false;
   }
 }
 
@@ -1072,8 +1265,21 @@ cerrarDetalleConteoBtn?.addEventListener("click", cerrarModalDetalleConteo);
 modalDetalleConteo?.addEventListener("click", (evento) => {
   if (evento.target === modalDetalleConteo) cerrarModalDetalleConteo();
 });
+btnCorregirConteoDetalle?.addEventListener("click", abrirModalCorregirConteo);
+cerrarModalCorregirConteoBtn?.addEventListener("click", () => cerrarModalCorregirConteo());
+cancelarCorregirConteoBtn?.addEventListener("click", () => cerrarModalCorregirConteo());
+confirmarCorregirConteoBtn?.addEventListener("click", confirmarCorregirConteo);
+modalCorregirConteo?.addEventListener("click", (evento) => {
+  if (evento.target === modalCorregirConteo) cerrarModalCorregirConteo();
+});
 document.addEventListener("keydown", (evento) => {
   if (evento.key !== "Escape") return;
+  if (modalCorregirConteo && !modalCorregirConteo.hidden) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    cerrarModalCorregirConteo();
+    return;
+  }
   if (modalConteoCiclico && !modalConteoCiclico.hidden) {
     evento.preventDefault();
     evento.stopPropagation();
@@ -1093,7 +1299,7 @@ document.addEventListener("keydown", (evento) => {
   }
 });
 window.addEventListener("beforeunload", (evento) => {
-  if (guardandoConteo || aplicandoConteo) {
+  if (guardandoConteo || aplicandoConteo || corrigiendoConteo) {
     evento.preventDefault();
     evento.returnValue = "";
   }

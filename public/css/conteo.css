@@ -758,3 +758,42 @@
     min-height: 46px;
   }
 }
+
+/* Corrección de conteos ya aplicados */
+#btnCorregirConteoDetalle[hidden],
+.conteoModalAcciones [hidden] {
+  display: none !important;
+}
+
+#modalCorregirConteo {
+  z-index: 130;
+}
+
+.conteoCorreccionObs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  opacity: 0.9;
+}
+
+.conteoCorreccionObs input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--superficie);
+  color: var(--colorOscuro);
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.conteoCorreccionObs input:focus {
+  outline: 2px solid rgba(var(--colorOscuroRgb), 0.25);
+  outline-offset: 1px;
+}
+
+.conteoCorreccionInfo {
+  flex: 1 1 220px;
+  min-width: 0;
+}
