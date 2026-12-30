@@ -1,0 +1,59 @@
+/* ============================================================
+   Barra lateral en escritorio: iconos con nombre como en tableta
+   ============================================================ */
+@media (min-width: 1200px) {
+  body.appConNavegacion .sidebar {
+    width: 88px;
+    min-width: 88px;
+    padding: 4px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  body.appConNavegacion .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.appConNavegacion .upperInterface {
+    padding-left: 88px;
+  }
+
+  body.cajeroPagina.appConNavegacion .statusBar {
+    padding-left: calc(88px + 14px);
+  }
+
+  body.appConNavegacion .sidebar > div:not(.sidebarLogo):not(.downSvgSidebar):not(.sidebarIdentidad) > div {
+    height: auto;
+  }
+
+  body.appConNavegacion .sidebar .colorButton {
+    flex-direction: column;
+    gap: 3px;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 2px 5px;
+  }
+
+  body.appConNavegacion .sidebar .navEtiqueta {
+    display: block !important;
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    color: var(--primary);
+    font-size: 0.63rem;
+    line-height: 1.05;
+    letter-spacing: 0.2px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.92;
+  }
+
+  body.appConNavegacion .sidebar .svg {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+  }
+}

@@ -262,7 +262,7 @@
       if (cerrarMenu) cerrarMenu.click();
       window.setTimeout(() => abrirPanel(), 0);
     });
-    lista.insertBefore(item, lista.firstChild);
+    lista.appendChild(item);
     actualizarBadge();
     return true;
   }

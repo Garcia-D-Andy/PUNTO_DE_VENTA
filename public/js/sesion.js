@@ -177,8 +177,8 @@
   const ORDEN_MENU_CAJERO_MOVIL = [
     "cajero.html",
     "ventas.html",
-    "productos.html",
     "compras.html",
+    "productos.html",
     "reportes.html",
     "conteo.html",
     "codigos-barras.html",
