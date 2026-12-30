@@ -1992,7 +1992,14 @@ function renderizarLotesProducto(datos) {
 
   const thead = document.createElement("thead");
   const filaEncabezado = document.createElement("tr");
-  ["Lote", "Fecha de caducidad", "Existencia", "Proveedor"].forEach((titulo) => {
+  [
+    "Lote",
+    "Fecha de compra",
+    "Fecha de caducidad",
+    "Existencia",
+    "Proveedor",
+    "Acciones",
+  ].forEach((titulo) => {
     const th = document.createElement("th");
     th.textContent = titulo;
     filaEncabezado.appendChild(th);
@@ -2006,6 +2013,9 @@ function renderizarLotesProducto(datos) {
     const tdCodigo = document.createElement("td");
     tdCodigo.className = "loteCodigo";
     tdCodigo.textContent = lote.codigo_lote || "(sin número)";
+
+    const tdCompra = document.createElement("td");
+    tdCompra.textContent = lote.fecha_compra ? formatearFechaCorta(lote.fecha_compra) : "—";
 
     const tdCaducidad = document.createElement("td");
     if (!producto.maneja_caducidad) {
@@ -2026,7 +2036,23 @@ function renderizarLotesProducto(datos) {
     const tdProveedor = document.createElement("td");
     tdProveedor.textContent = lote.proveedor || "—";
 
-    fila.append(tdCodigo, tdCaducidad, tdExistencia, tdProveedor);
+    const tdAcciones = document.createElement("td");
+    const botonImprimir = document.createElement("button");
+    botonImprimir.type = "button";
+    botonImprimir.className = "botonImprimirLote";
+    botonImprimir.textContent = "Imprimir";
+    botonImprimir.title = `Imprimir lote ${lote.codigo_lote || "(sin número)"} en hoja carta`;
+    botonImprimir.addEventListener("click", () => imprimirLotesProducto([lote]));
+    tdAcciones.appendChild(botonImprimir);
+
+    fila.append(
+      tdCodigo,
+      tdCompra,
+      tdCaducidad,
+      tdExistencia,
+      tdProveedor,
+      tdAcciones
+    );
     tbody.appendChild(fila);
   });
 
@@ -2035,7 +2061,7 @@ function renderizarLotesProducto(datos) {
   btnImprimirLotesProducto.disabled = false;
 }
 
-function construirHtmlImpresionLotes({ producto, lotes }) {
+function construirContenidoImpresionLotes({ producto, lotes, individual = false }) {
   const nombre = nombreProductoConContenido(producto);
   const unidad = producto.unidad_base_abreviatura || "Pz";
   const ahora = new Date();
@@ -2046,94 +2072,103 @@ function construirHtmlImpresionLotes({ producto, lotes }) {
     "0"
   )}:${String(ahora.getMinutes()).padStart(2, "0")}`;
 
+  const textoCaducidad = (lote) => {
+    if (!producto.maneja_caducidad) return "No maneja caducidad";
+    if (!lote.fecha_caducidad) return "Sin fecha";
+    const fecha = formatearFechaCorta(lote.fecha_caducidad);
+    return lote.vigente ? fecha : `${fecha} (caducado)`;
+  };
+  const textoCompra = (lote) =>
+    lote.fecha_compra ? formatearFechaCorta(lote.fecha_compra) : "Sin fecha";
+
+  if (individual && lotes.length === 1) {
+    const lote = lotes[0];
+    return `<div class="hojaLotes">
+      <h1>Control de lote</h1>
+      <p class="hojaLotesSub">Impreso: ${escaparHtml(fechaImpresion)}</p>
+      <div class="hojaLotesInfo">
+        <div><strong>Producto:</strong> ${escaparHtml(nombre)}</div>
+        <div><strong>SKU:</strong> ${escaparHtml(producto.sku || "—")}</div>
+        <div><strong>Lote:</strong> ${escaparHtml(lote.codigo_lote || "(sin número)")}</div>
+        <div><strong>Fecha de compra:</strong> ${escaparHtml(textoCompra(lote))}</div>
+        <div><strong>Fecha de caducidad:</strong> ${escaparHtml(textoCaducidad(lote))}</div>
+        <div><strong>Existencia:</strong> ${escaparHtml(
+          `${formatearUnidades(lote.cantidad_disponible)} ${unidad}`
+        )}</div>
+        <div><strong>Proveedor:</strong> ${escaparHtml(lote.proveedor || "—")}</div>
+      </div>
+      <p class="hojaLotesPie">Generado desde Compras y gastos.</p>
+    </div>`;
+  }
+
   const filas = lotes
-    .map((lote) => {
-      let caducidad = "No maneja caducidad";
-      if (producto.maneja_caducidad) {
-        if (!lote.fecha_caducidad) caducidad = "Sin fecha";
-        else {
-          caducidad = formatearFechaCorta(lote.fecha_caducidad);
-          if (!lote.vigente) caducidad += " (caducado)";
-        }
-      }
-      return `<tr>
-        <td class="lote">${escaparHtml(lote.codigo_lote || "(sin número)")}</td>
-        <td>${escaparHtml(caducidad)}</td>
+    .map(
+      (lote) => `<tr>
+        <td class="hojaLotesCodigo">${escaparHtml(lote.codigo_lote || "(sin número)")}</td>
+        <td>${escaparHtml(textoCompra(lote))}</td>
+        <td>${escaparHtml(textoCaducidad(lote))}</td>
         <td>${escaparHtml(`${formatearUnidades(lote.cantidad_disponible)} ${unidad}`)}</td>
         <td>${escaparHtml(lote.proveedor || "—")}</td>
-      </tr>`;
-    })
+      </tr>`
+    )
     .join("");
 
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8" />
-<title>Lotes - ${escaparHtml(nombre)}</title>
-<style>
-  @page { size: letter; margin: 15mm; }
-  * { box-sizing: border-box; }
-  body { margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 12pt; }
-  .hoja { width: 100%; }
-  h1 { margin: 0 0 4pt; font-size: 22pt; }
-  .sub { margin: 0 0 14pt; color: #444; font-size: 10pt; }
-  .info { margin: 0 0 14pt; padding: 10pt 12pt; border: 1.5pt solid #111; border-radius: 6pt; font-size: 12pt; line-height: 1.55; }
-  .info strong { display: inline-block; min-width: 72pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 11pt; }
-  th, td { padding: 7pt 8pt; border: 1pt solid #111; text-align: left; vertical-align: top; }
-  th { background: #efefef; font-size: 9.5pt; text-transform: uppercase; }
-  td.lote { font-weight: bold; }
-  .pie { margin-top: 16pt; color: #555; font-size: 9pt; }
-</style>
-</head>
-<body>
-  <div class="hoja">
+  return `<div class="hojaLotes">
     <h1>Control de lotes</h1>
-    <p class="sub">Impreso: ${escaparHtml(fechaImpresion)}</p>
-    <div class="info">
+    <p class="hojaLotesSub">Impreso: ${escaparHtml(fechaImpresion)}</p>
+    <div class="hojaLotesInfo">
       <div><strong>Producto:</strong> ${escaparHtml(nombre)}</div>
       <div><strong>SKU:</strong> ${escaparHtml(producto.sku || "—")}</div>
       <div><strong>Lotes:</strong> ${lotes.length}</div>
     </div>
     <table>
       <thead>
-        <tr><th>Lote</th><th>Fecha de caducidad</th><th>Existencia</th><th>Proveedor</th></tr>
+        <tr>
+          <th>Lote</th>
+          <th>Fecha de compra</th>
+          <th>Fecha de caducidad</th>
+          <th>Existencia</th>
+          <th>Proveedor</th>
+        </tr>
       </thead>
       <tbody>${filas}</tbody>
     </table>
-    <p class="pie">Generado desde Compras y gastos.</p>
-  </div>
-</body>
-</html>`;
+    <p class="hojaLotesPie">Generado desde Compras y gastos.</p>
+  </div>`;
 }
 
-function imprimirLotesProducto() {
+function imprimirLotesProducto(lotesSeleccionados = null) {
   if (!lotesProductoActual || !lotesProductoActual.lotes?.length) return;
+  const { producto } = lotesProductoActual;
+  const esIndividual = Array.isArray(lotesSeleccionados) && lotesSeleccionados.length > 0;
+  const lotes = esIndividual ? lotesSeleccionados : lotesProductoActual.lotes;
+  if (!lotes || lotes.length === 0) return;
 
-  let iframe = document.querySelector("#iframeImpresionLotes");
-  if (iframe) iframe.remove();
-  iframe = document.createElement("iframe");
-  iframe.id = "iframeImpresionLotes";
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.style.cssText =
-    "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-  document.body.appendChild(iframe);
+  const contenedor = document.querySelector("#hojaImpresionLotes");
+  if (!contenedor) return;
+  contenedor.innerHTML = construirContenidoImpresionLotes({
+    producto,
+    lotes,
+    individual: esIndividual,
+  });
+  document.body.classList.add("imprimiendoLotes");
 
-  const documento = iframe.contentWindow.document;
-  documento.open();
-  documento.write(construirHtmlImpresionLotes(lotesProductoActual));
-  documento.close();
+  const limpiar = () => {
+    document.body.classList.remove("imprimiendoLotes");
+    contenedor.innerHTML = "";
+  };
+  window.addEventListener("afterprint", limpiar, { once: true });
 
   window.setTimeout(() => {
     try {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
+      window.focus();
+      window.print();
     } catch (error) {
       console.error("Error al imprimir los lotes:", error);
+      limpiar();
       mostrarMensajePagina("No se pudo abrir la impresión de los lotes.", "error");
     }
-    window.setTimeout(() => iframe.remove(), 2000);
-  }, 200);
+  }, 80);
 }
 
 // ------------------------------------------------------------
@@ -2155,7 +2190,7 @@ btnCancelarLotesProducto.addEventListener("click", cerrarModalLotesProducto);
 selectLotesProducto.addEventListener("change", () => {
   cargarLotesProducto(selectLotesProducto.value);
 });
-btnImprimirLotesProducto.addEventListener("click", imprimirLotesProducto);
+btnImprimirLotesProducto.addEventListener("click", () => imprimirLotesProducto());
 
 botonGenerarLoteCompra.addEventListener("click", () => {
   limpiarMensajeForm();

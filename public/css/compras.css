@@ -1010,6 +1010,118 @@ body.modalAbierto {
   margin-top: 14px;
 }
 
+.botonImprimirLote {
+  padding: 4px 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 7px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font: inherit;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.botonImprimirLote:hover {
+  border-color: var(--colorOscuro);
+  background-color: var(--secundary);
+}
+
+/* Hoja de impresión tamaño carta para lotes */
+.hojaImpresionLotes {
+  display: none;
+}
+
+@page {
+  size: letter portrait;
+  margin: 15mm;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body.imprimiendoLotes > *:not(#hojaImpresionLotes) {
+    display: none !important;
+  }
+
+  body.imprimiendoLotes #hojaImpresionLotes {
+    display: block !important;
+    width: 100%;
+    color: #111;
+    background: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12pt;
+  }
+
+  #hojaImpresionLotes .hojaLotes {
+    display: flex;
+    flex-direction: column;
+    min-height: 235mm;
+  }
+
+  #hojaImpresionLotes h1 {
+    margin: 0 0 4pt;
+    font-size: 22pt;
+    line-height: 1.1;
+  }
+
+  #hojaImpresionLotes .hojaLotesSub {
+    margin: 0 0 14pt;
+    color: #444;
+    font-size: 10pt;
+  }
+
+  #hojaImpresionLotes .hojaLotesInfo {
+    margin: 0 0 14pt;
+    padding: 10pt 12pt;
+    border: 1.5pt solid #111;
+    border-radius: 6pt;
+    font-size: 12pt;
+    line-height: 1.55;
+  }
+
+  #hojaImpresionLotes .hojaLotesInfo strong {
+    display: inline-block;
+    min-width: 78pt;
+  }
+
+  #hojaImpresionLotes table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+  }
+
+  #hojaImpresionLotes th,
+  #hojaImpresionLotes td {
+    padding: 7pt 8pt;
+    border: 1pt solid #111;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  #hojaImpresionLotes th {
+    background: #efefef;
+    font-size: 9pt;
+    text-transform: uppercase;
+  }
+
+  #hojaImpresionLotes .hojaLotesCodigo {
+    font-weight: bold;
+  }
+
+  #hojaImpresionLotes .hojaLotesPie {
+    margin-top: auto;
+    padding-top: 12pt;
+    color: #555;
+    font-size: 9pt;
+  }
+}
+
 /* Botones y mensajes del formulario */
 .botonSecundario,
 .botonPrimario,
