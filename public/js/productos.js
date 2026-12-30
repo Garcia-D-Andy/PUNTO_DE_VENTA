@@ -1752,13 +1752,67 @@ function unidadBaseRequiereCantidadEntera(unidad = obtenerUnidadBaseSeleccionada
   return !claves.some((clave) => unidadesDecimales.has(clave));
 }
 
-function filaRequiereCantidadEntera(fila) {
+function filaRequiereCantidadEntera(fila, input = null) {
   const filas = [...presentacionesContenedor.children];
   const indice = filas.indexOf(fila);
   if (indice <= 0) return false;
-  // P3 siempre cuenta envases enteros de P2; P2 cuenta unidades de P1.
-  if (indice > 1) return true;
+  if (indice > 1) {
+    const piezasInput = fila.querySelector(".presContienePiezas");
+    if (input && input === piezasInput) return unidadBaseRequiereCantidadEntera();
+    if (piezasInput && String(piezasInput.value ?? "").trim() !== "") {
+      return unidadBaseRequiereCantidadEntera();
+    }
+    return true;
+  }
   return unidadBaseRequiereCantidadEntera();
+}
+
+function sincronizarContieneFila(fila, origen = null) {
+  const indice = [...presentacionesContenedor.children].indexOf(fila);
+  const inputContiene = fila.querySelector(".presContiene");
+  const inputPiezas = fila.querySelector(".presContienePiezas");
+  if (!inputContiene || !inputPiezas) return;
+  if (indice <= 1) {
+    inputContiene.disabled = false;
+    inputPiezas.disabled = true;
+    inputPiezas.value = "";
+    return;
+  }
+  const prevValor = String(inputContiene.value ?? "").trim();
+  const piezasValor = String(inputPiezas.value ?? "").trim();
+  if (origen === inputPiezas) {
+    if (piezasValor !== "") {
+      inputContiene.value = "";
+      inputContiene.disabled = true;
+    } else {
+      inputContiene.disabled = false;
+    }
+    inputPiezas.disabled = false;
+    return;
+  }
+  if (origen === inputContiene) {
+    if (prevValor !== "") {
+      inputPiezas.value = "";
+      inputPiezas.disabled = true;
+    } else {
+      inputPiezas.disabled = false;
+    }
+    inputContiene.disabled = false;
+    return;
+  }
+  if (piezasValor !== "" && prevValor === "") {
+    inputContiene.disabled = true;
+    inputPiezas.disabled = false;
+  } else if (prevValor !== "" && piezasValor === "") {
+    inputContiene.disabled = false;
+    inputPiezas.disabled = true;
+  } else if (prevValor === "" && piezasValor === "") {
+    inputContiene.disabled = false;
+    inputPiezas.disabled = false;
+  } else {
+    inputContiene.disabled = true;
+    inputPiezas.disabled = false;
+  }
 }
 
 function obtenerTiposKit() {
@@ -1886,6 +1940,12 @@ function generarNombrePresentacion(fila, indice) {
   const filas = [...presentacionesContenedor.children];
   const baseFila = filaBasePresentacion(filas, indice);
   const baseIndice = baseFila ? filas.indexOf(baseFila) : -1;
+  const inputPiezasNombre = fila.querySelector(".presContienePiezas");
+  const usaPiezasNombre =
+    indice > 1 && String(inputPiezasNombre?.value ?? "").trim() !== "";
+  if (usaPiezasNombre) {
+    return `${tipo.nombre} ${factorTexto}${abrevBase}`;
+  }
   if (baseFila && baseIndice > 0) {
     const baseTipo = obtenerTipoKitFila(baseFila, baseIndice);
     const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
@@ -1927,6 +1987,9 @@ function actualizarNombresPresentaciones() {
     const mayoristaEtiqueta = fila.querySelector(".presMayoristaEtiqueta");
     const etiquetaContiene = fila.querySelector(".presContieneEtiqueta");
     const inputContiene = fila.querySelector(".presContiene");
+    const campoContienePiezas = fila.querySelector(".campoContienePiezasPresentacion");
+    const etiquetaContienePiezas = fila.querySelector(".presContienePiezasEtiqueta");
+    const inputPiezas = fila.querySelector(".presContienePiezas");
     if (indice === 0) {
       if (campoIdentidad) campoIdentidad.hidden = true;
       if (filaPrincipal) filaPrincipal.classList.add("filaPrincipalBase");
@@ -1986,6 +2049,24 @@ function actualizarNombresPresentaciones() {
         inputContiene.min = requiereEntero ? "1" : "0.001";
         inputContiene.inputMode = requiereEntero ? "numeric" : "decimal";
         inputContiene.placeholder = baseEsKit ? "Ej. 4" : "Ej. 40";
+      }
+      if (campoContienePiezas) {
+        campoContienePiezas.hidden = indice <= 1;
+      }
+      if (etiquetaContienePiezas) {
+        etiquetaContienePiezas.textContent = "¿Cuántas piezas? *";
+      }
+      if (inputPiezas) {
+        if (indice > 1) {
+          const requiereEntero = unidadBaseRequiereCantidadEntera();
+          inputPiezas.step = requiereEntero ? "1" : "0.001";
+          inputPiezas.min = requiereEntero ? "1" : "0.001";
+          inputPiezas.inputMode = requiereEntero ? "numeric" : "decimal";
+          inputPiezas.placeholder = "Ej. 24";
+        } else {
+          inputPiezas.value = "";
+          inputPiezas.disabled = true;
+        }
       }
     }
   });
@@ -4069,6 +4150,14 @@ function crearFilaPresentacion(datos = {}) {
   inputContiene.placeholder = "Ej. 40";
   inputContiene.value = datos.contiene ?? "";
 
+  const inputPiezas = document.createElement("input");
+  inputPiezas.type = "number";
+  inputPiezas.className = "presContienePiezas";
+  inputPiezas.min = "0.001";
+  inputPiezas.step = "0.001";
+  inputPiezas.placeholder = "Ej. 24";
+  inputPiezas.value = datos.contienePiezas ?? "";
+
   // El select de la presentación base se conserva oculto para el cálculo;
   // visualmente ya no se muestra porque la base es fija (P2->P1, P3->P2).
   const selectDe = document.createElement("select");
@@ -4077,7 +4166,7 @@ function crearFilaPresentacion(datos = {}) {
 
   const resumenFactor = document.createElement("span");
   resumenFactor.className = "presFactorResumen";
-  resumenFactor.textContent = "Escribe cuánto contiene.";
+  resumenFactor.textContent = "";
 
   const campoContiene = document.createElement("label");
   campoContiene.className = "campoContienePresentacion";
@@ -4086,17 +4175,38 @@ function crearFilaPresentacion(datos = {}) {
   etiquetaContiene.textContent = "Contiene *";
   campoContiene.append(etiquetaContiene, inputContiene);
 
+  const campoContienePiezas = document.createElement("label");
+  campoContienePiezas.className = "campoContienePiezasPresentacion";
+  campoContienePiezas.hidden = true;
+  const etiquetaContienePiezas = document.createElement("span");
+  etiquetaContienePiezas.className = "presContienePiezasEtiqueta";
+  etiquetaContienePiezas.textContent = "¿Cuántas piezas? *";
+  campoContienePiezas.append(etiquetaContienePiezas, inputPiezas);
+
   const filaContiene = document.createElement("div");
   filaContiene.className = "filaDos filaContienePresentacion";
-  filaContiene.append(campoContiene, resumenFactor);
+  filaContiene.append(campoContiene, campoContienePiezas, resumenFactor);
 
   inputContiene.addEventListener("keydown", (evento) => {
-    if (!filaRequiereCantidadEntera(fila)) return;
+    if (!filaRequiereCantidadEntera(fila, inputContiene)) return;
     if ([" ", ".", ",", "e", "E", "+", "-"].includes(evento.key)) {
       evento.preventDefault();
     }
   });
-  inputContiene.addEventListener("input", recalcularFactoresPresentaciones);
+  inputPiezas.addEventListener("keydown", (evento) => {
+    if (!filaRequiereCantidadEntera(fila, inputPiezas)) return;
+    if ([" ", ".", ",", "e", "E", "+", "-"].includes(evento.key)) {
+      evento.preventDefault();
+    }
+  });
+  inputContiene.addEventListener("input", () => {
+    sincronizarContieneFila(fila, inputContiene);
+    recalcularFactoresPresentaciones();
+  });
+  inputPiezas.addEventListener("input", () => {
+    sincronizarContieneFila(fila, inputPiezas);
+    recalcularFactoresPresentaciones();
+  });
   selectDe.addEventListener("change", recalcularFactoresPresentaciones);
   selectKit.addEventListener("change", () => {
     if (selectKit.value === OPCION_NUEVA_ENVASE) {
@@ -4175,7 +4285,9 @@ function recalcularFactoresPresentaciones() {
     }
     const selectDe = fila.querySelector(".presDe");
     const inputContiene = fila.querySelector(".presContiene");
+    const inputPiezas = fila.querySelector(".presContienePiezas");
     const resumen = fila.querySelector(".presFactorResumen");
+    sincronizarContieneFila(fila);
     const baseFila = filaBasePresentacion(filas, indice);
     if (selectDe && baseFila) {
       selectDe.value = obtenerClavePresentacion(baseFila);
@@ -4184,18 +4296,44 @@ function recalcularFactoresPresentaciones() {
     const baseIndice = baseFila ? filas.indexOf(baseFila) : -1;
     const baseTipo = baseFila ? obtenerTipoKitFila(baseFila, baseIndice) : null;
     const baseEsKit = indice > 1;
-    const contieneTexto = String(inputContiene?.value ?? "").trim();
+    const piezasTexto = indice > 1 ? String(inputPiezas?.value ?? "").trim() : "";
+    const usaPiezas = piezasTexto !== "";
+    const contieneTexto = usaPiezas
+      ? piezasTexto
+      : String(inputContiene?.value ?? "").trim();
     const contiene = Number(contieneTexto);
     if (
       !contieneTexto ||
       !Number.isFinite(contiene) ||
       contiene <= 0 ||
-      !(baseFactor > 0)
+      (!usaPiezas && !(baseFactor > 0))
     ) {
       inputFactor.value = "";
       if (resumen) {
-        resumen.textContent = "Escribe cuánto contiene y elige de qué presentación.";
+        resumen.textContent = "";
         resumen.classList.remove("error");
+      }
+      return;
+    }
+    if (usaPiezas) {
+      if (unidadBaseRequiereCantidadEntera() && !Number.isInteger(contiene)) {
+        inputFactor.value = "";
+        if (resumen) {
+          resumen.textContent =
+            "La cantidad de piezas debe ser un número entero (ej. 40).";
+          resumen.classList.add("error");
+        }
+        return;
+      }
+      const factorPieza = Number(filas[0]?.querySelector(".presFactor")?.value) || 1;
+      const total = redondearNumero(contiene * factorPieza, 3);
+      inputFactor.value = aTextoNumero(total) || String(total);
+      if (resumen) {
+        resumen.classList.remove("error");
+        const baseNombre = generarNombrePresentacion(filas[0], 0);
+        resumen.textContent =
+          `= ${formatearUnidades(contiene)} × ${baseNombre} = ${formatearUnidades(total)} pz` +
+          (total <= 1 ? " (debe ser mayor a 1)" : "");
       }
       return;
     }
@@ -4263,6 +4401,7 @@ function renumerarPresentaciones() {
     const campoFactorPres = fila.querySelector(".campoFactorPresentacion");
     const campoPrecioPres = fila.querySelector(".campoPrecioPresentacion");
     const campoContiene = fila.querySelector(".campoContienePresentacion");
+    const campoContienePiezas = fila.querySelector(".campoContienePiezasPresentacion");
     const campoMayorista = fila.querySelector(".campoMayoristaPresentacion");
     const resumenFactor = fila.querySelector(".presFactorResumen");
     if (filaPrincipal) {
@@ -4277,11 +4416,18 @@ function renumerarPresentaciones() {
     if (filaContiene) {
       filaContiene.replaceChildren();
       if (campoContiene) filaContiene.append(campoContiene);
+      if (indice > 1 && campoContienePiezas) {
+        campoContienePiezas.hidden = false;
+        filaContiene.append(campoContienePiezas);
+      } else if (campoContienePiezas) {
+        campoContienePiezas.hidden = true;
+      }
       if (indice > 0) {
         if (campoFactorPres) filaContiene.append(campoFactorPres);
       }
       if (resumenFactor) filaContiene.append(resumenFactor);
       filaContiene.hidden = indice === 0;
+      filaContiene.classList.toggle("conPiezas", indice > 1);
     }
 
     // Cada presentación puede tener su propio precio de mayoreo:
@@ -4308,6 +4454,7 @@ function renumerarPresentaciones() {
     if (indice === 0 || fila.dataset.calculadoraInicializada === "1") return;
     const inputFactor = fila.querySelector(".presFactor");
     const inputContiene = fila.querySelector(".presContiene");
+    const inputPiezas = fila.querySelector(".presContienePiezas");
     const selectDe = fila.querySelector(".presDe");
     if (!inputFactor || !inputContiene || !selectDe) return;
     const factorValor = Number(inputFactor.value);
@@ -4315,10 +4462,27 @@ function renumerarPresentaciones() {
     const baseFila = filaBasePresentacion(filas, indice);
     selectDe.value = obtenerClavePresentacion(baseFila);
     const baseFactor = Number(baseFila.querySelector(".presFactor")?.value) || 0;
-    inputContiene.value =
-      Number.isFinite(factorValor) && factorValor > 0 && baseFactor > 0
-        ? aTextoNumero(redondearNumero(factorValor / baseFactor, 3))
-        : "";
+    if (inputPiezas) {
+      inputPiezas.value = "";
+      inputPiezas.disabled = indice <= 1;
+    }
+    if (Number.isFinite(factorValor) && factorValor > 0 && baseFactor > 0) {
+      const proporcion = factorValor / baseFactor;
+      const usaPiezas =
+        indice > 1 &&
+        Boolean(inputPiezas) &&
+        Math.abs(proporcion - Math.round(proporcion)) > 1e-6;
+      if (usaPiezas) {
+        inputPiezas.value = aTextoNumero(redondearNumero(factorValor, 3)) || String(factorValor);
+        inputContiene.value = "";
+      } else {
+        inputContiene.value =
+          aTextoNumero(redondearNumero(proporcion, 3)) || String(proporcion);
+      }
+    } else {
+      inputContiene.value = "";
+    }
+    sincronizarContieneFila(fila);
     fila.dataset.calculadoraInicializada = "1";
   });
 
@@ -4924,7 +5088,12 @@ function construirPayload() {
           };
         }
       } else {
-        const contieneInput = fila.querySelector(".presContiene");
+        const piezasInput = fila.querySelector(".presContienePiezas");
+        const usaPiezas =
+          i > 1 && String(piezasInput?.value ?? "").trim() !== "";
+        const contieneInput = fila.querySelector(
+          usaPiezas ? ".presContienePiezas" : ".presContiene"
+        );
         const contieneTexto = String(contieneInput?.value ?? "").trim();
         const contieneNumero = Number(contieneTexto);
         if (!contieneTexto || !Number.isFinite(contieneNumero) || contieneNumero <= 0) {
@@ -4936,33 +5105,53 @@ function construirPayload() {
         const baseFilaPres = i === 1 ? filas[0] : filas[i - 1];
         const baseFactorPres =
           Number(baseFilaPres?.querySelector(".presFactor")?.value) || 0;
-        if (
-          i === 1 &&
-          unidadBaseRequiereCantidadEntera() &&
-          !Number.isInteger(contieneNumero)
-        ) {
-          return {
-            error: `La presentación "${nombrePres}" necesita una cantidad entera de piezas (sin decimales).`,
-            campo: contieneInput,
-          };
-        }
-        if (i > 1 && baseFactorPres > 1 && !Number.isInteger(contieneNumero)) {
-          return {
-            error: `La presentación "${nombrePres}" necesita una cantidad entera de envases de la presentación anterior (ej. 4 paquetes de 40 pz = 160 pz).`,
-            campo: contieneInput,
-          };
-        }
-        const factorEsperado = redondearNumero(contieneNumero * (baseFactorPres || 1), 3);
-        if (
-          baseFactorPres > 0 &&
-          (factorTexto === "" ||
+        if (usaPiezas) {
+          if (unidadBaseRequiereCantidadEntera() && !Number.isInteger(contieneNumero)) {
+            return {
+              error: `La presentación "${nombrePres}" necesita una cantidad entera de piezas (sin decimales).`,
+              campo: contieneInput,
+            };
+          }
+          const factorEsperado = redondearNumero(contieneNumero, 3);
+          if (
+            factorTexto === "" ||
             !Number.isFinite(factor) ||
-            Math.abs(factor - factorEsperado) > 1e-6)
-        ) {
-          return {
-            error: `El total de piezas de "${nombrePres}" se calcula automáticamente con la cantidad y la presentación anterior.`,
-            campo: factorInput,
-          };
+            Math.abs(factor - factorEsperado) > 1e-6
+          ) {
+            return {
+              error: `El total de piezas de "${nombrePres}" se calcula automáticamente con la cantidad de piezas.`,
+              campo: factorInput,
+            };
+          }
+        } else {
+          if (
+            i === 1 &&
+            unidadBaseRequiereCantidadEntera() &&
+            !Number.isInteger(contieneNumero)
+          ) {
+            return {
+              error: `La presentación "${nombrePres}" necesita una cantidad entera de piezas (sin decimales).`,
+              campo: contieneInput,
+            };
+          }
+          if (i > 1 && baseFactorPres > 1 && !Number.isInteger(contieneNumero)) {
+            return {
+              error: `La presentación "${nombrePres}" necesita una cantidad entera de envases de la presentación anterior (ej. 4 paquetes de 40 pz = 160 pz).`,
+              campo: contieneInput,
+            };
+          }
+          const factorEsperado = redondearNumero(contieneNumero * (baseFactorPres || 1), 3);
+          if (
+            baseFactorPres > 0 &&
+            (factorTexto === "" ||
+              !Number.isFinite(factor) ||
+              Math.abs(factor - factorEsperado) > 1e-6)
+          ) {
+            return {
+              error: `El total de piezas de "${nombrePres}" se calcula automáticamente con la cantidad y la presentación anterior.`,
+              campo: factorInput,
+            };
+          }
         }
         if (factorTexto === "" || !Number.isFinite(factor) || factor <= 1) {
           return {
