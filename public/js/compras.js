@@ -813,7 +813,7 @@ function reiniciarFormulario() {
   inputCaducidad.disabled = false;
   inputCantidad.value = "";
   inputCosto.value = "";
-  inputCosto.readOnly = true;
+  inputCosto.readOnly = false;
   inputProveedor.value = "";
   inputCaducidad.value = "";
   checkMismo.checked = true;
@@ -821,7 +821,7 @@ function reiniciarFormulario() {
   bloquePrecios.hidden = true;
   labelCantidadCompra.textContent = "Cantidad comprada (piezas) *";
   totalPreview.textContent = "Total de la compra: $0.00";
-  ayudaMismo.textContent = "Rellena el costo anterior y conserva los precios actuales.";
+  ayudaMismo.textContent = "Conserva los precios actuales.";
 
   // Gasto
   selectCategoria.value = "";
@@ -948,16 +948,13 @@ function actualizarTotalPreview() {
 }
 
 function aplicarModoMismo() {
-  const mismo = checkMismo.checked;
+  const mismoPrecio = checkMismo.checked;
 
-  if (mismo && productoActual) {
-    inputCosto.value = String(costoAnterior);
-  }
-  inputCosto.readOnly = mismo;
-  bloquePrecios.hidden = mismo;
-  ayudaMismo.textContent = mismo
-    ? "Se usa el último costo y se conservan los precios de venta actuales."
-    : "Puedes cambiar el costo y los precios de venta de las presentaciones.";
+  inputCosto.readOnly = false;
+  bloquePrecios.hidden = mismoPrecio;
+  ayudaMismo.textContent = mismoPrecio
+    ? "Conserva los precios actuales."
+    : "Puedes actualizar los precios de venta de las presentaciones.";
   actualizarTotalPreview();
 }
 
@@ -1049,7 +1046,7 @@ function construirPayloadCompra() {
     }
   }
 
-  // Solo se envían precios que realmente cambiaron (si se desmarcó "mismo precio")
+  // Solo se envían precios que realmente cambiaron (si se desmarcó "Mismo precio de venta")
   const precios = [];
   if (!checkMismo.checked) {
     const inputs = [...preciosLista.querySelectorAll(".precioNuevoInput")];
