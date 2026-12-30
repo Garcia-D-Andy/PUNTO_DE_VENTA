@@ -128,13 +128,13 @@
             </section>
 
             <div class="reportesColumnas">
-              <!-- Gráfica principal: ganancias brutas por mes -->
+              <!-- Gráfica principal: ganancias netas por mes -->
               <section class="graficaCard" id="cardGanancias">
                 <div class="graficaCardHeader">
                   <div>
-                    <h2>Ganancias brutas del mes</h2>
+                    <h2>Ganancias netas del mes</h2>
                     <p class="graficaSubtitulo" id="subtituloGanancias">
-                      Acumulado diario y proyección al cierre del mes
+                      Ganancia neta acumulada, pérdidas por conteo y proyección al cierre del mes
                     </p>
                   </div>
                   <div class="graficaControles">
@@ -168,7 +168,7 @@
                     <svg
                       id="svgGanancias"
                       role="img"
-                      aria-label="Gráfica de ganancias brutas del mes"
+                      aria-label="Gráfica de ganancias netas del mes"
                     ></svg>
                     <div class="graficaTooltip" id="tooltipGanancias" hidden></div>
                   </div>
@@ -326,6 +326,42 @@
                 </div>
                 <div class="graficaEstado" id="estadoMermasProducto" role="status"></div>
               </section>
+
+              <!-- Pérdidas por faltantes ajustados en conteos físicos -->
+              <section class="graficaCard" id="cardPerdidasConteo">
+                <div class="graficaCardHeader">
+                  <div>
+                    <h2>Pérdidas por conteo físico</h2>
+                    <p class="graficaSubtitulo" id="subtituloPerdidasConteo">
+                      Faltantes ajustados en conteos físicos valuados al costo del lote
+                    </p>
+                  </div>
+                  <div class="graficaControles mermasProductoControles">
+                    <label class="mermasProductoMes" for="mesPerdidasConteo">
+                      Mes
+                      <input type="month" id="mesPerdidasConteo" />
+                    </label>
+                    <button type="button" class="reportesBotonSecundario" id="exportarPerdidasCSV">
+                      Exportar CSV
+                    </button>
+                  </div>
+                </div>
+                <div class="mermasProductoTablaContenedor">
+                  <table class="tablaMermasProducto">
+                    <thead>
+                      <tr>
+                        <th>Producto</th>
+                        <th class="columnaNumero">Unidades faltantes</th>
+                        <th class="columnaNumero">Costo de la pérdida</th>
+                        <th class="columnaNumero">Registros</th>
+                        <th>Último conteo</th>
+                      </tr>
+                    </thead>
+                    <tbody id="cuerpoPerdidasConteo"></tbody>
+                  </table>
+                </div>
+                <div class="graficaEstado" id="estadoPerdidasConteo" role="status"></div>
+              </section>
             </div>
           </div>
         </div>
@@ -360,7 +396,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261229-orden-menu"></script>
     <script src="js/notificaciones.js?v=20261229-6"></script>
-    <script src="js/reportes.js?v=20261224-inventario"></script>
+    <script src="js/reportes.js?v=20261230-perdidas-conteo"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

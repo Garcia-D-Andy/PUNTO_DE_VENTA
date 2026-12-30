@@ -12921,6 +12921,8 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
     const usuario = req.usuario || {};
     const hoy = hoyISO();
     const ajustes = [];
+    let perdidaTotal = 0;
+    let perdidaUnidades = 0;
     for (const detalle of contados) {
       const idProducto = Number(detalle.id_producto) || 0;
       if (!idProducto) {
@@ -12965,6 +12967,7 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
       if (Math.abs(ajuste) <= 0.0005) continue;
 
       const motivoBase = `Ajuste por conteo físico #${idConteo}`;
+      let perdidaProducto = 0;
       if (ajuste > 0) {
         let idLoteAjuste = null;
         const loteDisponible = lotesVigentes[0];
@@ -13022,7 +13025,7 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
             'UPDATE lotes SET cantidad_disponible = ?, estado = ? WHERE id = ?',
             [nuevaDisponible, nuevaDisponible > 0 ? 'disponible' : 'agotado', lote.id]
           );
-          await conexion.query(
+          const [movimientoPerdida] = await conexion.query(
             `INSERT INTO movimientos_inventario
               (id_producto, id_lote, tipo, cantidad, stock_resultante, motivo,
                referencia_tipo, referencia_id, id_usuario)
@@ -13037,6 +13040,29 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
               usuario.id ?? null,
             ]
           );
+          // La pérdida se valúa al costo del lote que se descontó y se conserva
+          // como foto histórica aunque después cambie el costo del lote.
+          const costoUnitario = redondear(Number(lote.costo_unitario) || 0, 4);
+          const montoPerdida = redondear(quitar * costoUnitario, 2);
+          await conexion.query(
+            `INSERT INTO perdidas_conteo_fisico
+              (id_movimiento, id_conteo, id_producto, id_lote, cantidad,
+               costo_unitario, monto, id_usuario)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              movimientoPerdida.insertId,
+              idConteo,
+              idProducto,
+              lote.id,
+              quitar,
+              costoUnitario,
+              montoPerdida,
+              usuario.id ?? null,
+            ]
+          );
+          perdidaProducto = redondear(perdidaProducto + montoPerdida, 2);
+          perdidaTotal = redondear(perdidaTotal + montoPerdida, 2);
+          perdidaUnidades = redondear(perdidaUnidades + quitar, 3);
         }
         if (restante > 0.0001) {
           throw errorConteo(
@@ -13054,6 +13080,7 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
         stock_antes: stockActual,
         cantidad_contada: cantidadContada,
         ajuste,
+        perdida_monto: perdidaProducto,
       });
     }
 
@@ -13099,7 +13126,11 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
             ajuste.stock_antes
           )}${unidad}; contado: ${formatearCantidadAuditoria(
             ajuste.cantidad_contada
-          )}${unidad}; ajuste: ${signo}${formatearCantidadAuditoria(ajuste.ajuste)}${unidad}.`,
+          )}${unidad}; ajuste: ${signo}${formatearCantidadAuditoria(ajuste.ajuste)}${unidad}.${
+            ajuste.perdida_monto > 0
+              ? ` Pérdida registrada: $${ajuste.perdida_monto.toFixed(2)}.`
+              : ''
+          }`,
           detalle: {
             id_conteo: idConteo,
             id_producto: ajuste.id_producto,
@@ -13109,6 +13140,7 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
             cantidad_contada: ajuste.cantidad_contada,
             ajuste: ajuste.ajuste,
             unidad: ajuste.unidad,
+            perdida_monto: ajuste.perdida_monto,
           },
         });
       }
@@ -13122,10 +13154,16 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
       });
     }
 
+    const mensajePerdida =
+      perdidaTotal > 0.004
+        ? ` Se registró una pérdida de $${perdidaTotal.toFixed(2)} por faltantes.`
+        : perdidaUnidades > 0.0005
+          ? ` Se registraron ${perdidaUnidades} unidad(es) faltante(s) como pérdida.`
+          : '';
     res.json({
       mensaje:
         ajustes.length > 0
-          ? `Conteo físico #${idConteo} aplicado. Se ajustaron ${ajustes.length} producto(s) en el inventario.`
+          ? `Conteo físico #${idConteo} aplicado. Se ajustaron ${ajustes.length} producto(s) en el inventario.${mensajePerdida}`
           : `Conteo físico #${idConteo} cerrado sin diferencias. No se modificó el inventario.`,
       id_conteo: idConteo,
       estado: 'cerrado',
@@ -13133,6 +13171,10 @@ app.post('/api/conteos/:id/aplicar', async (req, res) => {
       total_contados: totalContados,
       total_diferencias: totalDiferencias,
       ajustes_aplicados: ajustes.length,
+      perdidas: {
+        monto: perdidaTotal,
+        unidades: perdidaUnidades,
+      },
       ajustes,
     });
   } catch (error) {
@@ -16657,6 +16699,28 @@ app.get('/api/reportes/ganancias-mensual', async (req, res) => {
       ])
     );
 
+    const [porDiaPerdidas] = await pool.query(
+      `SELECT
+         DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha,
+         COALESCE(SUM(monto), 0) AS perdidas,
+         COALESCE(SUM(cantidad), 0) AS unidades,
+         COUNT(*) AS registros
+       FROM perdidas_conteo_fisico
+       WHERE DATE_FORMAT(fecha, '%Y-%m') = ?
+       GROUP BY DATE_FORMAT(fecha, '%Y-%m-%d')`,
+      [mes]
+    );
+    const perdidasPorFecha = new Map(
+      porDiaPerdidas.map((fila) => [
+        fila.fecha,
+        {
+          monto: redondear(Number(fila.perdidas) || 0, 2),
+          unidades: redondear(Number(fila.unidades) || 0, 3),
+          registros: Number(fila.registros) || 0,
+        },
+      ])
+    );
+
     const [anio, mesNumero] = mes.split('-').map(Number);
     const diasMes = new Date(anio, mesNumero, 0).getDate();
     const esMesActual = mes === mesActual;
@@ -16666,6 +16730,9 @@ app.get('/api/reportes/ganancias-mensual', async (req, res) => {
     const porFecha = new Map(porDia.map((fila) => [fila.fecha, fila]));
 
     let acumulado = 0;
+    let gananciaBrutaAcumulada = 0;
+    let perdidasConteoTotal = 0;
+    let perdidasUnidadesTotal = 0;
     let ventasNetasTotales = 0;
     let costoVentasTotal = 0;
     let gananciaServicioTotal = 0;
@@ -16676,16 +16743,25 @@ app.get('/api/reportes/ganancias-mensual', async (req, res) => {
       const fecha = `${mes}-${String(dia).padStart(2, '0')}`;
       const esDiaTranscurrido = dia <= diaCorte;
       const fila = esDiaTranscurrido ? porFecha.get(fecha) : null;
+      const perdidaDiaInfo = esDiaTranscurrido
+        ? perdidasPorFecha.get(fecha) ?? { monto: 0, unidades: 0, registros: 0 }
+        : { monto: 0, unidades: 0, registros: 0 };
 
       const gananciaProductosDia = fila ? redondear(Number(fila.ganancia_bruta), 2) : 0;
       const gananciaServicioDia = servicioPorFecha.get(fecha) ?? 0;
-      const gananciaDia = redondear(gananciaProductosDia + gananciaServicioDia, 2);
+      const gananciaBrutaDia = redondear(gananciaProductosDia + gananciaServicioDia, 2);
+      const perdidaDia = redondear(Number(perdidaDiaInfo.monto) || 0, 2);
+      const perdidasUnidadesDia = redondear(Number(perdidaDiaInfo.unidades) || 0, 3);
+      const gananciaDia = redondear(gananciaBrutaDia - perdidaDia, 2);
       const ventasDia = fila ? redondear(Number(fila.ventas_netas), 2) : 0;
       const costoDia = fila ? redondear(Number(fila.costo_ventas), 2) : 0;
       const cantidadDia = fila ? Number(fila.cantidad_ventas) || 0 : 0;
 
       if (esDiaTranscurrido) {
         acumulado = redondear(acumulado + gananciaDia, 2);
+        gananciaBrutaAcumulada = redondear(gananciaBrutaAcumulada + gananciaBrutaDia, 2);
+        perdidasConteoTotal = redondear(perdidasConteoTotal + perdidaDia, 2);
+        perdidasUnidadesTotal = redondear(perdidasUnidadesTotal + perdidasUnidadesDia, 3);
         ventasNetasTotales = redondear(ventasNetasTotales + ventasDia, 2);
         costoVentasTotal = redondear(costoVentasTotal + costoDia, 2);
         gananciaServicioTotal = redondear(
@@ -16698,11 +16774,15 @@ app.get('/api/reportes/ganancias-mensual', async (req, res) => {
       serie.push({
         dia,
         fecha,
+        ganancia_bruta_dia: esDiaTranscurrido ? gananciaBrutaDia : null,
+        perdidas_dia: esDiaTranscurrido ? perdidaDia : null,
+        perdidas_unidades_dia: esDiaTranscurrido ? perdidasUnidadesDia : null,
         ganancia_dia: esDiaTranscurrido ? gananciaDia : null,
         ganancia_servicio_dia: esDiaTranscurrido ? gananciaServicioDia : null,
         ventas_netas_dia: esDiaTranscurrido ? ventasDia : null,
         costo_dia: esDiaTranscurrido ? costoDia : null,
         acumulado_real: esDiaTranscurrido ? acumulado : null,
+        acumulado_perdidas: esDiaTranscurrido ? perdidasConteoTotal : null,
         acumulado_proyectado: null,
       });
     }
@@ -16739,7 +16819,10 @@ app.get('/api/reportes/ganancias-mensual', async (req, res) => {
       dia_corte: diaCorte,
       fecha_corte: esMesActual ? hoy : `${mes}-${String(diasMes).padStart(2, '0')}`,
       resumen: {
-        ganancia_bruta: gananciaAcumulada,
+        ganancia_bruta: gananciaBrutaAcumulada,
+        perdidas_conteo: perdidasConteoTotal,
+        perdidas_unidades: perdidasUnidadesTotal,
+        ganancia_neta: gananciaAcumulada,
         ganancia_servicio: gananciaServicioTotal,
         ventas_netas: ventasNetasTotales,
         costo_ventas: costoVentasTotal,
@@ -17222,12 +17305,27 @@ async function resumenVentasPeriodo(conexion, periodo) {
     periodo.params
   );
 
+  const condicionPerdidas = periodo.condicion.replace(/v\.fecha/g, 'pc.fecha');
+  const [[perdidas]] = await conexion.query(
+    `SELECT
+       COALESCE(SUM(pc.monto), 0) AS perdidas_conteo,
+       COALESCE(SUM(pc.cantidad), 0) AS perdidas_unidades,
+       COUNT(*) AS registros
+     FROM perdidas_conteo_fisico pc
+     WHERE ${condicionPerdidas}`,
+    periodo.params
+  );
+
   const cantidadVentas = Number(cabecera?.cantidad_ventas) || 0;
   const ventasNetas = redondear(Number(detalle?.ventas_netas) || 0, 2);
   const costoVentas = redondear(Number(detalle?.costo_ventas) || 0, 2);
   const gananciaBruta = redondear(ventasNetas - costoVentas, 2);
   const gananciaServicio = redondear(Number(cabecera?.ganancia_servicio) || 0, 2);
-  const gananciaTotal = redondear(gananciaBruta + gananciaServicio, 2);
+  const gananciaAntesPerdidas = redondear(gananciaBruta + gananciaServicio, 2);
+  const perdidasConteo = redondear(Number(perdidas?.perdidas_conteo) || 0, 2);
+  const perdidasUnidades = redondear(Number(perdidas?.perdidas_unidades) || 0, 3);
+  const perdidasRegistros = Number(perdidas?.registros) || 0;
+  const gananciaTotal = redondear(gananciaAntesPerdidas - perdidasConteo, 2);
   const efectivo = redondear(Number(cabecera?.efectivo) || 0, 2);
   const tarjeta = redondear(Number(cabecera?.tarjeta) || 0, 2);
   const totalCobrado = redondear(Number(cabecera?.total_cobrado) || 0, 2);
@@ -17243,6 +17341,10 @@ async function resumenVentasPeriodo(conexion, periodo) {
     costo_ventas: costoVentas,
     ganancia_bruta: gananciaBruta,
     ganancia_servicio: gananciaServicio,
+    ganancia_antes_perdidas: gananciaAntesPerdidas,
+    perdidas_conteo: perdidasConteo,
+    perdidas_unidades: perdidasUnidades,
+    perdidas_registros: perdidasRegistros,
     ganancia_total: gananciaTotal,
     margen_porcentaje: margen,
     ticket_promedio: cantidadVentas > 0 ? redondear(ventasNetas / cantidadVentas, 2) : 0,
@@ -17272,6 +17374,7 @@ function comparativaPeriodoReporte(actual, anterior) {
     variacion: {
       ventas_netas: variacionReporte(actual.ventas_netas, anterior.ventas_netas),
       ganancia_total: variacionReporte(actual.ganancia_total, anterior.ganancia_total),
+      perdidas_conteo: variacionReporte(actual.perdidas_conteo, anterior.perdidas_conteo),
       cantidad_ventas: variacionReporte(actual.cantidad_ventas, anterior.cantidad_ventas),
       margen_porcentaje: {
         actual: actual.margen_porcentaje,
@@ -17385,6 +17488,68 @@ app.get('/api/reportes/comparativa-negocios', async (req, res) => {
   } catch (error) {
     console.error('Error al consultar la comparativa entre negocios:', error);
     res.status(500).json({ error: 'No se pudo cargar la comparativa entre negocios: ' + error.message });
+  }
+});
+
+// Pérdidas por faltantes de conteo físico, agrupadas por producto y mes (AAAA-MM).
+app.get('/api/reportes/perdidas-conteo', async (req, res) => {
+  try {
+    const mesActual = mesActualISO();
+    const mesSolicitado = limpiarTexto(req.query.mes);
+    const mes = mesSolicitado || mesActual;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+      return res.status(400).json({ error: 'El mes debe tener el formato AAAA-MM.' });
+    }
+
+    const [filas] = await pool.query(
+      `SELECT
+         p.id AS id_producto,
+         p.nombre_completo AS producto,
+         COALESCE(u.abreviatura, u.unidad_nombre, '') AS unidad,
+         COALESCE(SUM(pc.cantidad), 0) AS unidades,
+         COALESCE(SUM(pc.monto), 0) AS monto,
+         COUNT(*) AS registros,
+         DATE_FORMAT(MAX(pc.fecha), '%Y-%m-%d') AS ultima_fecha
+       FROM perdidas_conteo_fisico pc
+       INNER JOIN productos p ON p.id = pc.id_producto
+       LEFT JOIN unidad u ON u.id = p.id_unidad_base
+       WHERE DATE_FORMAT(pc.fecha, '%Y-%m') = ?
+       GROUP BY p.id, p.nombre_completo, u.abreviatura, u.unidad_nombre
+       HAVING unidades > 0.0005 OR monto > 0.004
+       ORDER BY monto DESC, unidades DESC, p.nombre_completo ASC`,
+      [mes]
+    );
+
+    const productos = filas.map((fila) => ({
+      id_producto: Number(fila.id_producto),
+      producto: fila.producto,
+      sku: skuDeProducto(Number(fila.id_producto)),
+      unidad: fila.unidad || '',
+      unidades: redondear(Number(fila.unidades) || 0, 3),
+      monto: redondear(Number(fila.monto) || 0, 2),
+      registros: Number(fila.registros) || 0,
+      ultima_fecha: fila.ultima_fecha || null,
+    }));
+
+    const totales = productos.reduce(
+      (acumulado, item) => {
+        acumulado.unidades = redondear(acumulado.unidades + item.unidades, 3);
+        acumulado.monto = redondear(acumulado.monto + item.monto, 2);
+        acumulado.registros += item.registros;
+        return acumulado;
+      },
+      { unidades: 0, monto: 0, registros: 0 }
+    );
+
+    res.json({
+      mes,
+      etiqueta: etiquetaMesReporte(mes),
+      productos,
+      totales: { ...totales, productos: productos.length },
+    });
+  } catch (error) {
+    console.error('Error al consultar pérdidas por conteo físico:', error);
+    res.status(500).json({ error: 'No se pudieron cargar las pérdidas por conteo: ' + error.message });
   }
 });
 

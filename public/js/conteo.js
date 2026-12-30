@@ -734,7 +734,7 @@ async function abrirModalAplicarConteo() {
   const sobrantes = ajustes.filter((a) => a.ajuste > 0).length;
   const faltantes = ajustes.filter((a) => a.ajuste < 0).length;
   const textoResumen = ajustes.length > 0
-    ? `Se contaron ${totalContados} producto(s). Hay ${ajustes.length} producto(s) con diferencia contra el stock actual: ${sobrantes} sobrante(s) y ${faltantes} faltante(s). Se ajustará el inventario a las cantidades contadas.`
+    ? `Se contaron ${totalContados} producto(s). Hay ${ajustes.length} producto(s) con diferencia contra el stock actual: ${sobrantes} sobrante(s) y ${faltantes} faltante(s). Se ajustará el inventario a las cantidades contadas.${faltantes > 0 ? " Los faltantes se registrarán como pérdida al costo del lote del que se descuenten." : ""}`
     : `Se contaron ${totalContados} producto(s) y no hay diferencias contra el stock actual. Al confirmar se cerrará el conteo sin modificar el inventario.`;
   modalAplicarResumenEl.textContent = textoResumen;
 

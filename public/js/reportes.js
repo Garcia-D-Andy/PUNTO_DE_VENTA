@@ -67,6 +67,7 @@ function moneda(valor) {
 
 function monedaCompacta(valor) {
   const numero = Number(valor) || 0;
+  if (numero < 0) return `-${monedaCompacta(-numero)}`;
   const abs = Math.abs(numero);
   if (abs >= 1000000) return `$${(numero / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
   if (abs >= 1000) return `$${(numero / 1000).toFixed(1).replace(/\.0$/, "")}k`;
@@ -140,9 +141,9 @@ function pintarResumen(datos) {
   const r = datos.resumen;
   const elementos = [];
 
-  const agregar = (etiqueta, valor, nota, destacado = false) => {
+  const agregar = (etiqueta, valor, nota, destacado = false, clase = "") => {
     const caja = document.createElement("div");
-    caja.className = `resumenItem${destacado ? " destacado" : ""}`;
+    caja.className = `resumenItem${destacado ? " destacado" : ""}${clase ? ` ${clase}` : ""}`;
 
     const etiquetaEl = document.createElement("div");
     etiquetaEl.className = "resumenEtiqueta";
@@ -163,9 +164,29 @@ function pintarResumen(datos) {
   agregar(
     "Ganancia bruta",
     moneda(r.ganancia_bruta),
+    "Antes de pérdidas por conteo físico"
+  );
+
+  const perdidasConteo = Number(r.perdidas_conteo) || 0;
+  const perdidasUnidades = Number(r.perdidas_unidades) || 0;
+  const hayPerdidasConteo = perdidasConteo > 0.004 || perdidasUnidades > 0.0005;
+  agregar(
+    "Pérdida por conteo físico",
+    perdidasConteo > 0.004 ? `-${moneda(perdidasConteo)}` : moneda(0),
+    hayPerdidasConteo
+      ? `${perdidasUnidades.toLocaleString("es-MX", { maximumFractionDigits: 3 })} unidad${Math.abs(perdidasUnidades) === 1 ? "" : "es"} faltante${Math.abs(perdidasUnidades) === 1 ? "" : "s"}`
+      : "Sin faltantes en el mes",
+    false,
+    hayPerdidasConteo ? "alerta" : ""
+  );
+
+  agregar(
+    "Ganancia neta",
+    moneda(r.ganancia_neta),
     datos.es_mes_actual
       ? `Al día ${datos.dia_corte} de ${datos.dias_mes}`
-      : `Total de ${datos.etiqueta}`
+      : `Total de ${datos.etiqueta}`,
+    true
   );
 
   if (Number(r.ganancia_servicio) > 0.004) {
@@ -180,8 +201,7 @@ function pintarResumen(datos) {
     agregar(
       "Proyección fin de mes",
       moneda(r.proyeccion_mes),
-      `Promedio ${moneda(r.promedio_diario)}/día`,
-      true
+      `Promedio ${moneda(r.promedio_diario)}/día`
     );
   } else {
     agregar("Promedio diario", moneda(r.promedio_diario), `${datos.dias_mes} días`);
@@ -265,17 +285,21 @@ function dibujarGrafica(datos) {
     .flatMap((p) => [p.acumulado_real, p.acumulado_proyectado])
     .filter((v) => v !== null && v !== undefined);
 
-  let maxValor = valores.length ? Math.max(...valores) : 0;
-  if (!(maxValor > 0)) maxValor = 10;
-  const escala = calcularEscala(maxValor);
-  const yMax = escala.max;
+  const minValor = valores.length ? Math.min(0, ...valores) : 0;
+  let maxValor = valores.length ? Math.max(0, ...valores) : 0;
+  if (maxValor - minValor < 1) maxValor = minValor + 10;
+  const escala = calcularEscala(maxValor - minValor);
+  const pasoY = escala.paso;
+  const yMin = Math.floor(minValor / pasoY) * pasoY;
+  let yMax = Math.ceil(maxValor / pasoY) * pasoY;
+  if (yMax <= yMin) yMax = yMin + pasoY;
 
   const xDeDia = (dia) =>
     dias <= 1
       ? margen.izquierda + anchoPlot / 2
       : margen.izquierda + ((dia - 1) / (dias - 1)) * anchoPlot;
   const yDeValor = (valor) =>
-    margen.arriba + altoPlot - (Math.max(0, valor) / yMax) * altoPlot;
+    margen.arriba + altoPlot - ((valor - yMin) / (yMax - yMin)) * altoPlot;
 
   // Definiciones (gradiente del área)
   const defs = crearSvg("defs");
@@ -294,9 +318,10 @@ function dibujarGrafica(datos) {
   svgGanancias.appendChild(defs);
 
   // Cuadrícula horizontal y etiquetas del eje Y
-  const pasos = Math.max(1, Math.round(yMax / escala.paso));
+  const pasos = Math.max(1, Math.round((yMax - yMin) / pasoY));
   for (let i = 0; i <= pasos; i++) {
-    const valor = Math.min(yMax, i * escala.paso);
+    const valor = yMin + i * pasoY;
+    if (valor > yMax + pasoY * 0.001) break;
     const y = yDeValor(valor);
 
     svgGanancias.appendChild(
@@ -305,8 +330,8 @@ function dibujarGrafica(datos) {
         x2: margen.izquierda + anchoPlot,
         y1: y,
         y2: y,
-        stroke: colorTema("--lineas", 0.2),
-        "stroke-width": i === 0 ? "1.2" : "1",
+        stroke: colorTema("--lineas", Math.abs(valor) < pasoY * 0.001 ? 0.4 : 0.2),
+        "stroke-width": Math.abs(valor) < pasoY * 0.001 ? "1.2" : "1",
       })
     );
 
@@ -374,9 +399,10 @@ function dibujarGrafica(datos) {
   // Área y línea real
   if (puntosReales.length > 0) {
     const rutaReal = crearRuta(puntosReales);
-    const area = `${rutaReal} L ${puntosReales[puntosReales.length - 1].x.toFixed(2)} ${baseY.toFixed(
+    const lineaBase = yDeValor(0);
+    const area = `${rutaReal} L ${puntosReales[puntosReales.length - 1].x.toFixed(2)} ${lineaBase.toFixed(
       2
-    )} L ${puntosReales[0].x.toFixed(2)} ${baseY.toFixed(2)} Z`;
+    )} L ${puntosReales[0].x.toFixed(2)} ${lineaBase.toFixed(2)} Z`;
 
     svgGanancias.appendChild(
       crearSvg("path", {
@@ -562,11 +588,14 @@ function dibujarGrafica(datos) {
       tooltipGanancias.appendChild(fila);
     };
 
+    if (Number(punto.perdidas_dia) > 0.004) {
+      agregarFila("Pérdida por conteo", `-${moneda(punto.perdidas_dia)}`);
+    }
     agregarFila(
       "Ganancia del día",
       punto.ganancia_dia !== null && punto.ganancia_dia !== undefined
         ? moneda(punto.ganancia_dia)
-        : "—"
+        : "-"
     );
     agregarFila("Acumulado real", tieneReal ? moneda(punto.acumulado_real) : "—");
     if (datos.es_mes_actual) {
@@ -624,8 +653,8 @@ async function cargarMes(mes = null) {
     datosActuales = cuerpo;
     poblarSelector(cuerpo);
     subtituloGanancias.textContent = cuerpo.es_mes_actual
-      ? `Acumulado diario y proyección al cierre de ${cuerpo.etiqueta}`
-      : `Ganancias brutas acumuladas de ${cuerpo.etiqueta}`;
+      ? `Ganancia neta acumulada, pérdidas por conteo y proyección al cierre de ${cuerpo.etiqueta}`
+      : `Ganancias netas acumuladas de ${cuerpo.etiqueta}`;
     pintarResumen(cuerpo);
     pintarLeyenda(cuerpo);
     dibujarGrafica(cuerpo);
@@ -1809,9 +1838,13 @@ cargarRankingProductos();
         `${Number(hoy.cantidad_ventas) || 0} venta${Number(hoy.cantidad_ventas) === 1 ? "" : "s"} · Ticket promedio ${monedaTablero(hoy.ticket_promedio)}`
       ),
       crearKpi(
-        "Ganancia de hoy",
+        "Ganancia neta de hoy",
         monedaTablero(hoy.ganancia_total),
-        `Margen ${porcentajeTablero(hoy.margen_porcentaje)} · Incluye servicio ${monedaTablero(hoy.ganancia_servicio)}`
+        `Margen ${porcentajeTablero(hoy.margen_porcentaje)} · Incluye servicio ${monedaTablero(hoy.ganancia_servicio)}${
+          Number(hoy.perdidas_conteo) > 0.004
+            ? ` · Pérdidas ${monedaTablero(hoy.perdidas_conteo)}`
+            : ""
+        }`
       ),
       crearKpi(
         "Ventas del mes",
@@ -1821,7 +1854,11 @@ cargarRankingProductos();
       crearKpi(
         "Margen del mes",
         porcentajeTablero(mes.margen_porcentaje),
-        `Ganancia ${monedaTablero(mes.ganancia_total)} · Vs. mes anterior ${textoVariacion(mesVar.margen_porcentaje, false)}`
+        `Ganancia neta ${monedaTablero(mes.ganancia_total)}${
+          Number(mes.perdidas_conteo) > 0.004
+            ? ` · Pérdidas ${monedaTablero(mes.perdidas_conteo)}`
+            : ""
+        } · Vs. mes anterior ${textoVariacion(mesVar.margen_porcentaje, false)}`
       )
     );
     kpisEl.replaceChildren(fragmento);
@@ -2156,11 +2193,13 @@ cargarRankingProductos();
     filas.push(["Indicador", "Valor"]);
     filas.push(["Ventas netas de hoy", hoy.ventas_netas]);
     filas.push(["Ganancia total de hoy", hoy.ganancia_total]);
+    filas.push(["Pérdida por conteo de hoy", hoy.perdidas_conteo]);
     filas.push(["Margen de hoy (%)", hoy.margen_porcentaje]);
     filas.push(["Cantidad de ventas de hoy", hoy.cantidad_ventas]);
     filas.push(["Ticket promedio de hoy", hoy.ticket_promedio]);
     filas.push(["Ventas netas del mes", mes.actual?.ventas_netas]);
     filas.push(["Ganancia total del mes", mes.actual?.ganancia_total]);
+    filas.push(["Pérdida por conteo del mes", mes.actual?.perdidas_conteo]);
     filas.push(["Margen del mes (%)", mes.actual?.margen_porcentaje]);
     filas.push([]);
     filas.push(["Método de pago", "Hoy", "Este mes"]);
@@ -2191,6 +2230,7 @@ cargarRankingProductos();
       [
         ["Ventas netas", "ventas_netas"],
         ["Ganancia total", "ganancia_total"],
+        ["Pérdida por conteo", "perdidas_conteo"],
         ["Cantidad de ventas", "cantidad_ventas"],
       ].forEach(([etiqueta, clave]) => {
         filas.push([
@@ -2329,9 +2369,9 @@ cargarRankingProductos();
       <h2>Resumen</h2>
       <div class="kpis">
         <div class="kpi"><h4>Ventas de hoy</h4><strong>${escaparHtmlReporte(monedaTablero(hoy.ventas_netas))}</strong><span>${Number(hoy.cantidad_ventas) || 0} ventas · ticket ${escaparHtmlReporte(monedaTablero(hoy.ticket_promedio))}</span></div>
-        <div class="kpi"><h4>Ganancia de hoy</h4><strong>${escaparHtmlReporte(monedaTablero(hoy.ganancia_total))}</strong><span>Margen ${escaparHtmlReporte(porcentajeTablero(hoy.margen_porcentaje))}</span></div>
+        <div class="kpi"><h4>Ganancia neta de hoy</h4><strong>${escaparHtmlReporte(monedaTablero(hoy.ganancia_total))}</strong><span>Margen ${escaparHtmlReporte(porcentajeTablero(hoy.margen_porcentaje))}${Number(hoy.perdidas_conteo) > 0.004 ? ` · Pérdidas ${escaparHtmlReporte(monedaTablero(hoy.perdidas_conteo))}` : ""}</span></div>
         <div class="kpi"><h4>Ventas del mes</h4><strong>${escaparHtmlReporte(monedaTablero(mes.actual?.ventas_netas))}</strong><span>${Number(mes.actual?.cantidad_ventas) || 0} ventas</span></div>
-        <div class="kpi"><h4>Margen del mes</h4><strong>${escaparHtmlReporte(porcentajeTablero(mes.actual?.margen_porcentaje))}</strong><span>Ganancia ${escaparHtmlReporte(monedaTablero(mes.actual?.ganancia_total))}</span></div>
+        <div class="kpi"><h4>Margen del mes</h4><strong>${escaparHtmlReporte(porcentajeTablero(mes.actual?.margen_porcentaje))}</strong><span>Ganancia neta ${escaparHtmlReporte(monedaTablero(mes.actual?.ganancia_total))}${Number(mes.actual?.perdidas_conteo) > 0.004 ? ` · Pérdidas ${escaparHtmlReporte(monedaTablero(mes.actual?.perdidas_conteo))}` : ""}</span></div>
       </div>
       <h2>Métodos de pago</h2>
       <table><thead><tr><th>Método</th><th class="num">Hoy</th><th class="num">Este mes</th></tr></thead><tbody>
@@ -2553,4 +2593,208 @@ cargarRankingProductos();
   cargarTablero();
   cargarComparativaNegocios();
   cargarMermasProducto();
+})();
+
+// ============================================================
+// Pérdidas por conteo físico
+// ============================================================
+(function perdidasConteoReporte() {
+  const cuerpoEl = document.querySelector("#cuerpoPerdidasConteo");
+  const estadoEl = document.querySelector("#estadoPerdidasConteo");
+  const mesInput = document.querySelector("#mesPerdidasConteo");
+  const subtituloEl = document.querySelector("#subtituloPerdidasConteo");
+  const exportarBtn = document.querySelector("#exportarPerdidasCSV");
+  if (!cuerpoEl) return;
+
+  const formatoMoneda = new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const formatoNumero = new Intl.NumberFormat("es-MX", {
+    maximumFractionDigits: 3,
+  });
+
+  let datosPerdidas = null;
+  let peticion = 0;
+
+  function moneda(valor) {
+    return formatoMoneda.format(Number(valor) || 0);
+  }
+
+  function numero(valor) {
+    const n = Number(valor);
+    return Number.isFinite(n) ? formatoNumero.format(n) : "0";
+  }
+
+  function fechaCorta(fechaISO) {
+    if (!fechaISO) return "-";
+    const [anio, mes, dia] = String(fechaISO).slice(0, 10).split("-");
+    return `${dia}/${mes}/${anio}`;
+  }
+
+  function mostrarEstado(texto, esError = false) {
+    if (!estadoEl) return;
+    estadoEl.textContent = texto || "";
+    estadoEl.className = `graficaEstado${esError ? " error" : ""}`;
+  }
+
+  function mesLocalActual() {
+    const ahora = new Date();
+    return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function renderizar(datos) {
+    cuerpoEl.replaceChildren();
+    const productos = Array.isArray(datos?.productos) ? datos.productos : [];
+    if (productos.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "mermasProductoVacio";
+      td.textContent = "No hay pérdidas por faltantes en conteos físicos en este mes.";
+      tr.appendChild(td);
+      cuerpoEl.appendChild(tr);
+    } else {
+      productos.forEach((item) => {
+        const tr = document.createElement("tr");
+        const tdProducto = document.createElement("td");
+        const nombre = document.createElement("strong");
+        nombre.textContent = item.producto || "Producto";
+        tdProducto.appendChild(nombre);
+        if (item.sku) {
+          const sku = document.createElement("span");
+          sku.className = "detalleSecundario";
+          sku.textContent = ` ${item.sku}`;
+          tdProducto.appendChild(sku);
+        }
+        const crearCelda = (texto) => {
+          const td = document.createElement("td");
+          td.className = "columnaNumero";
+          td.textContent = texto;
+          return td;
+        };
+        const tdFecha = document.createElement("td");
+        tdFecha.textContent = fechaCorta(item.ultima_fecha);
+        tr.append(
+          tdProducto,
+          crearCelda(`${numero(item.unidades)} ${item.unidad || ""}`.trim()),
+          crearCelda(moneda(item.monto)),
+          crearCelda(String(Number(item.registros) || 0)),
+          tdFecha
+        );
+        cuerpoEl.appendChild(tr);
+      });
+      if (datos.totales) {
+        const trTotal = document.createElement("tr");
+        trTotal.className = "filaTotalesMermas";
+        const tdTotal = document.createElement("th");
+        tdTotal.scope = "row";
+        tdTotal.textContent = `Totales (${Number(datos.totales.productos) || productos.length} productos)`;
+        const crearCeldaTotal = (texto) => {
+          const td = document.createElement("td");
+          td.className = "columnaNumero";
+          td.textContent = texto;
+          return td;
+        };
+        const tdVacio = document.createElement("td");
+        trTotal.append(
+          tdTotal,
+          crearCeldaTotal(numero(datos.totales.unidades)),
+          crearCeldaTotal(moneda(datos.totales.monto)),
+          crearCeldaTotal(String(Number(datos.totales.registros) || 0)),
+          tdVacio
+        );
+        cuerpoEl.appendChild(trTotal);
+      }
+    }
+    if (subtituloEl) {
+      subtituloEl.textContent = `${datos?.etiqueta || datos?.mes || "Mes"} · Faltantes ajustados en conteos físicos valuados al costo del lote`;
+    }
+    if (mesInput && datos?.mes) mesInput.value = datos.mes;
+    mostrarEstado("");
+  }
+
+  async function cargar(mes = null) {
+    const idPeticion = ++peticion;
+    mostrarEstado("Cargando pérdidas por conteo físico...");
+    try {
+      const parametro = mes ? `?mes=${encodeURIComponent(mes)}` : "";
+      const respuesta = await fetch(`/api/reportes/perdidas-conteo${parametro}`, {
+        cache: "no-store",
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        throw new Error(
+          cuerpo.error || `No se pudieron cargar las pérdidas (HTTP ${respuesta.status}).`
+        );
+      }
+      if (idPeticion !== peticion) return;
+      datosPerdidas = cuerpo;
+      renderizar(cuerpo);
+    } catch (error) {
+      if (idPeticion !== peticion) return;
+      console.error("Error al cargar pérdidas por conteo físico:", error);
+      datosPerdidas = null;
+      cuerpoEl.replaceChildren();
+      mostrarEstado(error.message || "No se pudieron cargar las pérdidas por conteo físico.", true);
+    }
+  }
+
+  function exportarCSV() {
+    if (!datosPerdidas) {
+      mostrarEstado("Espera a que termine de cargar el reporte para exportar.", true);
+      return;
+    }
+    const csvCelda = (valor) => `"${String(valor ?? "").replace(/"/g, '""')}"`;
+    const filas = [
+      ["Pérdidas por conteo físico", document.documentElement.dataset.negocio || "popeye"],
+      ["Mes", datosPerdidas.etiqueta || datosPerdidas.mes],
+      [],
+      ["Producto", "SKU", "Unidades faltantes", "Unidad", "Costo de la pérdida", "Registros", "Último conteo"],
+      ...(datosPerdidas.productos || []).map((item) => [
+        item.producto,
+        item.sku,
+        item.unidades,
+        item.unidad,
+        item.monto,
+        item.registros,
+        item.ultima_fecha,
+      ]),
+    ];
+    if (datosPerdidas.totales) {
+      filas.push([
+        "TOTAL",
+        "",
+        datosPerdidas.totales.unidades,
+        "",
+        datosPerdidas.totales.monto,
+        datosPerdidas.totales.registros,
+        "",
+      ]);
+    }
+    const csv = `\uFEFF${filas.map((fila) => fila.map(csvCelda).join(",")).join("\r\n")}\r\n`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = `perdidas_conteo_${document.documentElement.dataset.negocio || "popeye"}_${datosPerdidas.mes || ""}.csv`;
+    enlace.style.display = "none";
+    document.body.appendChild(enlace);
+    enlace.click();
+    window.setTimeout(() => {
+      enlace.remove();
+      URL.revokeObjectURL(url);
+    }, 500);
+  }
+
+  if (mesInput) {
+    mesInput.value = mesLocalActual();
+    mesInput.addEventListener("change", () => {
+      if (mesInput.value) cargar(mesInput.value);
+    });
+  }
+  exportarBtn?.addEventListener("click", exportarCSV);
+  cargar(mesInput?.value || null);
 })();
