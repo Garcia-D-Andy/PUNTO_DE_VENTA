@@ -785,10 +785,21 @@ function crearItemProducto(p) {
   const filaNombre = document.createElement("div");
   filaNombre.className = "productoNombreFila";
 
+  const nombreBase = String(p.nombre_completo ?? p.nombre ?? "").trim();
+  const contenidoProducto =
+    Number(p.contenido) > 0
+      ? `${formatearUnidades(p.contenido)} ${p.unidad_contenido_abreviatura || p.unidad_contenido || ""}`.trim()
+      : "";
+  const nombreConContenido =
+    contenidoProducto &&
+    !nombreBase.toLowerCase().includes(contenidoProducto.toLowerCase())
+      ? `${nombreBase} ${contenidoProducto}`.trim()
+      : nombreBase;
+
   const nombre = document.createElement("h3");
   nombre.className = "productoNombre";
-  nombre.textContent = p.nombre_completo ?? p.nombre;
-  nombre.title = nombre.textContent;
+  nombre.textContent = nombreConContenido;
+  nombre.title = nombreConContenido;
 
   const sku = document.createElement("span");
   sku.className = "productoSku";
@@ -801,10 +812,7 @@ function crearItemProducto(p) {
   const partesMeta = [];
   if (p.marca_nombre) partesMeta.push(p.marca_nombre);
   if (p.categoria) partesMeta.push(p.categoria);
-  if (Number(p.contenido) > 0) {
-    const unidadContenido = p.unidad_contenido_abreviatura || p.unidad_contenido || "";
-    partesMeta.push(`${formatearUnidades(p.contenido)} ${unidadContenido}`.trim());
-  }
+  if (contenidoProducto) partesMeta.push(contenidoProducto);
   if (!Number(p.activo)) partesMeta.push("Inactivo");
   meta.textContent = partesMeta.join(" · ") || "Sin marca";
   meta.title = meta.textContent;
