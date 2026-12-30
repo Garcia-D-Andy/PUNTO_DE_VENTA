@@ -128,7 +128,6 @@ const lotesProductoMiniatura = document.querySelector("#lotesProductoMiniatura")
 const lotesProductoNombre = document.querySelector("#lotesProductoNombre");
 const lotesProductoDetalle = document.querySelector("#lotesProductoDetalle");
 const lotesProductoResultado = document.querySelector("#lotesProductoResultado");
-const btnImprimirLotesProducto = document.querySelector("#imprimirLotesProducto");
 
 // Estado
 let productos = [];
@@ -1908,7 +1907,6 @@ function limpiarLotesProducto() {
   lotesProductoMiniatura.replaceChildren();
   lotesProductoNombre.textContent = "";
   lotesProductoDetalle.textContent = "";
-  btnImprimirLotesProducto.disabled = true;
   mostrarEstadoLotes("Elige un producto para consultar sus lotes.");
 }
 
@@ -1937,7 +1935,6 @@ async function cargarLotesProducto(idProducto) {
 
   lotesProductoActual = null;
   lotesProductoInfo.hidden = true;
-  btnImprimirLotesProducto.disabled = true;
   mostrarEstadoLotes("Cargando lotes...", "lotesCargando");
 
   try {
@@ -1962,7 +1959,6 @@ async function cargarLotesProducto(idProducto) {
       error.message || "No se pudieron consultar los lotes del producto.",
       "lotesError"
     );
-    btnImprimirLotesProducto.disabled = true;
   }
 }
 
@@ -1982,7 +1978,6 @@ function renderizarLotesProducto(datos) {
 
   if (lotes.length === 0) {
     mostrarEstadoLotes("Sin lotes con existencia para este producto.");
-    btnImprimirLotesProducto.disabled = true;
     return;
   }
 
@@ -2058,7 +2053,6 @@ function renderizarLotesProducto(datos) {
 
   tabla.append(thead, tbody);
   lotesProductoResultado.replaceChildren(tabla);
-  btnImprimirLotesProducto.disabled = false;
 }
 
 function construirContenidoImpresionLotes({ producto, lotes, individual = false }) {
@@ -2190,7 +2184,6 @@ btnCancelarLotesProducto.addEventListener("click", cerrarModalLotesProducto);
 selectLotesProducto.addEventListener("change", () => {
   cargarLotesProducto(selectLotesProducto.value);
 });
-btnImprimirLotesProducto.addEventListener("click", () => imprimirLotesProducto());
 
 botonGenerarLoteCompra.addEventListener("click", () => {
   limpiarMensajeForm();
