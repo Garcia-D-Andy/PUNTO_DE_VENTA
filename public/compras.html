@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Compras y gastos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/compras.css" />
+    <link rel="stylesheet" href="css/compras.css?v=20261229-selector-producto" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -181,12 +181,48 @@
           <form id="formMovimiento" class="formMovimiento" novalidate>
             <!-- ---------- Compra ---------- -->
             <section id="seccionCompra" class="formSeccionMovimiento">
-              <label>
-                Producto *
-                <select id="compraProducto" name="producto">
+              <div class="selectorProducto" id="selectorProducto">
+                <span class="selectorProductoEtiqueta" id="etiquetaCompraProducto">Producto *</span>
+                <button
+                  type="button"
+                  class="selectorProductoBoton"
+                  id="compraProductoBoton"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="compraProductoOpciones"
+                  aria-labelledby="etiquetaCompraProducto compraProductoNombre"
+                >
+                  <span class="selectorProductoMiniatura" id="compraProductoMiniatura" aria-hidden="true"></span>
+                  <span class="selectorProductoResumen">
+                    <span class="selectorProductoNombre" id="compraProductoNombre">Elige un producto</span>
+                    <span class="selectorProductoDetalle" id="compraProductoDetalle"></span>
+                  </span>
+                  <span class="selectorProductoFlecha" aria-hidden="true"></span>
+                </button>
+                <div class="selectorProductoMenu" id="compraProductoMenu" hidden>
+                  <input
+                    type="search"
+                    class="selectorProductoBusqueda"
+                    id="compraProductoBusqueda"
+                    placeholder="Buscar producto"
+                    autocomplete="off"
+                    aria-label="Buscar producto"
+                    aria-controls="compraProductoOpciones"
+                  />
+                  <div
+                    class="selectorProductoOpciones"
+                    id="compraProductoOpciones"
+                    role="listbox"
+                    aria-labelledby="etiquetaCompraProducto"
+                  ></div>
+                  <div class="selectorProductoVacio" id="compraProductoVacio" hidden>
+                    Sin productos que coincidan.
+                  </div>
+                </div>
+                <select id="compraProducto" name="producto" hidden>
                   <option value="">Elige un producto</option>
                 </select>
-              </label>
+              </div>
 
               <div class="referenciaProducto" id="referenciaProducto" hidden></div>
 
@@ -303,7 +339,7 @@
 
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
-    <script src="js/compras.js?v=20261227-lista-compras"></script>
+    <script src="js/compras.js?v=20261229-selector-producto"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

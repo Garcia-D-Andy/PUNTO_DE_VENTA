@@ -421,6 +421,199 @@ body.modalAbierto {
   cursor: not-allowed;
 }
 
+/* Selector visual de producto (foto, nombre y contenido) */
+.selectorProducto {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.selectorProductoEtiqueta {
+  font-size: 0.82rem;
+  color: var(--colorOscuro);
+}
+
+.selectorProductoBoton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  padding: 7px 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selectorProductoBoton:hover {
+  border-color: var(--colorOscuro);
+}
+
+.selectorProductoBoton:focus-visible,
+.selectorProductoBoton[aria-expanded="true"] {
+  outline: 2px solid rgba(var(--lineasRgb), 0.25);
+  border-color: var(--colorOscuro);
+}
+
+.selectorProductoMiniatura {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-radius: 8px;
+  background-color: var(--primary);
+}
+
+.selectorProductoImagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.selectorProductoResumen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.selectorProductoNombre {
+  overflow: hidden;
+  font-size: 0.94rem;
+  font-weight: bold;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectorProducto:not(.conSeleccion) .selectorProductoNombre {
+  font-weight: normal;
+  opacity: 0.72;
+}
+
+.selectorProductoDetalle {
+  overflow: hidden;
+  font-size: 0.76rem;
+  line-height: 1.2;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectorProductoDetalle:empty {
+  display: none;
+}
+
+.selectorProductoFlecha {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.selectorProducto.abierto .selectorProductoFlecha {
+  transform: translate(-1px, -1px) rotate(-135deg);
+}
+
+.selectorProductoMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--primary);
+  box-shadow: 0 12px 28px rgba(var(--sombraRgb), 0.28);
+}
+
+.selectorProductoOpciones {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.selectorProductoOpcion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selectorProductoOpcion:hover,
+.selectorProductoOpcion:focus-visible {
+  border-color: rgba(var(--lineasRgb), 0.45);
+  background-color: var(--secundary);
+  outline: none;
+}
+
+.selectorProductoOpcion[aria-selected="true"] {
+  border-color: var(--lineas);
+  background-color: var(--secundary);
+}
+
+.selectorProductoOpcion .selectorProductoMiniatura {
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
+}
+
+.selectorProductoCheck {
+  flex-shrink: 0;
+  width: 18px;
+  font-weight: bold;
+  text-align: center;
+  visibility: hidden;
+}
+
+.selectorProductoOpcion[aria-selected="true"] .selectorProductoCheck {
+  visibility: visible;
+}
+
+.selectorProductoVacio {
+  padding: 12px 8px;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0.72;
+}
+
 .filaCampos {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

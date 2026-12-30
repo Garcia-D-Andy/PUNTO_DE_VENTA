@@ -37,6 +37,15 @@ const subtituloModal = document.querySelector("#subtituloMovimiento");
 // Compra
 const seccionCompra = document.querySelector("#seccionCompra");
 const selectProducto = document.querySelector("#compraProducto");
+const selectorProducto = document.querySelector("#selectorProducto");
+const botonProducto = document.querySelector("#compraProductoBoton");
+const miniaturaProducto = document.querySelector("#compraProductoMiniatura");
+const nombreProductoSeleccionado = document.querySelector("#compraProductoNombre");
+const detalleProductoSeleccionado = document.querySelector("#compraProductoDetalle");
+const menuProducto = document.querySelector("#compraProductoMenu");
+const busquedaProducto = document.querySelector("#compraProductoBusqueda");
+const opcionesProducto = document.querySelector("#compraProductoOpciones");
+const vacioProducto = document.querySelector("#compraProductoVacio");
 const referenciaProducto = document.querySelector("#referenciaProducto");
 const avisoCompraSinStock = document.querySelector("#avisoCompraSinStock");
 const inputCantidad = document.querySelector("#compraCantidad");
@@ -65,6 +74,7 @@ const btnCancelar = document.querySelector("#cancelarMovimiento");
 
 // Estado
 let productos = [];
+let productosCompraOrdenados = [];
 let usuarios = [];
 let registros = [];
 let tipoMovimiento = "compra";
@@ -456,7 +466,198 @@ function llenarUsuarios() {
   }
 }
 
+function nombreProductoConContenido(producto) {
+  const nombreBase = String(producto?.nombre_completo ?? producto?.nombre ?? "").trim();
+  const contenido = Number(producto?.contenido);
+  const unidad = String(
+    producto?.unidad_contenido_abreviatura || producto?.unidad_contenido || ""
+  ).trim();
+  const contenidoTexto =
+    Number.isFinite(contenido) && contenido > 0 && unidad
+      ? `${formatearUnidades(contenido)} ${unidad}`.trim()
+      : "";
+  if (
+    contenidoTexto &&
+    !nombreBase.toLowerCase().includes(contenidoTexto.toLowerCase())
+  ) {
+    return `${nombreBase} ${contenidoTexto}`.trim();
+  }
+  return nombreBase;
+}
+
+function detalleProductoCompra(producto) {
+  const partes = [];
+  if (producto?.sku) partes.push(producto.sku);
+  if (Number(producto?.maneja_stock) === 0) partes.push("Sin control de stock");
+  return partes.join(" · ");
+}
+
+function imagenProductoCompra(producto) {
+  return (
+    producto?.imagen_url ||
+    (Array.isArray(producto?.presentaciones)
+      ? producto.presentaciones.find((pr) => pr?.imagen_url)?.imagen_url
+      : "") ||
+    (Array.isArray(producto?.variantes)
+      ? producto.variantes.find((variante) => variante?.imagen_url)?.imagen_url
+      : "") ||
+    IMAGEN_RESPALDO
+  );
+}
+
+function crearMiniaturaProducto(producto) {
+  const img = document.createElement("img");
+  img.className = "selectorProductoImagen";
+  img.src = imagenProductoCompra(producto);
+  img.alt = "";
+  img.loading = "lazy";
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = IMAGEN_RESPALDO;
+  };
+  return img;
+}
+
+function textoBusquedaProducto(producto) {
+  const partes = [
+    nombreProductoConContenido(producto),
+    producto?.sku,
+    producto?.marca_nombre,
+    producto?.categoria,
+  ];
+  (producto?.presentaciones ?? []).forEach((pr) => {
+    partes.push(pr?.nombre, pr?.codigo_barras);
+  });
+  (producto?.variantes ?? []).forEach((variante) => {
+    partes.push(variante?.nombre);
+    (variante?.codigos ?? []).forEach((codigo) => partes.push(codigo?.codigo_barras));
+  });
+  return String(partes.filter(Boolean).join(" "))
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function crearOpcionProducto(producto) {
+  const opcion = document.createElement("button");
+  opcion.type = "button";
+  opcion.className = "selectorProductoOpcion";
+  opcion.setAttribute("role", "option");
+  opcion.dataset.idProducto = String(producto.id);
+  opcion.dataset.busqueda = textoBusquedaProducto(producto);
+  opcion.setAttribute("aria-selected", "false");
+
+  const miniatura = document.createElement("span");
+  miniatura.className = "selectorProductoMiniatura";
+  miniatura.setAttribute("aria-hidden", "true");
+  miniatura.appendChild(crearMiniaturaProducto(producto));
+
+  const resumen = document.createElement("span");
+  resumen.className = "selectorProductoResumen";
+
+  const nombre = document.createElement("span");
+  nombre.className = "selectorProductoNombre";
+  nombre.textContent = nombreProductoConContenido(producto);
+
+  const detalle = document.createElement("span");
+  detalle.className = "selectorProductoDetalle";
+  detalle.textContent = detalleProductoCompra(producto);
+
+  resumen.append(nombre, detalle);
+
+  const check = document.createElement("span");
+  check.className = "selectorProductoCheck";
+  check.setAttribute("aria-hidden", "true");
+  check.textContent = "✓";
+
+  opcion.append(miniatura, resumen, check);
+  return opcion;
+}
+
+function actualizarSelectorProducto() {
+  miniaturaProducto.replaceChildren(crearMiniaturaProducto(productoActual));
+
+  if (!productoActual) {
+    nombreProductoSeleccionado.textContent = "Elige un producto";
+    detalleProductoSeleccionado.textContent = "";
+    selectorProducto.classList.remove("conSeleccion");
+  } else {
+    nombreProductoSeleccionado.textContent = nombreProductoConContenido(productoActual);
+    detalleProductoSeleccionado.textContent = detalleProductoCompra(productoActual);
+    selectorProducto.classList.add("conSeleccion");
+  }
+
+  opcionesProducto.querySelectorAll(".selectorProductoOpcion").forEach((opcion) => {
+    const activa =
+      productoActual && opcion.dataset.idProducto === String(productoActual.id);
+    opcion.setAttribute("aria-selected", activa ? "true" : "false");
+  });
+}
+
+function opcionesProductoVisibles() {
+  return [...opcionesProducto.querySelectorAll(".selectorProductoOpcion")].filter(
+    (opcion) => !opcion.hidden
+  );
+}
+
+function filtrarOpcionesProducto() {
+  const consulta = String(busquedaProducto.value ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  let visibles = 0;
+
+  opcionesProducto.querySelectorAll(".selectorProductoOpcion").forEach((opcion) => {
+    const coincide = !consulta || opcion.dataset.busqueda.includes(consulta);
+    opcion.hidden = !coincide;
+    if (coincide) visibles += 1;
+  });
+
+  vacioProducto.hidden = visibles > 0;
+}
+
+function abrirSelectorProducto() {
+  if (!menuProducto.hidden) return;
+  menuProducto.hidden = false;
+  botonProducto.setAttribute("aria-expanded", "true");
+  selectorProducto.classList.add("abierto");
+  busquedaProducto.value = "";
+  filtrarOpcionesProducto();
+
+  const seleccionada = opcionesProducto.querySelector(
+    '.selectorProductoOpcion[aria-selected="true"]'
+  );
+  if (seleccionada) seleccionada.scrollIntoView({ block: "nearest" });
+  try {
+    busquedaProducto.focus({ preventScroll: true });
+  } catch (error) {
+    busquedaProducto.focus();
+  }
+}
+
+function cerrarSelectorProducto({ enfocarBoton = false } = {}) {
+  if (menuProducto.hidden) return;
+  menuProducto.hidden = true;
+  botonProducto.setAttribute("aria-expanded", "false");
+  selectorProducto.classList.remove("abierto");
+  if (enfocarBoton) {
+    try {
+      botonProducto.focus({ preventScroll: true });
+    } catch (error) {
+      botonProducto.focus();
+    }
+  }
+}
+
+function elegirProducto(idProducto) {
+  selectProducto.value = String(idProducto ?? "");
+  seleccionarProducto(selectProducto.value);
+  cerrarSelectorProducto({ enfocarBoton: true });
+}
+
 function llenarProductos() {
+  const valorPrevio = selectProducto.value;
   selectProducto.replaceChildren();
 
   const placeholder = document.createElement("option");
@@ -465,7 +666,7 @@ function llenarProductos() {
   selectProducto.appendChild(placeholder);
 
   // Solo productos activos: los dados de baja no se pueden comprar.
-  const ordenados = productos
+  productosCompraOrdenados = productos
     .filter((producto) => Number(producto.activo) !== 0)
     .sort((a, b) =>
       String(a.nombre_completo ?? a.nombre ?? "").localeCompare(
@@ -475,15 +676,40 @@ function llenarProductos() {
       )
     );
 
-  ordenados.forEach((producto) => {
+  const fragmentoOpciones = document.createDocumentFragment();
+
+  productosCompraOrdenados.forEach((producto) => {
     const opcion = document.createElement("option");
     opcion.value = String(producto.id);
     const sinStock = Number(producto.maneja_stock) === 0;
-    opcion.textContent = `${producto.nombre_completo ?? producto.nombre} · ${producto.sku}${
-      sinStock ? " · Sin control de stock (no afecta inventario)" : ""
+    opcion.textContent = `${nombreProductoConContenido(producto)} — ${producto.sku}${
+      sinStock ? " — Sin control de stock (no afecta inventario)" : ""
     }`;
     selectProducto.appendChild(opcion);
+
+    fragmentoOpciones.appendChild(crearOpcionProducto(producto));
   });
+
+  opcionesProducto.replaceChildren(fragmentoOpciones);
+
+  if (
+    valorPrevio &&
+    productosCompraOrdenados.some((producto) => String(producto.id) === valorPrevio)
+  ) {
+    selectProducto.value = valorPrevio;
+  } else {
+    selectProducto.value = "";
+  }
+
+  if (productoActual) {
+    productoActual =
+      productos.find((producto) => String(producto.id) === String(productoActual.id)) ??
+      null;
+  }
+  if (!selectProducto.value) productoActual = null;
+
+  actualizarSelectorProducto();
+  filtrarOpcionesProducto();
 }
 
 async function cargarDatosFormulario() {
@@ -542,6 +768,7 @@ function restablecerBotonGuardar() {
 }
 
 function cerrarModal() {
+  cerrarSelectorProducto();
   modal.hidden = true;
   document.body.classList.remove("modalAbierto");
   productoActual = null;
@@ -571,10 +798,13 @@ function cambiarTipo(tipo) {
 
 function reiniciarFormulario() {
   formMovimiento.reset();
+  cerrarSelectorProducto();
+  busquedaProducto.value = "";
 
   // Compra
   selectProducto.value = "";
   productoActual = null;
+  actualizarSelectorProducto();
   costoAnterior = 0;
   referenciaProducto.hidden = true;
   referenciaProducto.replaceChildren();
@@ -607,7 +837,7 @@ function abrirModal() {
   cambiarTipo("compra");
   limpiarMensajeForm();
   mostrarModal();
-  window.enfocarCampoAutomatico?.(selectProducto);
+  window.enfocarCampoAutomatico?.(botonProducto);
 }
 
 // ------------------------------------------------------------
@@ -735,6 +965,10 @@ function seleccionarProducto(idProducto) {
   limpiarMensajeForm();
   productoActual =
     productos.find((producto) => String(producto.id) === String(idProducto)) ?? null;
+  if (selectProducto.value !== String(idProducto ?? "")) {
+    selectProducto.value = productoActual ? String(productoActual.id) : "";
+  }
+  actualizarSelectorProducto();
 
   if (!productoActual) {
     costoAnterior = 0;
@@ -983,11 +1217,84 @@ modal.addEventListener("click", (evento) => {
 });
 
 document.addEventListener("keydown", (evento) => {
-  if (evento.key === "Escape" && !modal.hidden) cerrarModal();
+  if (evento.key !== "Escape" || modal.hidden) return;
+  if (!menuProducto.hidden) {
+    cerrarSelectorProducto({ enfocarBoton: true });
+    return;
+  }
+  cerrarModal();
+});
+
+document.addEventListener("click", (evento) => {
+  if (menuProducto.hidden) return;
+  if (!selectorProducto.contains(evento.target)) cerrarSelectorProducto();
 });
 
 opcionesTipo.forEach((boton) => {
   boton.addEventListener("click", () => cambiarTipo(boton.dataset.tipo));
+});
+
+botonProducto.addEventListener("click", () => {
+  if (menuProducto.hidden) abrirSelectorProducto();
+  else cerrarSelectorProducto();
+});
+
+botonProducto.addEventListener("keydown", (evento) => {
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    abrirSelectorProducto();
+  }
+});
+
+busquedaProducto.addEventListener("input", filtrarOpcionesProducto);
+
+busquedaProducto.addEventListener("keydown", (evento) => {
+  const visibles = opcionesProductoVisibles();
+  if (evento.key === "Escape") {
+    evento.preventDefault();
+    evento.stopPropagation();
+    cerrarSelectorProducto({ enfocarBoton: true });
+  } else if (evento.key === "ArrowDown") {
+    evento.preventDefault();
+    visibles[0]?.focus();
+  } else if (evento.key === "ArrowUp") {
+    evento.preventDefault();
+    visibles[visibles.length - 1]?.focus();
+  } else if (evento.key === "Enter") {
+    evento.preventDefault();
+    visibles[0]?.click();
+  }
+});
+
+opcionesProducto.addEventListener("click", (evento) => {
+  const opcion = evento.target.closest(".selectorProductoOpcion");
+  if (!opcion) return;
+  elegirProducto(opcion.dataset.idProducto);
+});
+
+opcionesProducto.addEventListener("keydown", (evento) => {
+  const opcion = evento.target.closest(".selectorProductoOpcion");
+  if (evento.key === "Escape") {
+    evento.preventDefault();
+    evento.stopPropagation();
+    cerrarSelectorProducto({ enfocarBoton: true });
+    return;
+  }
+  if (!opcion) return;
+  const visibles = opcionesProductoVisibles();
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    const indice = visibles.indexOf(opcion);
+    const paso = evento.key === "ArrowDown" ? 1 : -1;
+    const siguiente = visibles[(indice + paso + visibles.length) % visibles.length];
+    siguiente?.focus();
+  } else if (evento.key === "Home") {
+    evento.preventDefault();
+    visibles[0]?.focus();
+  } else if (evento.key === "End") {
+    evento.preventDefault();
+    visibles[visibles.length - 1]?.focus();
+  }
 });
 
 selectProducto.addEventListener("change", () => seleccionarProducto(selectProducto.value));
