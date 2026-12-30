@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Compras y gastos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/compras.css?v=20261229-precios-pago" />
+    <link rel="stylesheet" href="css/compras.css?v=20261230-lotes-imprimir" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -76,6 +76,14 @@
                 <span class="resumenChip" id="resumenCompras">Compras: $0.00</span>
                 <span class="resumenChip" id="resumenGastos">Gastos: $0.00</span>
               </div>
+              <button
+                type="button"
+                class="botonLotesProducto"
+                id="abrirLotesProducto"
+                title="Consultar e imprimir lotes por producto"
+              >
+                Lotes
+              </button>
               <button type="button" class="botonAgregarMovimiento" id="abrirAgregarMovimiento">
                 <span class="masIcono" aria-hidden="true">+</span> Agregar gasto o compra
               </button>
@@ -264,13 +272,23 @@
               <div class="filaCampos">
                 <label>
                   Número de lote
-                  <input
-                    type="text"
-                    id="compraCodigoLote"
-                    maxlength="64"
-                    autocomplete="off"
-                    placeholder="Ej. L-2026-01"
-                  />
+                  <span class="campoConBoton">
+                    <input
+                      type="text"
+                      id="compraCodigoLote"
+                      maxlength="64"
+                      autocomplete="off"
+                      placeholder="Ej. L-2026-01"
+                    />
+                    <button
+                      type="button"
+                      class="botonGenerarLote"
+                      id="generarLoteCompra"
+                      title="Generar número de lote"
+                    >
+                      Generar
+                    </button>
+                  </span>
                 </label>
                 <label id="campoCaducidadCompra">
                   Fecha de caducidad
@@ -364,6 +382,66 @@
     </div>
 
     <!-- ============================================================
+         Ventana flotante: consulta e impresión de lotes por producto
+         ============================================================ -->
+    <div class="modalFondo" id="modalLotesProducto" hidden>
+      <div
+        class="modalVentana modalVentanaLotes"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloLotesProducto"
+      >
+        <div class="movimientoScroll">
+          <div class="modalHeaderFila">
+            <div>
+              <h2 id="tituloLotesProducto">Lotes por producto</h2>
+              <p id="subtituloLotesProducto">
+                Elige un producto para consultar sus lotes y fechas de caducidad.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalLotesProducto"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="formMovimiento lotesFormulario">
+            <label>
+              Producto
+              <select id="lotesProductoSelect">
+                <option value="">Elige un producto</option>
+              </select>
+            </label>
+
+            <div class="productoEdicion" id="lotesProductoInfo" hidden>
+              <span class="selectorProductoMiniatura" id="lotesProductoMiniatura" aria-hidden="true"></span>
+              <span class="selectorProductoResumen">
+                <span class="selectorProductoNombre" id="lotesProductoNombre"></span>
+                <span class="selectorProductoDetalle" id="lotesProductoDetalle"></span>
+              </span>
+            </div>
+
+            <div class="lotesProductoResultado" id="lotesProductoResultado">
+              <p class="lotesVacio">Elige un producto para consultar sus lotes.</p>
+            </div>
+          </div>
+
+          <div class="formBotones lotesBotones">
+            <button type="button" class="botonSecundario" id="cancelarLotesProducto">Cerrar</button>
+            <button type="button" class="botonPrimario" id="imprimirLotesProducto" disabled>
+              Imprimir hoja carta
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
          Ventana flotante: editar compra
          ============================================================ -->
     <div class="modalFondo" id="modalEditarCompra" hidden>
@@ -433,13 +511,23 @@
               <div class="filaCampos">
                 <label>
                   Número de lote
-                  <input
-                    type="text"
-                    id="editarCompraCodigoLote"
-                    maxlength="64"
-                    autocomplete="off"
-                    placeholder="Ej. L-2026-01"
-                  />
+                  <span class="campoConBoton">
+                    <input
+                      type="text"
+                      id="editarCompraCodigoLote"
+                      maxlength="64"
+                      autocomplete="off"
+                      placeholder="Ej. L-2026-01"
+                    />
+                    <button
+                      type="button"
+                      class="botonGenerarLote"
+                      id="generarLoteEditarCompra"
+                      title="Generar número de lote"
+                    >
+                      Generar
+                    </button>
+                  </span>
                 </label>
                 <label id="campoCaducidadEditarCompra">
                   Fecha de caducidad
@@ -519,7 +607,7 @@
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261229-orden-menu"></script>
     <script src="js/notificaciones.js?v=20261229-6"></script>
-    <script src="js/compras.js?v=20261230-sin-caducidad"></script>
+    <script src="js/compras.js?v=20261230-lotes-imprimir"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

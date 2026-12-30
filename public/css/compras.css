@@ -878,6 +878,138 @@ body.modalAbierto {
   max-width: 280px;
 }
 
+/* Botón de consulta e impresión de lotes en el encabezado */
+.botonLotesProducto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 2px solid var(--colorOscuro);
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+
+.botonLotesProducto:hover {
+  background-color: var(--secundary);
+}
+
+/* Campo de número de lote con botón para generarlo */
+.campoConBoton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.campoConBoton input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.botonGenerarLote {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.botonGenerarLote:hover:not(:disabled) {
+  border-color: var(--colorOscuro);
+  background-color: var(--secundary);
+}
+
+.botonGenerarLote:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Ventana de lotes por producto */
+.modalVentanaLotes {
+  width: min(780px, 100%);
+}
+
+.lotesFormulario {
+  margin-top: 14px;
+}
+
+.lotesProductoResultado {
+  max-height: 340px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--secundary);
+}
+
+.lotesVacio,
+.lotesCargando,
+.lotesError {
+  margin: 0;
+  padding: 16px 8px;
+  font-size: 0.86rem;
+  text-align: center;
+  opacity: 0.78;
+}
+
+.lotesError {
+  color: var(--peligroTexto);
+  opacity: 1;
+}
+
+.tablaLotesProducto {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--colorOscuro);
+  font-size: 0.84rem;
+}
+
+.tablaLotesProducto th,
+.tablaLotesProducto td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(var(--lineasRgb), 0.35);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tablaLotesProducto th {
+  position: sticky;
+  top: 0;
+  background-color: var(--primary);
+  font-size: 0.74rem;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.tablaLotesProducto tr:last-child td {
+  border-bottom: none;
+}
+
+.tablaLotesProducto .loteCodigo {
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.tablaLotesProducto .loteCaducado {
+  color: var(--peligroTexto);
+  font-weight: bold;
+}
+
+.lotesBotones {
+  margin-top: 14px;
+}
+
 /* Botones y mensajes del formulario */
 .botonSecundario,
 .botonPrimario,

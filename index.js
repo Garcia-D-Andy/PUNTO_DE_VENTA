@@ -856,6 +856,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/productos' || ruta.startsWith('/api/productos/')) {
     return metodo === 'GET' ? ['productos', 'compras'] : ['productos'];
   }
+  if (ruta === '/api/lotes/siguiente-codigo') return ['productos', 'compras'];
   if (ruta === '/api/unidades' || ruta.startsWith('/api/unidades/')) return ['productos'];
   if (ruta === '/api/marcas' || ruta.startsWith('/api/marcas/')) return ['productos'];
   if (ruta === '/api/envases' || ruta.startsWith('/api/envases/')) return ['productos'];
@@ -13191,6 +13192,131 @@ function validarConfigAlertasEntrada(datos = {}) {
     },
   };
 }
+
+// Genera un número de lote único para una compra nueva.
+app.get('/api/lotes/siguiente-codigo', async (req, res) => {
+  try {
+    const ahora = new Date();
+    const fecha = `${ahora.getFullYear()}${String(ahora.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}${String(ahora.getDate()).padStart(2, '0')}`;
+    const prefijo = `L-${fecha}-`;
+    const [filas] = await pool.query(
+      'SELECT codigo_lote FROM lotes WHERE codigo_lote LIKE ?',
+      [`${prefijo}%`]
+    );
+    const patron = new RegExp(`^${prefijo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`, 'i');
+    let maximo = 0;
+    const usados = new Set();
+    for (const fila of filas) {
+      const codigo = String(fila.codigo_lote || '').trim();
+      if (!codigo) continue;
+      usados.add(codigo.toUpperCase());
+      const coincidencia = codigo.match(patron);
+      if (coincidencia) maximo = Math.max(maximo, Number(coincidencia[1]) || 0);
+    }
+
+    let consecutivo = maximo + 1;
+    let codigo = `${prefijo}${String(consecutivo).padStart(3, '0')}`;
+    while (usados.has(codigo.toUpperCase())) {
+      consecutivo += 1;
+      codigo = `${prefijo}${String(consecutivo).padStart(3, '0')}`;
+    }
+    // Verificación final contra la base para evitar repetidos con códigos manuales.
+    let existe = true;
+    while (existe) {
+      const [filasExiste] = await pool.query(
+        'SELECT id FROM lotes WHERE codigo_lote = ? LIMIT 1',
+        [codigo]
+      );
+      existe = filasExiste.length > 0;
+      if (existe) {
+        consecutivo += 1;
+        codigo = `${prefijo}${String(consecutivo).padStart(3, '0')}`;
+      }
+    }
+
+    res.json({ codigo_lote: codigo });
+  } catch (error) {
+    console.error('Error al generar número de lote:', error);
+    res.status(500).json({ error: 'No se pudo generar el número de lote: ' + error.message });
+  }
+});
+
+// Consulta los lotes con existencia de un producto (para consulta e impresión).
+app.get('/api/productos/:id/lotes', async (req, res) => {
+  const idProducto = aEnteroPositivo(req.params.id);
+  if (idProducto === null) {
+    return res.status(400).json({ error: 'El producto indicado no es válido.' });
+  }
+  try {
+    const [productos] = await pool.query(
+      `SELECT
+         p.id, p.nombre, p.sabor, p.nombre_completo, p.contenido,
+         p.maneja_stock, p.maneja_caducidad, p.imagen_url,
+         uc.abreviatura AS unidad_contenido_abreviatura,
+         uc.unidad_nombre AS unidad_contenido,
+         ub.abreviatura AS unidad_base_abreviatura
+       FROM productos p
+       LEFT JOIN unidad uc ON uc.id = p.id_unidad_contenido
+       LEFT JOIN unidad ub ON ub.id = p.id_unidad_base
+       WHERE p.id = ?
+       LIMIT 1`,
+      [idProducto]
+    );
+    if (productos.length === 0) {
+      return res.status(404).json({ error: 'El producto indicado no existe.' });
+    }
+    const producto = productos[0];
+    const [filasLotes] = await pool.query(
+      `SELECT
+         l.id, l.codigo_lote, l.proveedor,
+         DATE_FORMAT(l.fecha_compra, '%Y-%m-%d') AS fecha_compra,
+         DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
+         l.cantidad_inicial, l.cantidad_disponible, l.estado,
+         (l.estado = 'disponible' AND (l.fecha_caducidad IS NULL OR l.fecha_caducidad >= CURDATE())) AS vigente
+       FROM lotes l
+       WHERE l.id_producto = ? AND l.cantidad_disponible > 0
+       ORDER BY (l.fecha_caducidad IS NULL) ASC, l.fecha_caducidad ASC, l.id ASC`,
+      [idProducto]
+    );
+
+    res.json({
+      producto: {
+        id: Number(producto.id),
+        nombre: producto.nombre,
+        sabor: producto.sabor ?? null,
+        nombre_completo: producto.nombre_completo ?? producto.nombre,
+        sku: skuDeProducto(producto.id),
+        contenido: producto.contenido,
+        unidad_contenido: producto.unidad_contenido ?? null,
+        unidad_contenido_abreviatura: producto.unidad_contenido_abreviatura ?? null,
+        unidad_base_abreviatura: producto.unidad_base_abreviatura ?? null,
+        imagen_url: producto.imagen_url ?? null,
+        maneja_stock: Number(producto.maneja_stock) === 1,
+        maneja_caducidad:
+          producto.maneja_caducidad === null || producto.maneja_caducidad === undefined
+            ? true
+            : Number(producto.maneja_caducidad) !== 0,
+      },
+      lotes: filasLotes.map((lote) => ({
+        id: Number(lote.id),
+        codigo_lote: lote.codigo_lote ?? null,
+        proveedor: lote.proveedor ?? null,
+        fecha_compra: lote.fecha_compra ?? null,
+        fecha_caducidad: lote.fecha_caducidad ?? null,
+        cantidad_inicial: Number(lote.cantidad_inicial) || 0,
+        cantidad_disponible: Number(lote.cantidad_disponible) || 0,
+        estado: lote.estado,
+        vigente: Number(lote.vigente) === 1,
+      })),
+    });
+  } catch (error) {
+    console.error('Error al consultar lotes del producto:', error);
+    res.status(500).json({ error: 'No se pudieron consultar los lotes: ' + error.message });
+  }
+});
 
 // ============================================================
 // Alertas para la pantalla inicial

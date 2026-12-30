@@ -112,6 +112,24 @@ const subtituloEliminarCompra = document.querySelector("#subtituloEliminarCompra
 const textoEliminarCompra = document.querySelector("#textoEliminarCompra");
 const formEliminarCompraMensaje = document.querySelector("#formEliminarCompraMensaje");
 
+// Generador de número de lote
+const botonGenerarLoteCompra = document.querySelector("#generarLoteCompra");
+const botonGenerarLoteEditarCompra = document.querySelector("#generarLoteEditarCompra");
+
+// Lotes por producto / impresión
+const btnAbrirLotesProducto = document.querySelector("#abrirLotesProducto");
+const modalLotesProducto = document.querySelector("#modalLotesProducto");
+const modalLotesProductoScroll = modalLotesProducto.querySelector(".movimientoScroll");
+const btnCerrarModalLotesProducto = document.querySelector("#cerrarModalLotesProducto");
+const btnCancelarLotesProducto = document.querySelector("#cancelarLotesProducto");
+const selectLotesProducto = document.querySelector("#lotesProductoSelect");
+const lotesProductoInfo = document.querySelector("#lotesProductoInfo");
+const lotesProductoMiniatura = document.querySelector("#lotesProductoMiniatura");
+const lotesProductoNombre = document.querySelector("#lotesProductoNombre");
+const lotesProductoDetalle = document.querySelector("#lotesProductoDetalle");
+const lotesProductoResultado = document.querySelector("#lotesProductoResultado");
+const btnImprimirLotesProducto = document.querySelector("#imprimirLotesProducto");
+
 // Estado
 let productos = [];
 let productosCompraOrdenados = [];
@@ -122,6 +140,7 @@ let productoActual = null;
 let costoAnterior = 0;
 let registroCompraEditando = null;
 let registroCompraEliminando = null;
+let lotesProductoActual = null;
 let temporizadorMensajePagina = null;
 
 // ------------------------------------------------------------
@@ -825,6 +844,33 @@ function llenarProductos() {
 
   actualizarSelectorProducto();
   filtrarOpcionesProducto();
+  llenarProductosLotes();
+}
+
+function llenarProductosLotes() {
+  const valorPrevio = selectLotesProducto.value;
+  selectLotesProducto.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Elige un producto";
+  selectLotesProducto.appendChild(placeholder);
+
+  productosCompraOrdenados.forEach((producto) => {
+    const opcion = document.createElement("option");
+    opcion.value = String(producto.id);
+    opcion.textContent = `${nombreProductoConContenido(producto)} · ${producto.sku}`;
+    selectLotesProducto.appendChild(opcion);
+  });
+
+  if (
+    valorPrevio &&
+    productosCompraOrdenados.some((producto) => String(producto.id) === valorPrevio)
+  ) {
+    selectLotesProducto.value = valorPrevio;
+  } else {
+    selectLotesProducto.value = "";
+  }
 }
 
 async function cargarDatosFormulario() {
@@ -1435,7 +1481,10 @@ formMovimiento.addEventListener("submit", async (evento) => {
 // ------------------------------------------------------------
 function sincronizarClaseModalAbierto() {
   const hayModalAbierto =
-    !modal.hidden || !modalEditarCompra.hidden || !modalEliminarCompra.hidden;
+    !modal.hidden ||
+    !modalLotesProducto.hidden ||
+    !modalEditarCompra.hidden ||
+    !modalEliminarCompra.hidden;
   document.body.classList.toggle("modalAbierto", hayModalAbierto);
 }
 
@@ -1800,6 +1849,294 @@ btnConfirmarEliminarCompra.addEventListener("click", async () => {
 });
 
 // ------------------------------------------------------------
+// SECCIÓN 7: número de lote automático, consulta e impresión de lotes
+// ------------------------------------------------------------
+let secuenciaConsultaProducto = 0;
+
+function escaparHtml(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (caracter) => {
+    if (caracter === "&") return "&amp;";
+    if (caracter === "<") return "&lt;";
+    if (caracter === ">") return "&gt;";
+    if (caracter === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+
+async function generarNumeroLote(input, boton, mostrarMensaje) {
+  if (!input || !boton) return;
+  const textoOriginal = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = "Generando...";
+  try {
+    const respuesta = await fetch("/api/lotes/siguiente-codigo", { cache: "no-store" });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo generar (HTTP ${respuesta.status}).`);
+    }
+    input.value = cuerpo.codigo_lote || "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  } catch (error) {
+    console.error("Error al generar número de lote:", error);
+    if (mostrarMensaje) {
+      mostrarMensaje(error.message || "No se pudo generar el número de lote.", "error");
+    }
+  } finally {
+    boton.disabled = false;
+    boton.textContent = textoOriginal;
+  }
+}
+
+function mostrarEstadoLotes(texto, clase = "lotesVacio") {
+  lotesProductoResultado.replaceChildren();
+  const parrafo = document.createElement("p");
+  parrafo.className = clase;
+  parrafo.textContent = texto;
+  lotesProductoResultado.appendChild(parrafo);
+}
+
+function limpiarLotesProducto() {
+  secuenciaConsultaProducto += 1;
+  lotesProductoActual = null;
+  lotesProductoInfo.hidden = true;
+  lotesProductoMiniatura.replaceChildren();
+  lotesProductoNombre.textContent = "";
+  lotesProductoDetalle.textContent = "";
+  btnImprimirLotesProducto.disabled = true;
+  mostrarEstadoLotes("Elige un producto para consultar sus lotes.");
+}
+
+function abrirModalLotesProducto() {
+  llenarProductosLotes();
+  selectLotesProducto.value = "";
+  limpiarLotesProducto();
+  modalLotesProducto.hidden = false;
+  sincronizarClaseModalAbierto();
+  modalLotesProductoScroll.scrollTop = 0;
+  window.enfocarCampoAutomatico?.(selectLotesProducto);
+}
+
+function cerrarModalLotesProducto() {
+  modalLotesProducto.hidden = true;
+  limpiarLotesProducto();
+  sincronizarClaseModalAbierto();
+}
+
+async function cargarLotesProducto(idProducto) {
+  const consulta = ++secuenciaConsultaProducto;
+  if (!idProducto) {
+    limpiarLotesProducto();
+    return;
+  }
+
+  lotesProductoActual = null;
+  lotesProductoInfo.hidden = true;
+  btnImprimirLotesProducto.disabled = true;
+  mostrarEstadoLotes("Cargando lotes...", "lotesCargando");
+
+  try {
+    const respuesta = await fetch(`/api/productos/${encodeURIComponent(idProducto)}/lotes`, {
+      cache: "no-store",
+    });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (consulta !== secuenciaConsultaProducto) return;
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudieron consultar los lotes (HTTP ${respuesta.status}).`);
+    }
+    renderizarLotesProducto(cuerpo);
+  } catch (error) {
+    if (consulta !== secuenciaConsultaProducto) return;
+    console.error("Error al consultar lotes del producto:", error);
+    mostrarEstadoLotes(
+      error.message || "No se pudieron consultar los lotes del producto.",
+      "lotesError"
+    );
+    btnImprimirLotesProducto.disabled = true;
+  }
+}
+
+function renderizarLotesProducto(datos) {
+  const producto = datos?.producto;
+  const lotes = Array.isArray(datos?.lotes) ? datos.lotes : [];
+  if (!producto) {
+    mostrarEstadoLotes("No se encontró el producto.", "lotesError");
+    return;
+  }
+
+  lotesProductoActual = { producto, lotes };
+  lotesProductoInfo.hidden = false;
+  lotesProductoMiniatura.replaceChildren(crearMiniaturaProducto(producto));
+  lotesProductoNombre.textContent = nombreProductoConContenido(producto);
+  lotesProductoDetalle.textContent = detalleProductoCompra(producto);
+
+  if (lotes.length === 0) {
+    mostrarEstadoLotes("Sin lotes con existencia para este producto.");
+    btnImprimirLotesProducto.disabled = true;
+    return;
+  }
+
+  const unidad = producto.unidad_base_abreviatura || "Pz";
+  const tabla = document.createElement("table");
+  tabla.className = "tablaLotesProducto";
+
+  const thead = document.createElement("thead");
+  const filaEncabezado = document.createElement("tr");
+  ["Lote", "Fecha de caducidad", "Existencia", "Proveedor"].forEach((titulo) => {
+    const th = document.createElement("th");
+    th.textContent = titulo;
+    filaEncabezado.appendChild(th);
+  });
+  thead.appendChild(filaEncabezado);
+
+  const tbody = document.createElement("tbody");
+  lotes.forEach((lote) => {
+    const fila = document.createElement("tr");
+
+    const tdCodigo = document.createElement("td");
+    tdCodigo.className = "loteCodigo";
+    tdCodigo.textContent = lote.codigo_lote || "(sin número)";
+
+    const tdCaducidad = document.createElement("td");
+    if (!producto.maneja_caducidad) {
+      tdCaducidad.textContent = "No maneja caducidad";
+    } else if (!lote.fecha_caducidad) {
+      tdCaducidad.textContent = "Sin fecha";
+    } else {
+      tdCaducidad.textContent = formatearFechaCorta(lote.fecha_caducidad);
+      if (!lote.vigente) {
+        tdCaducidad.classList.add("loteCaducado");
+        tdCaducidad.textContent += " (caducado)";
+      }
+    }
+
+    const tdExistencia = document.createElement("td");
+    tdExistencia.textContent = `${formatearUnidades(lote.cantidad_disponible)} ${unidad}`;
+
+    const tdProveedor = document.createElement("td");
+    tdProveedor.textContent = lote.proveedor || "—";
+
+    fila.append(tdCodigo, tdCaducidad, tdExistencia, tdProveedor);
+    tbody.appendChild(fila);
+  });
+
+  tabla.append(thead, tbody);
+  lotesProductoResultado.replaceChildren(tabla);
+  btnImprimirLotesProducto.disabled = false;
+}
+
+function construirHtmlImpresionLotes({ producto, lotes }) {
+  const nombre = nombreProductoConContenido(producto);
+  const unidad = producto.unidad_base_abreviatura || "Pz";
+  const ahora = new Date();
+  const fechaImpresion = `${String(ahora.getDate()).padStart(2, "0")}/${String(
+    ahora.getMonth() + 1
+  ).padStart(2, "0")}/${ahora.getFullYear()} ${String(ahora.getHours()).padStart(
+    2,
+    "0"
+  )}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+
+  const filas = lotes
+    .map((lote) => {
+      let caducidad = "No maneja caducidad";
+      if (producto.maneja_caducidad) {
+        if (!lote.fecha_caducidad) caducidad = "Sin fecha";
+        else {
+          caducidad = formatearFechaCorta(lote.fecha_caducidad);
+          if (!lote.vigente) caducidad += " (caducado)";
+        }
+      }
+      return `<tr>
+        <td class="lote">${escaparHtml(lote.codigo_lote || "(sin número)")}</td>
+        <td>${escaparHtml(caducidad)}</td>
+        <td>${escaparHtml(`${formatearUnidades(lote.cantidad_disponible)} ${unidad}`)}</td>
+        <td>${escaparHtml(lote.proveedor || "—")}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Lotes - ${escaparHtml(nombre)}</title>
+<style>
+  @page { size: letter; margin: 15mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 12pt; }
+  .hoja { width: 100%; }
+  h1 { margin: 0 0 4pt; font-size: 22pt; }
+  .sub { margin: 0 0 14pt; color: #444; font-size: 10pt; }
+  .info { margin: 0 0 14pt; padding: 10pt 12pt; border: 1.5pt solid #111; border-radius: 6pt; font-size: 12pt; line-height: 1.55; }
+  .info strong { display: inline-block; min-width: 72pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+  th, td { padding: 7pt 8pt; border: 1pt solid #111; text-align: left; vertical-align: top; }
+  th { background: #efefef; font-size: 9.5pt; text-transform: uppercase; }
+  td.lote { font-weight: bold; }
+  .pie { margin-top: 16pt; color: #555; font-size: 9pt; }
+</style>
+</head>
+<body>
+  <div class="hoja">
+    <h1>Control de lotes</h1>
+    <p class="sub">Impreso: ${escaparHtml(fechaImpresion)}</p>
+    <div class="info">
+      <div><strong>Producto:</strong> ${escaparHtml(nombre)}</div>
+      <div><strong>SKU:</strong> ${escaparHtml(producto.sku || "—")}</div>
+      <div><strong>Lotes:</strong> ${lotes.length}</div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Lote</th><th>Fecha de caducidad</th><th>Existencia</th><th>Proveedor</th></tr>
+      </thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <p class="pie">Generado desde Compras y gastos.</p>
+  </div>
+</body>
+</html>`;
+}
+
+function imprimirLotesProducto() {
+  if (!lotesProductoActual || !lotesProductoActual.lotes?.length) return;
+
+  let iframe = document.querySelector("#iframeImpresionLotes");
+  if (iframe) iframe.remove();
+  iframe = document.createElement("iframe");
+  iframe.id = "iframeImpresionLotes";
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  document.body.appendChild(iframe);
+
+  const documento = iframe.contentWindow.document;
+  documento.open();
+  documento.write(construirHtmlImpresionLotes(lotesProductoActual));
+  documento.close();
+
+  window.setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (error) {
+      console.error("Error al imprimir los lotes:", error);
+      mostrarMensajePagina("No se pudo abrir la impresión de los lotes.", "error");
+    }
+    window.setTimeout(() => iframe.remove(), 2000);
+  }, 200);
+}
+
+// ------------------------------------------------------------
 // Eventos
 // ------------------------------------------------------------
 btnAbrirModal.addEventListener("click", abrirModal);
@@ -1812,9 +2149,33 @@ btnCerrarModalEditarCompra.addEventListener("click", cerrarModalEditarCompra);
 btnCancelarEditarCompra.addEventListener("click", cerrarModalEditarCompra);
 btnCerrarModalEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
 btnCancelarEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
+btnAbrirLotesProducto.addEventListener("click", abrirModalLotesProducto);
+btnCerrarModalLotesProducto.addEventListener("click", cerrarModalLotesProducto);
+btnCancelarLotesProducto.addEventListener("click", cerrarModalLotesProducto);
+selectLotesProducto.addEventListener("change", () => {
+  cargarLotesProducto(selectLotesProducto.value);
+});
+btnImprimirLotesProducto.addEventListener("click", imprimirLotesProducto);
+
+botonGenerarLoteCompra.addEventListener("click", () => {
+  limpiarMensajeForm();
+  generarNumeroLote(inputCodigoLote, botonGenerarLoteCompra, mostrarMensajeForm);
+});
+botonGenerarLoteEditarCompra.addEventListener("click", () => {
+  limpiarMensajeEditarCompra();
+  generarNumeroLote(
+    editarCompraCodigoLote,
+    botonGenerarLoteEditarCompra,
+    mostrarMensajeEditarCompra
+  );
+});
 
 modal.addEventListener("click", (evento) => {
   if (evento.target === modal) cerrarModal();
+});
+
+modalLotesProducto.addEventListener("click", (evento) => {
+  if (evento.target === modalLotesProducto) cerrarModalLotesProducto();
 });
 
 modalEditarCompra.addEventListener("click", (evento) => {
@@ -1842,6 +2203,10 @@ document.addEventListener("keydown", (evento) => {
       return;
     }
     cerrarModal();
+    return;
+  }
+  if (!modalLotesProducto.hidden) {
+    cerrarModalLotesProducto();
     return;
   }
   if (!modalEditarCompra.hidden) {
