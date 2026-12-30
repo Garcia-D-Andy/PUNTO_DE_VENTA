@@ -2935,6 +2935,56 @@ async function reservarCodigoInterno(conexion, slug) {
   throw new Error('No se encontró un código interno libre.');
 }
 
+// Códigos de barras únicos para lotes.
+// Serie EAN-13 propia de lotes: inicia con 9, nunca se usa para productos
+// (los productos internos usan la serie 2 + prefijo del negocio).
+function generarEan13Lote(slug, consecutivo) {
+  const numero = Math.max(1, Math.floor(Number(consecutivo) || 0));
+  if (numero > 999999999) {
+    throw new Error('Se agotaron los códigos de barras de lote disponibles.');
+  }
+  const base = `9${prefijoCodigoNegocio(slug)}${String(numero).padStart(9, '0')}`;
+  return base + calcularDigitoEan13(base);
+}
+
+async function reservarCodigoLote(conexion, slug) {
+  const [filas] = await conexion.query(
+    'SELECT siguiente FROM folios_codigo_lote WHERE id = 1 FOR UPDATE'
+  );
+  if (filas.length === 0) {
+    await conexion.query(
+      'INSERT IGNORE INTO folios_codigo_lote (id, siguiente) VALUES (1, 1)'
+    );
+  }
+  let numero = Math.max(1, Number(filas[0]?.siguiente) || 1);
+  for (let intento = 0; intento < 100000; intento++) {
+    if (numero > 999999999) {
+      throw new Error('Se agotaron los códigos de barras de lote disponibles.');
+    }
+    const codigo = generarEan13Lote(slug, numero);
+    numero += 1;
+    const [existentes] = await conexion.query(
+      `SELECT 1 FROM presentaciones WHERE codigo_barras = ?
+       UNION ALL
+       SELECT 1 FROM presentacion_codigos WHERE codigo_barras = ?
+       UNION ALL
+       SELECT 1 FROM variante_codigos_barras WHERE codigo_barras = ?
+       UNION ALL
+       SELECT 1 FROM lotes WHERE codigo_barras = ?
+       LIMIT 1`,
+      [codigo, codigo, codigo, codigo]
+    );
+    if (existentes.length === 0) {
+      await conexion.query(
+        'UPDATE folios_codigo_lote SET siguiente = ? WHERE id = 1',
+        [numero]
+      );
+      return codigo;
+    }
+  }
+  throw new Error('No se encontró un código de barras de lote libre.');
+}
+
 // Busca si un código ya existe en presentaciones (principal) o en códigos
 // alternos. Devuelve { tipo, id, id_producto } o null.
 async function buscarCodigoBarrasDuplicado(
@@ -7791,14 +7841,16 @@ app.post('/api/compras', async (req, res) => {
 
     if (manejaStockProducto) {
       // 2) Lote nuevo con la mercancía comprada
+      const codigoBarrasLote = await reservarCodigoLote(conexion, req.negocio?.slug);
       const [resultadoLote] = await conexion.query(
         `INSERT INTO lotes
-          (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+          (id_producto, codigo_lote, codigo_barras, proveedor, fecha_compra, fecha_caducidad,
            costo_unitario, cantidad_inicial, cantidad_disponible, estado)
-         VALUES (?, ?, ?, CURDATE(), ?, ?, ?, ?, 'disponible')`,
+         VALUES (?, ?, ?, ?, CURDATE(), ?, ?, ?, ?, 'disponible')`,
         [
           idProducto,
           codigoLote || null,
+          codigoBarrasLote,
           proveedor,
           fechaCaducidad,
           costoRedondeado,
@@ -7830,7 +7882,7 @@ app.post('/api/compras', async (req, res) => {
       // genera movimientos. Solo se conserva un lote de referencia en cero
       // para que el último costo conocido y los precios sigan actualizándose.
       const [lotesReferencia] = await conexion.query(
-        `SELECT id
+        `SELECT id, codigo_barras
          FROM lotes
          WHERE id_producto = ? AND cantidad_inicial = 0 AND cantidad_disponible = 0
          ORDER BY id DESC
@@ -7839,29 +7891,36 @@ app.post('/api/compras', async (req, res) => {
         [idProducto]
       );
       if (lotesReferencia.length > 0) {
+        let codigoBarrasReferencia = lotesReferencia[0].codigo_barras;
+        if (!codigoBarrasReferencia) {
+          codigoBarrasReferencia = await reservarCodigoLote(conexion, req.negocio?.slug);
+        }
         await conexion.query(
           `UPDATE lotes
            SET costo_unitario = ?, proveedor = COALESCE(?, proveedor),
-               codigo_lote = ?, fecha_caducidad = ?,
+               codigo_lote = ?, codigo_barras = ?, fecha_caducidad = ?,
                fecha_compra = CURDATE(), estado = 'agotado'
            WHERE id = ?`,
           [
             costoRedondeado,
             proveedor || null,
             codigoLote || null,
+            codigoBarrasReferencia,
             fechaCaducidad || null,
             lotesReferencia[0].id,
           ]
         );
       } else {
+        const codigoBarrasReferencia = await reservarCodigoLote(conexion, req.negocio?.slug);
         await conexion.query(
           `INSERT INTO lotes
-            (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+            (id_producto, codigo_lote, codigo_barras, proveedor, fecha_compra, fecha_caducidad,
              costo_unitario, cantidad_inicial, cantidad_disponible, estado)
-           VALUES (?, ?, ?, CURDATE(), ?, ?, 0, 0, 'agotado')`,
+           VALUES (?, ?, ?, ?, CURDATE(), ?, ?, 0, 0, 'agotado')`,
           [
             idProducto,
             codigoLote || null,
+            codigoBarrasReferencia,
             proveedor || null,
             fechaCaducidad || null,
             costoRedondeado,
@@ -13278,7 +13337,7 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
     );
     const [filasLotes] = await pool.query(
       `SELECT
-         l.id, l.codigo_lote, l.proveedor,
+         l.id, l.codigo_lote, l.codigo_barras, l.proveedor,
          DATE_FORMAT(l.fecha_compra, '%Y-%m-%d') AS fecha_compra,
          DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
          l.cantidad_inicial, l.cantidad_disponible, l.estado,
@@ -13288,6 +13347,39 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
        ORDER BY (l.fecha_caducidad IS NULL) ASC, l.fecha_caducidad ASC, l.id ASC`,
       [idProducto]
     );
+
+    const lotesSinCodigo = filasLotes.filter((lote) => !lote.codigo_barras);
+    if (lotesSinCodigo.length > 0) {
+      const conexion = await pool.getConnection();
+      try {
+        await conexion.beginTransaction();
+        for (const lote of lotesSinCodigo) {
+          const [actual] = await conexion.query(
+            'SELECT codigo_barras FROM lotes WHERE id = ? FOR UPDATE',
+            [lote.id]
+          );
+          let codigo = actual[0]?.codigo_barras;
+          if (!codigo) {
+            codigo = await reservarCodigoLote(conexion, req.negocio?.slug);
+            await conexion.query('UPDATE lotes SET codigo_barras = ? WHERE id = ?', [
+              codigo,
+              lote.id,
+            ]);
+          }
+          lote.codigo_barras = codigo;
+        }
+        await conexion.commit();
+      } catch (errorCodigo) {
+        try {
+          await conexion.rollback();
+        } catch (errorRollback) {
+          console.error('Error al hacer rollback del código de lote:', errorRollback);
+        }
+        throw errorCodigo;
+      } finally {
+        conexion.release();
+      }
+    }
 
     res.json({
       producto: {
@@ -13316,6 +13408,7 @@ app.get('/api/productos/:id/lotes', async (req, res) => {
       lotes: filasLotes.map((lote) => ({
         id: Number(lote.id),
         codigo_lote: lote.codigo_lote ?? null,
+        codigo_barras: lote.codigo_barras ?? null,
         proveedor: lote.proveedor ?? null,
         fecha_compra: lote.fecha_compra ?? null,
         fecha_caducidad: lote.fecha_caducidad ?? null,

@@ -2096,8 +2096,27 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
   const textoCompra = (lote) =>
     lote.fecha_compra ? formatearFechaCorta(lote.fecha_compra) : "Sin fecha";
 
+  const htmlCodigoBarras = (lote) => {
+    const codigo = String(lote?.codigo_barras || "").trim();
+    if (!codigo) {
+      return '<span class="hojaLotesCodigoTexto">Sin código</span>';
+    }
+    const barcode = window.CodigosBarrasPOS?.generarSvgCodigoBarras?.(codigo);
+    if (!barcode) {
+      return `<span class="hojaLotesCodigoTexto">${escaparHtml(codigo)}</span>`;
+    }
+    return `<div class="hojaLotesCodigoBarras">${barcode.svg}<span class="hojaLotesCodigoTexto">${escaparHtml(
+      barcode.texto || codigo
+    )}</span></div>`;
+  };
+
   if (individual && lotes.length === 1) {
     const lote = lotes[0];
+    const valorLote = lote.codigo_lote || "(sin número)";
+    const tamanoFuenteLote =
+      valorLote.length > 14
+        ? Math.max(18, Math.min(48, Math.floor((48 * 14) / valorLote.length)))
+        : 48;
     return `<div class="hojaLotes hojaLotesIndividual">
       <div class="hojaLotesEncabezado">
         <h1>Control de lote</h1>
@@ -2106,13 +2125,15 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
       <div class="hojaLotesInfo">
         <div class="hojaLotesLinea hojaLotesLineaProducto"><strong>Producto:</strong><span class="hojaLotesValor">${escaparHtml(nombre)}</span></div>
         <div class="hojaLotesLinea"><strong>SKU:</strong><span class="hojaLotesValor">${escaparHtml(producto.sku || "—")}</span></div>
-        <div class="hojaLotesLinea"><strong>Lote:</strong><span class="hojaLotesValor">${escaparHtml(lote.codigo_lote || "(sin número)")}</span></div>
+        <div class="hojaLotesLinea"><strong>Lote:</strong><span class="hojaLotesValor" style="font-size:${tamanoFuenteLote}pt">${escaparHtml(valorLote)}</span></div>
         <div class="hojaLotesLinea"><strong>Fecha de compra:</strong><span class="hojaLotesValor">${escaparHtml(textoCompra(lote))}</span></div>
         <div class="hojaLotesLinea"><strong>Fecha de caducidad:</strong><span class="hojaLotesValor">${escaparHtml(textoCaducidad(lote))}</span></div>
         <div class="hojaLotesLinea"><strong>Existencia:</strong><span class="hojaLotesValor">${escaparHtml(
           formatearExistenciaLotePorCajas(producto, lote.cantidad_inicial)
         )}</span></div>
-        <div class="hojaLotesLinea"><strong>Proveedor:</strong><span class="hojaLotesValor">${escaparHtml(lote.proveedor || "—")}</span></div>
+        <div class="hojaLotesLinea hojaLotesLineaCodigo"><strong>Código de barras:</strong>${htmlCodigoBarras(
+          lote
+        )}</div>
       </div>
     </div>`;
   }
@@ -2124,7 +2145,6 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
         <td>${escaparHtml(textoCompra(lote))}</td>
         <td>${escaparHtml(textoCaducidad(lote))}</td>
         <td>${escaparHtml(formatearExistenciaLotePorCajas(producto, lote.cantidad_inicial))}</td>
-        <td>${escaparHtml(lote.proveedor || "—")}</td>
       </tr>`
     )
     .join("");
@@ -2144,7 +2164,6 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
           <th>Fecha de compra</th>
           <th>Fecha de caducidad</th>
           <th>Existencia</th>
-          <th>Proveedor</th>
         </tr>
       </thead>
       <tbody>${filas}</tbody>
