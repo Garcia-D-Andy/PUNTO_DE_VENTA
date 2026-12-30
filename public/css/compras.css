@@ -1033,8 +1033,8 @@ body.modalAbierto {
 }
 
 @page {
-  size: letter portrait;
-  margin: 15mm;
+  size: letter landscape;
+  margin: 0;
 }
 
 @media print {
@@ -1051,7 +1051,11 @@ body.modalAbierto {
 
   body.imprimiendoLotes #hojaImpresionLotes {
     display: block !important;
-    width: 100%;
+    width: 11in;
+    height: 8.5in;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
     color: #111;
     background: #fff;
     font-family: Arial, Helvetica, sans-serif;
@@ -1059,35 +1063,90 @@ body.modalAbierto {
   }
 
   #hojaImpresionLotes .hojaLotes {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    min-height: 235mm;
+    width: 11in;
+    height: 8.5in;
+    padding: 8mm 10mm;
+    overflow: hidden;
+    page-break-after: avoid;
+    break-inside: avoid;
+  }
+
+  #hojaImpresionLotes .hojaLotesEncabezado {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16pt;
+    margin-bottom: 6pt;
   }
 
   #hojaImpresionLotes h1 {
-    margin: 0 0 4pt;
-    font-size: 22pt;
-    line-height: 1.1;
+    margin: 0;
+    font-size: 36pt;
+    line-height: 1;
+    letter-spacing: -0.5pt;
   }
 
   #hojaImpresionLotes .hojaLotesSub {
-    margin: 0 0 14pt;
-    color: #444;
-    font-size: 10pt;
+    margin: 0;
+    color: #333;
+    font-size: 14pt;
+    white-space: nowrap;
   }
 
   #hojaImpresionLotes .hojaLotesInfo {
-    margin: 0 0 14pt;
-    padding: 10pt 12pt;
-    border: 1.5pt solid #111;
-    border-radius: 6pt;
-    font-size: 12pt;
-    line-height: 1.55;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1pt;
+    min-height: 0;
+    padding: 8pt 12pt;
+    border: 3pt solid #111;
+    border-radius: 12pt;
+    line-height: 1;
+  }
+
+  #hojaImpresionLotes .hojaLotesLinea {
+    display: flex;
+    align-items: baseline;
+    gap: 8pt;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  #hojaImpresionLotes .hojaLotesLineaProducto {
+    align-items: flex-start;
+    white-space: normal;
   }
 
   #hojaImpresionLotes .hojaLotesInfo strong {
-    display: inline-block;
-    min-width: 78pt;
+    flex: 0 0 auto;
+    color: #222;
+    font-size: 24pt;
+    line-height: 1;
+  }
+
+  #hojaImpresionLotes .hojaLotesLineaProducto strong {
+    padding-top: 8pt;
+  }
+
+  #hojaImpresionLotes .hojaLotesValor {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 60pt;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -1pt;
+    white-space: nowrap;
+  }
+
+  #hojaImpresionLotes .hojaLotesLineaProducto .hojaLotesValor {
+    line-height: 0.95;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   #hojaImpresionLotes table {
@@ -1112,13 +1171,6 @@ body.modalAbierto {
 
   #hojaImpresionLotes .hojaLotesCodigo {
     font-weight: bold;
-  }
-
-  #hojaImpresionLotes .hojaLotesPie {
-    margin-top: auto;
-    padding-top: 12pt;
-    color: #555;
-    font-size: 9pt;
   }
 }
 

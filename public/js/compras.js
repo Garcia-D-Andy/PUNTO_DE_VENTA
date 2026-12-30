@@ -2088,7 +2088,7 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
   )}:${String(ahora.getMinutes()).padStart(2, "0")}`;
 
   const textoCaducidad = (lote) => {
-    if (!producto.maneja_caducidad) return "No maneja caducidad";
+    if (!producto.maneja_caducidad) return "No aplica";
     if (!lote.fecha_caducidad) return "Sin fecha";
     const fecha = formatearFechaCorta(lote.fecha_caducidad);
     return lote.vigente ? fecha : `${fecha} (caducado)`;
@@ -2098,19 +2098,21 @@ function construirContenidoImpresionLotes({ producto, lotes, individual = false 
 
   if (individual && lotes.length === 1) {
     const lote = lotes[0];
-    return `<div class="hojaLotes">
-      <h1>Control de lote</h1>
-      <p class="hojaLotesSub">Impreso: ${escaparHtml(fechaImpresion)}</p>
+    return `<div class="hojaLotes hojaLotesIndividual">
+      <div class="hojaLotesEncabezado">
+        <h1>Control de lote</h1>
+        <span class="hojaLotesSub">Impreso: ${escaparHtml(fechaImpresion)}</span>
+      </div>
       <div class="hojaLotesInfo">
-        <div><strong>Producto:</strong> ${escaparHtml(nombre)}</div>
-        <div><strong>SKU:</strong> ${escaparHtml(producto.sku || "—")}</div>
-        <div><strong>Lote:</strong> ${escaparHtml(lote.codigo_lote || "(sin número)")}</div>
-        <div><strong>Fecha de compra:</strong> ${escaparHtml(textoCompra(lote))}</div>
-        <div><strong>Fecha de caducidad:</strong> ${escaparHtml(textoCaducidad(lote))}</div>
-        <div><strong>Existencia:</strong> ${escaparHtml(
+        <div class="hojaLotesLinea hojaLotesLineaProducto"><strong>Producto:</strong><span class="hojaLotesValor">${escaparHtml(nombre)}</span></div>
+        <div class="hojaLotesLinea"><strong>SKU:</strong><span class="hojaLotesValor">${escaparHtml(producto.sku || "—")}</span></div>
+        <div class="hojaLotesLinea"><strong>Lote:</strong><span class="hojaLotesValor">${escaparHtml(lote.codigo_lote || "(sin número)")}</span></div>
+        <div class="hojaLotesLinea"><strong>Fecha de compra:</strong><span class="hojaLotesValor">${escaparHtml(textoCompra(lote))}</span></div>
+        <div class="hojaLotesLinea"><strong>Fecha de caducidad:</strong><span class="hojaLotesValor">${escaparHtml(textoCaducidad(lote))}</span></div>
+        <div class="hojaLotesLinea"><strong>Existencia:</strong><span class="hojaLotesValor">${escaparHtml(
           formatearExistenciaLotePorCajas(producto, lote.cantidad_inicial)
-        )}</div>
-        <div><strong>Proveedor:</strong> ${escaparHtml(lote.proveedor || "—")}</div>
+        )}</span></div>
+        <div class="hojaLotesLinea"><strong>Proveedor:</strong><span class="hojaLotesValor">${escaparHtml(lote.proveedor || "—")}</span></div>
       </div>
     </div>`;
   }
