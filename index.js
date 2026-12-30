@@ -7430,6 +7430,7 @@ app.get('/api/compras-gastos', async (req, res) => {
         c.id_producto,
         p.nombre_completo AS producto,
         p.maneja_stock,
+        p.maneja_caducidad,
         u.abreviatura AS unidad,
         c.id_lote,
         c.proveedor,
@@ -7473,6 +7474,10 @@ app.get('/api/compras-gastos', async (req, res) => {
         id_producto: c.id_producto,
         id_lote: c.id_lote,
         maneja_stock: Number(c.maneja_stock) === 1,
+        maneja_caducidad:
+          c.maneja_caducidad === null || c.maneja_caducidad === undefined
+            ? true
+            : Number(c.maneja_caducidad) !== 0,
         folio: folioCompra(c.id),
         fecha: c.fecha,
         usuario_nombre: c.usuario_nombre,

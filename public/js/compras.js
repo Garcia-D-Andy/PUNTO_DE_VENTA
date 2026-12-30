@@ -53,6 +53,7 @@ const labelCantidadCompra = document.querySelector("#labelCantidadCompra");
 const inputCosto = document.querySelector("#compraCosto");
 const inputProveedor = document.querySelector("#compraProveedor");
 const inputCodigoLote = document.querySelector("#compraCodigoLote");
+const campoCaducidadCompra = document.querySelector("#campoCaducidadCompra");
 const inputCaducidad = document.querySelector("#compraCaducidad");
 const selectEstadoPago = document.querySelector("#compraEstadoPago");
 const campoFechaPagoCompra = document.querySelector("#campoFechaPagoCompra");
@@ -94,6 +95,7 @@ const labelCantidadEditarCompra = document.querySelector("#labelCantidadEditarCo
 const editarCompraCosto = document.querySelector("#editarCompraCosto");
 const editarCompraProveedor = document.querySelector("#editarCompraProveedor");
 const editarCompraCodigoLote = document.querySelector("#editarCompraCodigoLote");
+const campoCaducidadEditarCompra = document.querySelector("#campoCaducidadEditarCompra");
 const editarCompraCaducidad = document.querySelector("#editarCompraCaducidad");
 const editarCompraEstadoPago = document.querySelector("#editarCompraEstadoPago");
 const campoFechaPagoEditarCompra = document.querySelector("#campoFechaPagoEditarCompra");
@@ -172,6 +174,14 @@ function formatearPrecioVenta(valor) {
   const tieneMasDecimales =
     Math.abs(numero - Math.round((numero + Number.EPSILON) * 100) / 100) > 0.000001;
   return `$${numero.toFixed(tieneMasDecimales ? 4 : 2)}`;
+}
+
+function productoManejaCaducidad(producto) {
+  if (!producto) return true;
+  if (producto.maneja_caducidad === undefined || producto.maneja_caducidad === null) {
+    return true;
+  }
+  return Number(producto.maneja_caducidad) !== 0;
 }
 
 function actualizarCamposPagoCompra() {
@@ -916,6 +926,7 @@ function reiniciarFormulario() {
   avisoCompraSinStock.hidden = true;
   avisoCompraSinStock.textContent = "";
   inputCaducidad.disabled = false;
+  campoCaducidadCompra.hidden = false;
   inputCantidad.value = "";
   inputCosto.value = "";
   inputCosto.readOnly = false;
@@ -981,15 +992,23 @@ function renderizarReferencia(producto, abreviatura) {
     ? presentaciones.map((pr) => `${pr.nombre} ${formatearMoneda(pr.precio_venta)}`).join(" · ")
     : "sin presentaciones";
 
-  referenciaProducto.append(
+  const lineasReferencia = [
     agregarLineaReferencia("Último costo:", costoTexto),
-    agregarLineaReferencia("Stock actual:", `${formatearUnidades(producto.stock_base ?? 0)} ${abreviatura}`),
-    agregarLineaReferencia("Precios actuales:", preciosTexto),
     agregarLineaReferencia(
-      "Aviso de caducidad:",
-      `${producto.dias_alerta_caducidad ?? 30} días antes`
-    )
-  );
+      "Stock actual:",
+      `${formatearUnidades(producto.stock_base ?? 0)} ${abreviatura}`
+    ),
+    agregarLineaReferencia("Precios actuales:", preciosTexto),
+  ];
+  if (productoManejaCaducidad(producto) && Number(producto.maneja_stock) !== 0) {
+    lineasReferencia.push(
+      agregarLineaReferencia(
+        "Aviso de caducidad:",
+        `${producto.dias_alerta_caducidad ?? 30} días antes`
+      )
+    );
+  }
+  referenciaProducto.append(...lineasReferencia);
 }
 
 function renderizarPreciosPresentaciones(producto) {
@@ -1120,6 +1139,7 @@ function seleccionarProducto(idProducto) {
     avisoCompraSinStock.hidden = true;
     avisoCompraSinStock.textContent = "";
     inputCaducidad.disabled = false;
+    campoCaducidadCompra.hidden = false;
     inputCosto.value = "";
     preciosLista.replaceChildren();
     labelCantidadCompra.textContent = "Cantidad comprada (piezas) *";
@@ -1131,6 +1151,8 @@ function seleccionarProducto(idProducto) {
   const producto = productoActual;
   const abreviatura = producto.unidad_base_abreviatura || producto.unidad_base || "Pz";
   const manejaStock = Number(producto.maneja_stock) !== 0;
+  const manejaCaducidad = productoManejaCaducidad(producto);
+  const permiteCaducidad = manejaStock && manejaCaducidad;
   costoAnterior = Number(producto.ultimo_costo ?? producto.lote?.costo_unitario ?? 0) || 0;
 
   renderizarReferencia(producto, abreviatura);
@@ -1143,8 +1165,9 @@ function seleccionarProducto(idProducto) {
     avisoCompraSinStock.textContent =
       "Este producto tiene «Manejar stock = No»: la compra NO suma inventario ni genera movimientos de stock. Solo registra la compra, actualiza el costo de referencia y los precios de venta que cambies.";
   }
-  inputCaducidad.disabled = !manejaStock;
-  if (!manejaStock) inputCaducidad.value = "";
+  campoCaducidadCompra.hidden = !permiteCaducidad;
+  inputCaducidad.disabled = !permiteCaducidad;
+  if (!permiteCaducidad) inputCaducidad.value = "";
 
   renderizarPreciosPresentaciones(producto);
 
@@ -1497,8 +1520,16 @@ function abrirModalEditarCompra(idCompra) {
   editarCompraCosto.value = String(Number(registro.costo_unitario));
   editarCompraProveedor.value = registro.proveedor || "";
   editarCompraCodigoLote.value = registro.codigo_lote || "";
-  editarCompraCaducidad.value = registro.fecha_caducidad || "";
-  editarCompraCaducidad.disabled = !registro.maneja_stock;
+  const manejaCaducidadRegistro =
+    registro.maneja_caducidad === undefined || registro.maneja_caducidad === null
+      ? true
+      : Number(registro.maneja_caducidad) !== 0;
+  const permiteCaducidadEdicion = registro.maneja_stock && manejaCaducidadRegistro;
+  campoCaducidadEditarCompra.hidden = !permiteCaducidadEdicion;
+  editarCompraCaducidad.disabled = !permiteCaducidadEdicion;
+  editarCompraCaducidad.value = permiteCaducidadEdicion
+    ? registro.fecha_caducidad || ""
+    : "";
   editarCompraEstadoPago.value =
     registro.estado === "pendiente" ? "pendiente" : "pagada";
   editarCompraFechaPago.value = registro.fecha_pago || "";
