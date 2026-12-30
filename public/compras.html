@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Compras y gastos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/compras.css?v=20261229-selector-producto" />
+    <link rel="stylesheet" href="css/compras.css?v=20261229-editar-compras-lotes" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
@@ -116,6 +116,7 @@
                   <th>Estado</th>
                   <th class="columnaNumero">Total</th>
                   <th class="columnaNumero">Deuda</th>
+                  <th class="columnaAcciones">Acciones</th>
                 </tr>
               </thead>
               <tbody id="cuerpoMovimientos"></tbody>
@@ -253,10 +254,21 @@
                 </label>
               </div>
 
+              <label>
+                Proveedor
+                <input type="text" id="compraProveedor" maxlength="255" placeholder="Ej. AJEMEX" />
+              </label>
+
               <div class="filaCampos">
                 <label>
-                  Proveedor
-                  <input type="text" id="compraProveedor" maxlength="255" placeholder="Ej. AJEMEX" />
+                  Número de lote
+                  <input
+                    type="text"
+                    id="compraCodigoLote"
+                    maxlength="64"
+                    autocomplete="off"
+                    placeholder="Ej. L-2026-01"
+                  />
                 </label>
                 <label>
                   Fecha de caducidad
@@ -335,9 +347,148 @@
       </div>
     </div>
 
+    <!-- ============================================================
+         Ventana flotante: editar compra
+         ============================================================ -->
+    <div class="modalFondo" id="modalEditarCompra" hidden>
+      <div
+        class="modalVentana"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloEditarCompra"
+      >
+        <div class="movimientoScroll">
+          <div class="modalHeaderFila">
+            <div>
+              <h2 id="tituloEditarCompra">Editar compra</h2>
+              <p id="subtituloEditarCompra"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalEditarCompra"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="formEditarCompra" class="formMovimiento" novalidate>
+            <section class="formSeccionMovimiento">
+              <div class="productoEdicion">
+                <span class="selectorProductoMiniatura" id="editarCompraMiniatura" aria-hidden="true"></span>
+                <span class="selectorProductoResumen">
+                  <span class="selectorProductoNombre" id="editarCompraProductoNombre"></span>
+                  <span class="selectorProductoDetalle" id="editarCompraProductoDetalle"></span>
+                </span>
+              </div>
+
+              <div class="referenciaProducto" id="editarCompraReferencia"></div>
+
+              <div class="filaCampos">
+                <label>
+                  <span id="labelCantidadEditarCompra">Cantidad comprada *</span>
+                  <input
+                    type="number"
+                    id="editarCompraCantidad"
+                    min="0.001"
+                    step="0.001"
+                    inputmode="decimal"
+                  />
+                </label>
+                <label>
+                  Costo unitario por pieza *
+                  <input
+                    type="number"
+                    id="editarCompraCosto"
+                    min="0"
+                    step="0.0001"
+                    inputmode="decimal"
+                  />
+                </label>
+              </div>
+
+              <label>
+                Proveedor
+                <input type="text" id="editarCompraProveedor" maxlength="255" placeholder="Ej. AJEMEX" />
+              </label>
+
+              <div class="filaCampos">
+                <label>
+                  Número de lote
+                  <input
+                    type="text"
+                    id="editarCompraCodigoLote"
+                    maxlength="64"
+                    autocomplete="off"
+                    placeholder="Ej. L-2026-01"
+                  />
+                </label>
+                <label>
+                  Fecha de caducidad
+                  <input type="date" id="editarCompraCaducidad" />
+                </label>
+              </div>
+
+              <div class="totalPreview" id="editarCompraTotalPreview">Total de la compra: $0.00</div>
+            </section>
+
+            <div class="formMensaje" id="formEditarCompraMensaje" role="status" aria-live="polite"></div>
+
+            <div class="formBotones">
+              <button type="button" class="botonSecundario" id="cancelarEditarCompra">Cancelar</button>
+              <button type="submit" class="botonPrimario" id="guardarEditarCompra">Guardar cambios</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         Ventana flotante: confirmar eliminación de compra
+         ============================================================ -->
+    <div class="modalFondo" id="modalEliminarCompra" hidden>
+      <div
+        class="modalVentana modalVentanaChica"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloEliminarCompra"
+      >
+        <div class="movimientoScroll">
+          <div class="modalHeaderFila">
+            <div>
+              <h2 id="tituloEliminarCompra">Eliminar compra</h2>
+              <p id="subtituloEliminarCompra"></p>
+            </div>
+            <button
+              type="button"
+              class="botonCerrarModal"
+              id="cerrarModalEliminarCompra"
+              title="Cerrar"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="confirmarEliminar">
+            <p id="textoEliminarCompra"></p>
+          </div>
+
+          <div class="formMensaje" id="formEliminarCompraMensaje" role="status" aria-live="polite"></div>
+
+          <div class="formBotones">
+            <button type="button" class="botonSecundario" id="cancelarEliminarCompra">Cancelar</button>
+            <button type="button" class="botonPeligro" id="confirmarEliminarCompra">Eliminar compra</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
-    <script src="js/compras.js?v=20261229-costo-editable"></script>
+    <script src="js/compras.js?v=20261229-editar-compras-lotes"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

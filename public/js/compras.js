@@ -52,6 +52,7 @@ const inputCantidad = document.querySelector("#compraCantidad");
 const labelCantidadCompra = document.querySelector("#labelCantidadCompra");
 const inputCosto = document.querySelector("#compraCosto");
 const inputProveedor = document.querySelector("#compraProveedor");
+const inputCodigoLote = document.querySelector("#compraCodigoLote");
 const inputCaducidad = document.querySelector("#compraCaducidad");
 const checkMismo = document.querySelector("#mismoCostoPrecio");
 const ayudaMismo = document.querySelector("#ayudaMismo");
@@ -72,6 +73,37 @@ const formMensaje = document.querySelector("#formMovimientoMensaje");
 const btnGuardar = document.querySelector("#guardarMovimiento");
 const btnCancelar = document.querySelector("#cancelarMovimiento");
 
+// Editar compra
+const modalEditarCompra = document.querySelector("#modalEditarCompra");
+const modalEditarCompraScroll = modalEditarCompra.querySelector(".movimientoScroll");
+const formEditarCompra = document.querySelector("#formEditarCompra");
+const btnCerrarModalEditarCompra = document.querySelector("#cerrarModalEditarCompra");
+const btnCancelarEditarCompra = document.querySelector("#cancelarEditarCompra");
+const btnGuardarEditarCompra = document.querySelector("#guardarEditarCompra");
+const formEditarCompraMensaje = document.querySelector("#formEditarCompraMensaje");
+const subtituloEditarCompra = document.querySelector("#subtituloEditarCompra");
+const editarCompraMiniatura = document.querySelector("#editarCompraMiniatura");
+const editarCompraProductoNombre = document.querySelector("#editarCompraProductoNombre");
+const editarCompraProductoDetalle = document.querySelector("#editarCompraProductoDetalle");
+const editarCompraReferencia = document.querySelector("#editarCompraReferencia");
+const editarCompraCantidad = document.querySelector("#editarCompraCantidad");
+const labelCantidadEditarCompra = document.querySelector("#labelCantidadEditarCompra");
+const editarCompraCosto = document.querySelector("#editarCompraCosto");
+const editarCompraProveedor = document.querySelector("#editarCompraProveedor");
+const editarCompraCodigoLote = document.querySelector("#editarCompraCodigoLote");
+const editarCompraCaducidad = document.querySelector("#editarCompraCaducidad");
+const editarCompraTotalPreview = document.querySelector("#editarCompraTotalPreview");
+
+// Eliminar compra
+const modalEliminarCompra = document.querySelector("#modalEliminarCompra");
+const modalEliminarCompraScroll = modalEliminarCompra.querySelector(".movimientoScroll");
+const btnCerrarModalEliminarCompra = document.querySelector("#cerrarModalEliminarCompra");
+const btnCancelarEliminarCompra = document.querySelector("#cancelarEliminarCompra");
+const btnConfirmarEliminarCompra = document.querySelector("#confirmarEliminarCompra");
+const subtituloEliminarCompra = document.querySelector("#subtituloEliminarCompra");
+const textoEliminarCompra = document.querySelector("#textoEliminarCompra");
+const formEliminarCompraMensaje = document.querySelector("#formEliminarCompraMensaje");
+
 // Estado
 let productos = [];
 let productosCompraOrdenados = [];
@@ -80,6 +112,8 @@ let registros = [];
 let tipoMovimiento = "compra";
 let productoActual = null;
 let costoAnterior = 0;
+let registroCompraEditando = null;
+let registroCompraEliminando = null;
 let temporizadorMensajePagina = null;
 
 // ------------------------------------------------------------
@@ -199,6 +233,9 @@ function renderizarTabla() {
       let textoDetalle = `${registro.producto} · ${formatearUnidades(registro.cantidad)} ${unidad} × ${formatearCosto(
         registro.costo_unitario
       )}`;
+      if (registro.codigo_lote) {
+        textoDetalle += ` · Lote ${registro.codigo_lote}`;
+      }
       if (registro.fecha_caducidad) {
         textoDetalle += ` · Caduca ${formatearFechaCorta(registro.fecha_caducidad)}`;
       }
@@ -228,7 +265,44 @@ function renderizarTabla() {
     tdDeuda.className = "columnaNumero celdaDeuda";
     tdDeuda.textContent = formatearMoneda(registro.deuda ?? 0);
 
-    fila.append(tdFolio, tdFecha, tdTipo, tdUsuario, tdConcepto, tdEstado, tdTotal, tdDeuda);
+    // Acciones
+    const tdAcciones = document.createElement("td");
+    tdAcciones.className = "celdaAcciones";
+    if (registro.tipo === "compra") {
+      const acciones = document.createElement("div");
+      acciones.className = "accionesMovimiento";
+
+      const btnEditar = document.createElement("button");
+      btnEditar.type = "button";
+      btnEditar.className = "accionBoton";
+      btnEditar.dataset.accionCompra = "editar";
+      btnEditar.dataset.idCompra = String(registro.id);
+      btnEditar.textContent = "Editar";
+      btnEditar.setAttribute("aria-label", `Editar compra ${registro.folio}`);
+
+      const btnEliminar = document.createElement("button");
+      btnEliminar.type = "button";
+      btnEliminar.className = "accionBoton accionBotonPeligro";
+      btnEliminar.dataset.accionCompra = "eliminar";
+      btnEliminar.dataset.idCompra = String(registro.id);
+      btnEliminar.textContent = "Eliminar";
+      btnEliminar.setAttribute("aria-label", `Eliminar compra ${registro.folio}`);
+
+      acciones.append(btnEditar, btnEliminar);
+      tdAcciones.appendChild(acciones);
+    }
+
+    fila.append(
+      tdFolio,
+      tdFecha,
+      tdTipo,
+      tdUsuario,
+      tdConcepto,
+      tdEstado,
+      tdTotal,
+      tdDeuda,
+      tdAcciones
+    );
     fragmento.appendChild(fila);
   });
 
@@ -815,6 +889,7 @@ function reiniciarFormulario() {
   inputCosto.value = "";
   inputCosto.readOnly = false;
   inputProveedor.value = "";
+  inputCodigoLote.value = "";
   inputCaducidad.value = "";
   checkMismo.checked = true;
   preciosLista.replaceChildren();
@@ -1073,6 +1148,7 @@ function construirPayloadCompra() {
       cantidad: cantidadRedondeada,
       costo_unitario: redondear(costo, 4),
       proveedor: inputProveedor.value.trim() || null,
+      codigo_lote: inputCodigoLote.value.trim() || null,
       fecha_caducidad: caducidad || null,
       id_usuario: usuarioSeleccionado(),
       precios,
@@ -1081,6 +1157,7 @@ function construirPayloadCompra() {
       nombre,
       abreviatura,
       cantidad: cantidadRedondeada,
+      codigoLote: inputCodigoLote.value.trim() || null,
       total: redondear(cantidadRedondeada * redondear(costo, 4), 2),
       preciosCambiados: precios.length,
     },
@@ -1170,6 +1247,7 @@ formMovimiento.addEventListener("submit", async (evento) => {
       )} ${resumen.abreviatura} de ${resumen.nombre} por ${formatearMoneda(
         cuerpo.total ?? resumen.total
       )}.`;
+      if (resumen.codigoLote) texto += ` Lote: ${resumen.codigoLote}.`;
       if (resumen.preciosCambiados > 0) {
         texto += ` Se actualizaron ${resumen.preciosCambiados} ${
           resumen.preciosCambiados === 1 ? "precio" : "precios"
@@ -1200,6 +1278,331 @@ formMovimiento.addEventListener("submit", async (evento) => {
 });
 
 // ------------------------------------------------------------
+// SECCIÓN 6: editar y eliminar compras
+// ------------------------------------------------------------
+function sincronizarClaseModalAbierto() {
+  const hayModalAbierto =
+    !modal.hidden || !modalEditarCompra.hidden || !modalEliminarCompra.hidden;
+  document.body.classList.toggle("modalAbierto", hayModalAbierto);
+}
+
+function limpiarMensajeEditarCompra() {
+  formEditarCompraMensaje.textContent = "";
+  formEditarCompraMensaje.className = "formMensaje";
+}
+
+function mostrarMensajeEditarCompra(texto, tipo = "info") {
+  formEditarCompraMensaje.textContent = texto;
+  formEditarCompraMensaje.className = `formMensaje ${tipo}`;
+}
+
+function limpiarMensajeEliminarCompra() {
+  formEliminarCompraMensaje.textContent = "";
+  formEliminarCompraMensaje.className = "formMensaje";
+}
+
+function mostrarMensajeEliminarCompra(texto, tipo = "info") {
+  formEliminarCompraMensaje.textContent = texto;
+  formEliminarCompraMensaje.className = `formMensaje ${tipo}`;
+}
+
+function actualizarTotalPreviewEdicion() {
+  const cantidad = Number(editarCompraCantidad.value);
+  const costo = Number(editarCompraCosto.value);
+  const valido =
+    editarCompraCantidad.value.trim() !== "" &&
+    editarCompraCosto.value.trim() !== "" &&
+    Number.isFinite(cantidad) &&
+    Number.isFinite(costo) &&
+    cantidad > 0 &&
+    costo >= 0;
+  const total = valido ? redondear(cantidad * costo, 2) : 0;
+  editarCompraTotalPreview.textContent = `Total de la compra: ${formatearMoneda(total)}`;
+}
+
+function abrirModalEditarCompra(idCompra) {
+  const registro = registros.find(
+    (item) => item.tipo === "compra" && Number(item.id) === Number(idCompra)
+  );
+  if (!registro) return;
+
+  registroCompraEditando = registro;
+  limpiarMensajeEditarCompra();
+
+  const producto =
+    productos.find((item) => Number(item.id) === Number(registro.id_producto)) ?? null;
+  editarCompraMiniatura.replaceChildren(crearMiniaturaProducto(producto));
+  editarCompraProductoNombre.textContent = producto
+    ? nombreProductoConContenido(producto)
+    : registro.producto;
+  editarCompraProductoDetalle.textContent = producto ? detalleProductoCompra(producto) : "";
+  subtituloEditarCompra.textContent = `Folio ${registro.folio} · ${formatearFechaHora(
+    registro.fecha
+  )}`;
+
+  editarCompraReferencia.replaceChildren();
+  const tituloRef = document.createElement("span");
+  tituloRef.className = "referenciaTitulo";
+  tituloRef.textContent =
+    registro.maneja_stock && registro.id_lote ? "Estado del lote" : "Inventario";
+  editarCompraReferencia.appendChild(tituloRef);
+
+  if (registro.maneja_stock && registro.id_lote) {
+    const inicial = Number(registro.lote_cantidad_inicial) || 0;
+    const disponible = Number(registro.lote_cantidad_disponible) || 0;
+    const consumido = Math.max(0, redondear(inicial - disponible, 3));
+    const unidad = registro.unidad || "Pz";
+    editarCompraReferencia.append(
+      agregarLineaReferencia("Lote:", registro.codigo_lote || "(sin número)"),
+      agregarLineaReferencia("Disponible:", `${formatearUnidades(disponible)} ${unidad}`),
+      agregarLineaReferencia("Consumido:", `${formatearUnidades(consumido)} ${unidad}`)
+    );
+  } else {
+    editarCompraReferencia.appendChild(
+      agregarLineaReferencia("Tipo:", "Producto sin control de stock")
+    );
+  }
+
+  editarCompraCantidad.value = String(Number(registro.cantidad));
+  editarCompraCosto.value = String(Number(registro.costo_unitario));
+  editarCompraProveedor.value = registro.proveedor || "";
+  editarCompraCodigoLote.value = registro.codigo_lote || "";
+  editarCompraCaducidad.value = registro.fecha_caducidad || "";
+  editarCompraCaducidad.disabled = !registro.maneja_stock;
+  labelCantidadEditarCompra.textContent = `Cantidad comprada (${registro.unidad || "Pz"}) *`;
+  actualizarTotalPreviewEdicion();
+
+  btnGuardarEditarCompra.disabled = false;
+  btnGuardarEditarCompra.textContent = "Guardar cambios";
+  modalEditarCompra.hidden = false;
+  sincronizarClaseModalAbierto();
+  modalEditarCompraScroll.scrollTop = 0;
+  window.enfocarCampoAutomatico?.(editarCompraCantidad, { seleccionar: true });
+}
+
+function cerrarModalEditarCompra() {
+  modalEditarCompra.hidden = true;
+  registroCompraEditando = null;
+  limpiarMensajeEditarCompra();
+  btnGuardarEditarCompra.disabled = false;
+  btnGuardarEditarCompra.textContent = "Guardar cambios";
+  sincronizarClaseModalAbierto();
+}
+
+function abrirModalEliminarCompra(idCompra) {
+  const registro = registros.find(
+    (item) => item.tipo === "compra" && Number(item.id) === Number(idCompra)
+  );
+  if (!registro) return;
+
+  registroCompraEliminando = registro;
+  limpiarMensajeEliminarCompra();
+  subtituloEliminarCompra.textContent = `Folio ${registro.folio} · ${formatearFechaHora(
+    registro.fecha
+  )}`;
+
+  textoEliminarCompra.replaceChildren();
+  const unidad = registro.unidad || "Pz";
+
+  const parrafoCompra = document.createElement("p");
+  const productoFuerte = document.createElement("strong");
+  productoFuerte.textContent = `${registro.producto} (${formatearUnidades(
+    registro.cantidad
+  )} ${unidad})`;
+  parrafoCompra.append("Se eliminará la compra de ", productoFuerte, ".");
+  textoEliminarCompra.appendChild(parrafoCompra);
+
+  if (registro.codigo_lote) {
+    const parrafoLote = document.createElement("p");
+    parrafoLote.textContent = `Lote: ${registro.codigo_lote}.`;
+    textoEliminarCompra.appendChild(parrafoLote);
+  }
+
+  const parrafoAviso = document.createElement("p");
+  parrafoAviso.textContent =
+    registro.maneja_stock && registro.id_lote
+      ? "También se eliminará su lote y se descontará del inventario. Esta acción no se puede deshacer."
+      : "Esta acción no se puede deshacer.";
+  textoEliminarCompra.appendChild(parrafoAviso);
+
+  btnConfirmarEliminarCompra.disabled = false;
+  btnConfirmarEliminarCompra.textContent = "Eliminar compra";
+  modalEliminarCompra.hidden = false;
+  sincronizarClaseModalAbierto();
+  modalEliminarCompraScroll.scrollTop = 0;
+  window.enfocarCampoAutomatico?.(btnCancelarEliminarCompra);
+}
+
+function cerrarModalEliminarCompra() {
+  modalEliminarCompra.hidden = true;
+  registroCompraEliminando = null;
+  limpiarMensajeEliminarCompra();
+  btnConfirmarEliminarCompra.disabled = false;
+  btnConfirmarEliminarCompra.textContent = "Eliminar compra";
+  sincronizarClaseModalAbierto();
+}
+
+formEditarCompra.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  limpiarMensajeEditarCompra();
+  const registro = registroCompraEditando;
+  if (!registro) return;
+
+  const cantidadTexto = editarCompraCantidad.value.trim();
+  const cantidad = Number(cantidadTexto);
+  if (cantidadTexto === "" || !Number.isFinite(cantidad) || cantidad <= 0) {
+    mostrarMensajeEditarCompra("La cantidad comprada debe ser un número mayor a 0.", "error");
+    editarCompraCantidad.focus();
+    return;
+  }
+  const cantidadRedondeada = redondear(cantidad, 3);
+  if (cantidadRedondeada <= 0) {
+    mostrarMensajeEditarCompra("La cantidad comprada debe ser mayor a 0.", "error");
+    editarCompraCantidad.focus();
+    return;
+  }
+
+  const unidad = registro.unidad || "Pz";
+  if (registro.maneja_stock && registro.id_lote) {
+    const inicial = Number(registro.lote_cantidad_inicial) || 0;
+    const disponible = Number(registro.lote_cantidad_disponible) || 0;
+    const consumido = Math.max(0, redondear(inicial - disponible, 3));
+    if (cantidadRedondeada + 0.0005 < consumido) {
+      mostrarMensajeEditarCompra(
+        `La cantidad no puede ser menor a lo ya consumido del lote (${formatearUnidades(
+          consumido
+        )} ${unidad}).`,
+        "error"
+      );
+      editarCompraCantidad.focus();
+      return;
+    }
+  }
+
+  const costoTexto = editarCompraCosto.value.trim();
+  const costo = Number(costoTexto);
+  if (costoTexto === "" || !Number.isFinite(costo) || costo < 0) {
+    mostrarMensajeEditarCompra(
+      "El costo unitario debe ser un número mayor o igual a 0.",
+      "error"
+    );
+    editarCompraCosto.focus();
+    return;
+  }
+
+  const fechaOriginal = registro.fecha_caducidad || "";
+  const fecha = editarCompraCaducidad.value.trim();
+  if (fecha) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      mostrarMensajeEditarCompra("La fecha de caducidad no es válida.", "error");
+      editarCompraCaducidad.focus();
+      return;
+    }
+    if (fecha !== fechaOriginal && fecha < fechaHoyLocal()) {
+      mostrarMensajeEditarCompra("La fecha de caducidad no puede ser anterior a hoy.", "error");
+      editarCompraCaducidad.focus();
+      return;
+    }
+  }
+
+  const codigoLote = editarCompraCodigoLote.value.trim();
+  if (codigoLote.length > 64) {
+    mostrarMensajeEditarCompra("El número de lote no puede superar 64 caracteres.", "error");
+    editarCompraCodigoLote.focus();
+    return;
+  }
+
+  btnGuardarEditarCompra.disabled = true;
+  btnGuardarEditarCompra.textContent = "Guardando...";
+
+  try {
+    const respuesta = await fetch(`/api/compras/${registro.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cantidad: cantidadRedondeada,
+        costo_unitario: redondear(costo, 4),
+        proveedor: editarCompraProveedor.value.trim() || null,
+        codigo_lote: codigoLote || null,
+        fecha_caducidad: fecha || null,
+      }),
+    });
+
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo actualizar (HTTP ${respuesta.status}).`);
+    }
+
+    cerrarModalEditarCompra();
+    mostrarMensajePagina(
+      `Compra ${cuerpo.folio ?? registro.folio} actualizada correctamente.`,
+      "exito"
+    );
+    await Promise.all([
+      recargarProductos(),
+      cargarRegistros(),
+      cargarSugerenciasCompra({ silencioso: true }),
+    ]);
+  } catch (error) {
+    console.error("Error al editar compra:", error);
+    mostrarMensajeEditarCompra(
+      error.message || "No se pudo actualizar la compra. Intenta de nuevo.",
+      "error"
+    );
+  } finally {
+    btnGuardarEditarCompra.disabled = false;
+    btnGuardarEditarCompra.textContent = "Guardar cambios";
+  }
+});
+
+btnConfirmarEliminarCompra.addEventListener("click", async () => {
+  limpiarMensajeEliminarCompra();
+  const registro = registroCompraEliminando;
+  if (!registro) return;
+
+  btnConfirmarEliminarCompra.disabled = true;
+  btnConfirmarEliminarCompra.textContent = "Eliminando...";
+
+  try {
+    const respuesta = await fetch(`/api/compras/${registro.id}`, { method: "DELETE" });
+    let cuerpo = {};
+    try {
+      cuerpo = await respuesta.json();
+    } catch (errorJson) {
+      cuerpo = {};
+    }
+    if (!respuesta.ok) {
+      throw new Error(cuerpo.error || `No se pudo eliminar (HTTP ${respuesta.status}).`);
+    }
+
+    cerrarModalEliminarCompra();
+    mostrarMensajePagina(
+      cuerpo.mensaje || `Compra ${registro.folio} eliminada correctamente.`,
+      "exito"
+    );
+    await Promise.all([
+      recargarProductos(),
+      cargarRegistros(),
+      cargarSugerenciasCompra({ silencioso: true }),
+    ]);
+  } catch (error) {
+    console.error("Error al eliminar compra:", error);
+    mostrarMensajeEliminarCompra(
+      error.message || "No se pudo eliminar la compra. Intenta de nuevo.",
+      "error"
+    );
+  } finally {
+    btnConfirmarEliminarCompra.disabled = false;
+    btnConfirmarEliminarCompra.textContent = "Eliminar compra";
+  }
+});
+
+// ------------------------------------------------------------
 // Eventos
 // ------------------------------------------------------------
 btnAbrirModal.addEventListener("click", abrirModal);
@@ -1208,18 +1611,47 @@ recargarSugerenciasCompraBtn?.addEventListener("click", () => {
 });
 btnCerrarModal.addEventListener("click", cerrarModal);
 btnCancelar.addEventListener("click", cerrarModal);
+btnCerrarModalEditarCompra.addEventListener("click", cerrarModalEditarCompra);
+btnCancelarEditarCompra.addEventListener("click", cerrarModalEditarCompra);
+btnCerrarModalEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
+btnCancelarEliminarCompra.addEventListener("click", cerrarModalEliminarCompra);
 
 modal.addEventListener("click", (evento) => {
   if (evento.target === modal) cerrarModal();
 });
 
+modalEditarCompra.addEventListener("click", (evento) => {
+  if (evento.target === modalEditarCompra) cerrarModalEditarCompra();
+});
+
+modalEliminarCompra.addEventListener("click", (evento) => {
+  if (evento.target === modalEliminarCompra) cerrarModalEliminarCompra();
+});
+
+cuerpoMovimientos.addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-accion-compra]");
+  if (!boton) return;
+  const idCompra = Number(boton.dataset.idCompra);
+  if (!Number.isFinite(idCompra)) return;
+  if (boton.dataset.accionCompra === "editar") abrirModalEditarCompra(idCompra);
+  else if (boton.dataset.accionCompra === "eliminar") abrirModalEliminarCompra(idCompra);
+});
+
 document.addEventListener("keydown", (evento) => {
-  if (evento.key !== "Escape" || modal.hidden) return;
-  if (!menuProducto.hidden) {
-    cerrarSelectorProducto({ enfocarBoton: true });
+  if (evento.key !== "Escape") return;
+  if (!modal.hidden) {
+    if (!menuProducto.hidden) {
+      cerrarSelectorProducto({ enfocarBoton: true });
+      return;
+    }
+    cerrarModal();
     return;
   }
-  cerrarModal();
+  if (!modalEditarCompra.hidden) {
+    cerrarModalEditarCompra();
+    return;
+  }
+  if (!modalEliminarCompra.hidden) cerrarModalEliminarCompra();
 });
 
 document.addEventListener("click", (evento) => {
@@ -1298,6 +1730,8 @@ selectProducto.addEventListener("change", () => seleccionarProducto(selectProduc
 checkMismo.addEventListener("change", aplicarModoMismo);
 inputCantidad.addEventListener("input", actualizarTotalPreview);
 inputCosto.addEventListener("input", actualizarTotalPreview);
+editarCompraCantidad.addEventListener("input", actualizarTotalPreviewEdicion);
+editarCompraCosto.addEventListener("input", actualizarTotalPreviewEdicion);
 
 // ------------------------------------------------------------
 // Arranque

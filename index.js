@@ -7429,7 +7429,9 @@ app.get('/api/compras-gastos', async (req, res) => {
         c.id,
         c.id_producto,
         p.nombre_completo AS producto,
+        p.maneja_stock,
         u.abreviatura AS unidad,
+        c.id_lote,
         c.proveedor,
         c.cantidad,
         c.costo_unitario,
@@ -7437,7 +7439,10 @@ app.get('/api/compras-gastos', async (req, res) => {
         DATE_FORMAT(c.fecha, '%Y-%m-%d %H:%i:%s') AS fecha,
         us.nombre AS usuario_nombre,
         DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
-        l.codigo_lote
+        l.codigo_lote,
+        l.cantidad_inicial AS lote_cantidad_inicial,
+        l.cantidad_disponible AS lote_cantidad_disponible,
+        l.estado AS lote_estado
       FROM compras c
       INNER JOIN productos p ON p.id = c.id_producto
       LEFT JOIN unidad u ON u.id = p.id_unidad_base
@@ -7463,6 +7468,9 @@ app.get('/api/compras-gastos', async (req, res) => {
       ...compras.map((c) => ({
         tipo: 'compra',
         id: c.id,
+        id_producto: c.id_producto,
+        id_lote: c.id_lote,
+        maneja_stock: Number(c.maneja_stock) === 1,
         folio: folioCompra(c.id),
         fecha: c.fecha,
         usuario_nombre: c.usuario_nombre,
@@ -7473,6 +7481,15 @@ app.get('/api/compras-gastos', async (req, res) => {
         costo_unitario: c.costo_unitario,
         fecha_caducidad: c.fecha_caducidad,
         codigo_lote: c.codigo_lote,
+        lote_cantidad_inicial:
+          c.lote_cantidad_inicial === null || c.lote_cantidad_inicial === undefined
+            ? null
+            : Number(c.lote_cantidad_inicial),
+        lote_cantidad_disponible:
+          c.lote_cantidad_disponible === null || c.lote_cantidad_disponible === undefined
+            ? null
+            : Number(c.lote_cantidad_disponible),
+        lote_estado: c.lote_estado ?? null,
         total: c.total,
         estado: 'pagada',
         deuda: 0,
@@ -7556,6 +7573,13 @@ app.post('/api/compras', async (req, res) => {
   const proveedor = limpiarTexto(datos.proveedor);
   if (proveedor && proveedor.length > 255) {
     return res.status(400).json({ error: 'El proveedor no puede superar 255 caracteres.' });
+  }
+
+  const codigoLote = limpiarTexto(datos.codigo_lote);
+  if (codigoLote && codigoLote.length > 64) {
+    return res
+      .status(400)
+      .json({ error: 'El número de lote no puede superar 64 caracteres.' });
   }
 
   const fechaCaducidad = limpiarTexto(datos.fecha_caducidad);
@@ -7643,6 +7667,23 @@ app.post('/api/compras', async (req, res) => {
       return res.status(400).json({ error: errorUsuario });
     }
 
+    if (manejaStockProducto && codigoLote) {
+      const [lotesConMismoCodigo] = await conexion.query(
+        `SELECT id
+         FROM lotes
+         WHERE id_producto = ? AND codigo_lote = ? AND cantidad_disponible > 0
+         LIMIT 1
+         FOR UPDATE`,
+        [idProducto, codigoLote]
+      );
+      if (lotesConMismoCodigo.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: `Ya existe un lote con el número "${codigoLote}" para este producto.`,
+        });
+      }
+    }
+
     if (precios.length > 0) {
       const [presentacionesProducto] = await conexion.query(
         'SELECT id FROM presentaciones WHERE id_producto = ? AND activo = 1 FOR UPDATE',
@@ -7681,9 +7722,10 @@ app.post('/api/compras', async (req, res) => {
         `INSERT INTO lotes
           (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
            costo_unitario, cantidad_inicial, cantidad_disponible, estado)
-         VALUES (?, NULL, ?, CURDATE(), ?, ?, ?, ?, 'disponible')`,
+         VALUES (?, ?, ?, CURDATE(), ?, ?, ?, ?, 'disponible')`,
         [
           idProducto,
+          codigoLote || null,
           proveedor,
           fechaCaducidad,
           costoRedondeado,
@@ -7727,17 +7769,30 @@ app.post('/api/compras', async (req, res) => {
         await conexion.query(
           `UPDATE lotes
            SET costo_unitario = ?, proveedor = COALESCE(?, proveedor),
+               codigo_lote = ?, fecha_caducidad = ?,
                fecha_compra = CURDATE(), estado = 'agotado'
            WHERE id = ?`,
-          [costoRedondeado, proveedor || null, lotesReferencia[0].id]
+          [
+            costoRedondeado,
+            proveedor || null,
+            codigoLote || null,
+            fechaCaducidad || null,
+            lotesReferencia[0].id,
+          ]
         );
       } else {
         await conexion.query(
           `INSERT INTO lotes
             (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
              costo_unitario, cantidad_inicial, cantidad_disponible, estado)
-           VALUES (?, NULL, ?, CURDATE(), NULL, ?, 0, 0, 'agotado')`,
-          [idProducto, proveedor || null, costoRedondeado]
+           VALUES (?, ?, ?, CURDATE(), ?, ?, 0, 0, 'agotado')`,
+          [
+            idProducto,
+            codigoLote || null,
+            proveedor || null,
+            fechaCaducidad || null,
+            costoRedondeado,
+          ]
         );
       }
       // compras.id_lote queda NULL: esta compra no creó un lote de inventario.
@@ -7765,7 +7820,9 @@ app.post('/api/compras', async (req, res) => {
         recortarCeros: true,
       })} c/u; total ${formatearMontoAuditoria(total)}${
         proveedor ? `; proveedor: ${proveedor}` : ''
-      }${precios.length > 0 ? `; actualizó ${precios.length} precio(s) de venta` : ''}.`,
+      }${codigoLote ? `; lote: ${codigoLote}` : ''}${
+        precios.length > 0 ? `; actualizó ${precios.length} precio(s) de venta` : ''
+      }.`,
       detalle: {
         id_compra: idCompra,
         folio: folioCompraAuditoria,
@@ -7775,6 +7832,7 @@ app.post('/api/compras', async (req, res) => {
         costo_unitario: costoRedondeado,
         total,
         proveedor: proveedor ?? null,
+        codigo_lote: codigoLote || null,
         id_lote: idLote,
         afecta_inventario: manejaStockProducto,
         precios_actualizados: precios.map((p) => ({
@@ -7790,6 +7848,7 @@ app.post('/api/compras', async (req, res) => {
       id_compra: idCompra,
       folio: folioCompraAuditoria,
       id_lote: idLote,
+      codigo_lote: codigoLote || null,
       afecta_inventario: manejaStockProducto,
       total,
     });
@@ -7803,6 +7862,635 @@ app.post('/api/compras', async (req, res) => {
     }
     console.error('Error al registrar compra:', error);
     res.status(500).json({ error: 'No se pudo registrar la compra: ' + error.message });
+  } finally {
+    if (conexion) conexion.release();
+  }
+});
+
+// Editar una compra existente: cantidad, costo, proveedor, lote y caducidad.
+app.put('/api/compras/:id', async (req, res) => {
+  const idCompra = aEnteroPositivo(req.params.id);
+  if (idCompra === null) {
+    return res.status(400).json({ error: 'La compra indicada no es válida.' });
+  }
+  const datos = req.body ?? {};
+
+  const cantidad = Number(datos.cantidad);
+  if (!Number.isFinite(cantidad) || cantidad <= 0) {
+    return res.status(400).json({ error: 'La cantidad comprada debe ser mayor a 0.' });
+  }
+  const cantidadRedondeada = redondear(cantidad, 3);
+  if (cantidadRedondeada <= 0) {
+    return res.status(400).json({ error: 'La cantidad comprada debe ser mayor a 0.' });
+  }
+
+  const costoUnitario = Number(datos.costo_unitario);
+  if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
+    return res
+      .status(400)
+      .json({ error: 'El costo unitario debe ser un número mayor o igual a 0.' });
+  }
+  const costoRedondeado = redondear(costoUnitario, 4);
+  const total = redondear(cantidadRedondeada * costoRedondeado, 2);
+
+  const proveedor = limpiarTexto(datos.proveedor);
+  if (proveedor && proveedor.length > 255) {
+    return res.status(400).json({ error: 'El proveedor no puede superar 255 caracteres.' });
+  }
+
+  const codigoLote = limpiarTexto(datos.codigo_lote);
+  if (codigoLote && codigoLote.length > 64) {
+    return res
+      .status(400)
+      .json({ error: 'El número de lote no puede superar 64 caracteres.' });
+  }
+
+  const fechaCaducidad = limpiarTexto(datos.fecha_caducidad);
+  if (fechaCaducidad && !fechaValida(fechaCaducidad)) {
+    return res
+      .status(400)
+      .json({ error: 'La fecha de caducidad no es válida (usa el formato AAAA-MM-DD).' });
+  }
+
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const [filasCompra] = await conexion.query(
+      `SELECT
+         c.id, c.id_producto, c.id_lote, c.proveedor, c.cantidad,
+         c.costo_unitario, c.total,
+         p.nombre_completo, p.maneja_stock,
+         (SELECT u.abreviatura FROM unidad u WHERE u.id = p.id_unidad_base) AS unidad
+       FROM compras c
+       INNER JOIN productos p ON p.id = c.id_producto
+       WHERE c.id = ?
+       FOR UPDATE`,
+      [idCompra]
+    );
+    if (filasCompra.length === 0) {
+      await conexion.rollback();
+      return res.status(404).json({ error: 'La compra indicada no existe.' });
+    }
+    const compra = filasCompra[0];
+    const manejaStock = Number(compra.maneja_stock) === 1;
+    const hoy = hoyISO();
+
+    const cantidadAnterior = redondear(Number(compra.cantidad), 3);
+    const costoAnterior = redondear(Number(compra.costo_unitario), 4);
+    const proveedorAnterior = compra.proveedor || '';
+    const folio = folioCompra(idCompra);
+    const nombreProducto = compra.nombre_completo || `Producto #${compra.id_producto}`;
+    const unidad = compra.unidad || 'Pz';
+
+    let idLote = compra.id_lote ? Number(compra.id_lote) : null;
+    let codigoLoteAnterior = '';
+    let fechaCaducidadAnterior = '';
+    let diferenciaInventario = 0;
+
+    if (manejaStock) {
+      if (!idLote) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'La compra no tiene un lote asociado y no se puede editar el inventario.',
+        });
+      }
+
+      const [filasLote] = await conexion.query(
+        `SELECT
+           id, id_producto, codigo_lote, proveedor,
+           DATE_FORMAT(fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
+           costo_unitario, cantidad_inicial, cantidad_disponible, estado
+         FROM lotes
+         WHERE id = ?
+         FOR UPDATE`,
+        [idLote]
+      );
+      if (filasLote.length === 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'El lote de esta compra ya no existe y no se puede editar.',
+        });
+      }
+      const lote = filasLote[0];
+      codigoLoteAnterior = lote.codigo_lote || '';
+      fechaCaducidadAnterior = lote.fecha_caducidad
+        ? String(lote.fecha_caducidad).slice(0, 10)
+        : '';
+      const proveedorLoteAnterior = lote.proveedor || '';
+      const costoAnteriorLote = redondear(Number(lote.costo_unitario), 4);
+
+      if (
+        fechaCaducidad &&
+        fechaCaducidad !== fechaCaducidadAnterior &&
+        fechaCaducidad < hoy
+      ) {
+        await conexion.rollback();
+        return res.status(400).json({
+          error: 'La fecha de caducidad no puede ser anterior a hoy.',
+        });
+      }
+
+      const [otrasCompras] = await conexion.query(
+        'SELECT id FROM compras WHERE id_lote = ? AND id <> ? LIMIT 1 FOR UPDATE',
+        [idLote, idCompra]
+      );
+      if (otrasCompras.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'El lote está vinculado a otra compra y no se puede editar desde aquí.',
+        });
+      }
+
+      if (codigoLote) {
+        const [lotesDuplicados] = await conexion.query(
+          `SELECT id
+           FROM lotes
+           WHERE id_producto = ? AND id <> ? AND codigo_lote = ?
+             AND cantidad_disponible > 0
+           LIMIT 1
+           FOR UPDATE`,
+          [compra.id_producto, idLote, codigoLote]
+        );
+        if (lotesDuplicados.length > 0) {
+          await conexion.rollback();
+          return res.status(409).json({
+            error: `Ya existe otro lote con el número "${codigoLote}" para este producto.`,
+          });
+        }
+      }
+
+      const inicialAnterior = redondear(Number(lote.cantidad_inicial), 3);
+      const disponibleAnterior = redondear(Number(lote.cantidad_disponible), 3);
+      diferenciaInventario = redondear(cantidadRedondeada - cantidadAnterior, 3);
+      const nuevaInicial = redondear(inicialAnterior + diferenciaInventario, 3);
+      const nuevaDisponible = redondear(disponibleAnterior + diferenciaInventario, 3);
+
+      if (nuevaInicial < 0 || nuevaDisponible < 0) {
+        const consumido = Math.max(0, redondear(inicialAnterior - disponibleAnterior, 3));
+        await conexion.rollback();
+        return res.status(409).json({
+          error: `No se puede dejar la cantidad en ${formatearCantidadAuditoria(
+            cantidadRedondeada
+          )} ${unidad}: del lote ya se consumieron ${formatearCantidadAuditoria(
+            consumido
+          )} ${unidad}.`,
+        });
+      }
+
+      let nuevoEstado = lote.estado;
+      if (nuevaDisponible <= 0.0005) {
+        nuevoEstado = 'agotado';
+      } else if (nuevoEstado !== 'retirado') {
+        nuevoEstado = fechaCaducidad && fechaCaducidad < hoy ? 'caducado' : 'disponible';
+      }
+
+      await conexion.query(
+        `UPDATE lotes
+         SET codigo_lote = ?, proveedor = ?, fecha_caducidad = ?, costo_unitario = ?,
+             cantidad_inicial = ?, cantidad_disponible = ?, estado = ?
+         WHERE id = ?`,
+        [
+          codigoLote || null,
+          proveedor || null,
+          fechaCaducidad || null,
+          costoRedondeado,
+          nuevaInicial,
+          nuevaDisponible,
+          nuevoEstado,
+          idLote,
+        ]
+      );
+
+      if (Math.abs(diferenciaInventario) > 0.0005) {
+        const [filaStock] = await conexion.query(
+          'SELECT COALESCE(stock_base, 0) AS stock_base FROM v_stock_producto WHERE id_producto = ?',
+          [compra.id_producto]
+        );
+        const stockResultante = redondear(Number(filaStock[0]?.stock_base ?? 0), 3);
+        await conexion.query(
+          `INSERT INTO movimientos_inventario
+            (id_producto, id_lote, tipo, cantidad, stock_resultante, motivo,
+             referencia_tipo, referencia_id, id_usuario)
+           VALUES (?, ?, 'ajuste', ?, ?, ?, 'compra_edicion', ?, ?)`,
+          [
+            compra.id_producto,
+            idLote,
+            diferenciaInventario,
+            stockResultante,
+            `Ajuste por edición de compra ${folio}`.slice(0, 255),
+            idCompra,
+            req.usuario?.id ?? null,
+          ]
+        );
+      }
+
+      await conexion.query(
+        `UPDATE compras
+         SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?
+         WHERE id = ?`,
+        [proveedor || null, cantidadRedondeada, costoRedondeado, total, idCompra]
+      );
+
+      await conexion.commit();
+
+      const cambios = [];
+      if (cantidadAnterior !== cantidadRedondeada) {
+        cambios.push(
+          `cantidad ${formatearCantidadAuditoria(cantidadAnterior)} → ${formatearCantidadAuditoria(
+            cantidadRedondeada
+          )}`
+        );
+      }
+      if (costoAnterior !== costoRedondeado) {
+        cambios.push(
+          `costo ${formatearMontoAuditoria(costoAnterior, {
+            decimales: 4,
+            recortarCeros: true,
+          })} → ${formatearMontoAuditoria(costoRedondeado, {
+            decimales: 4,
+            recortarCeros: true,
+          })}`
+        );
+      }
+      if (proveedorAnterior !== (proveedor || '')) {
+        cambios.push(`proveedor ${proveedorAnterior || '(ninguno)'} → ${proveedor || '(ninguno)'}`);
+      }
+      if (codigoLoteAnterior !== (codigoLote || '')) {
+        cambios.push(`lote ${codigoLoteAnterior || '(ninguno)'} → ${codigoLote || '(ninguno)'}`);
+      }
+      if (fechaCaducidadAnterior !== (fechaCaducidad || '')) {
+        cambios.push(
+          `caducidad ${fechaCaducidadAnterior || '(ninguna)'} → ${
+            fechaCaducidad || '(ninguna)'
+          }`
+        );
+      }
+
+      await registrarAuditoria(req, {
+        accion: 'compra_editada',
+        entidad: 'compra',
+        idEntidad: idCompra,
+        descripcion: `Editó la compra ${folio} de ${nombreProducto}: ${
+          cambios.length ? cambios.join('; ') : 'sin cambios'
+        }.`,
+        detalle: {
+          id_compra: idCompra,
+          folio,
+          id_producto: compra.id_producto,
+          producto: nombreProducto,
+          id_lote: idLote,
+          antes: {
+            cantidad: cantidadAnterior,
+            costo_unitario: costoAnterior,
+            proveedor: proveedorAnterior || null,
+            codigo_lote: codigoLoteAnterior || null,
+            fecha_caducidad: fechaCaducidadAnterior || null,
+            costo_lote: costoAnteriorLote,
+            proveedor_lote: proveedorLoteAnterior || null,
+          },
+          despues: {
+            cantidad: cantidadRedondeada,
+            costo_unitario: costoRedondeado,
+            proveedor: proveedor || null,
+            codigo_lote: codigoLote || null,
+            fecha_caducidad: fechaCaducidad || null,
+          },
+          ajuste_inventario: diferenciaInventario,
+        },
+      });
+
+      return res.json({
+        mensaje: 'Compra actualizada correctamente.',
+        id_compra: idCompra,
+        folio,
+        id_lote: idLote,
+        codigo_lote: codigoLote || null,
+        total,
+        ajuste_inventario: diferenciaInventario,
+      });
+    }
+
+    // Producto sin control de stock: solo se actualiza el registro de compra.
+    // Si es la compra más reciente, se refresca el lote de referencia en cero.
+    const [ultimaCompra] = await conexion.query(
+      `SELECT id
+       FROM compras
+       WHERE id_producto = ?
+       ORDER BY fecha DESC, id DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [compra.id_producto]
+    );
+    const esUltimaCompra = ultimaCompra.length > 0 && Number(ultimaCompra[0].id) === idCompra;
+    if (esUltimaCompra) {
+      const [lotesReferencia] = await conexion.query(
+        `SELECT id
+         FROM lotes
+         WHERE id_producto = ? AND cantidad_inicial = 0 AND cantidad_disponible = 0
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [compra.id_producto]
+      );
+      if (lotesReferencia.length > 0) {
+        await conexion.query(
+          `UPDATE lotes
+           SET costo_unitario = ?, proveedor = ?, codigo_lote = ?, fecha_caducidad = ?,
+               estado = 'agotado'
+           WHERE id = ?`,
+          [
+            costoRedondeado,
+            proveedor || null,
+            codigoLote || null,
+            fechaCaducidad || null,
+            lotesReferencia[0].id,
+          ]
+        );
+      } else {
+        await conexion.query(
+          `INSERT INTO lotes
+            (id_producto, codigo_lote, proveedor, fecha_compra, fecha_caducidad,
+             costo_unitario, cantidad_inicial, cantidad_disponible, estado)
+           VALUES (?, ?, ?, CURDATE(), ?, ?, 0, 0, 'agotado')`,
+          [
+            compra.id_producto,
+            codigoLote || null,
+            proveedor || null,
+            fechaCaducidad || null,
+            costoRedondeado,
+          ]
+        );
+      }
+    }
+
+    await conexion.query(
+      `UPDATE compras
+       SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?
+       WHERE id = ?`,
+      [proveedor || null, cantidadRedondeada, costoRedondeado, total, idCompra]
+    );
+    await conexion.commit();
+
+    await registrarAuditoria(req, {
+      accion: 'compra_editada',
+      entidad: 'compra',
+      idEntidad: idCompra,
+      descripcion: `Editó la compra ${folio} de ${nombreProducto} (producto sin control de stock).`,
+      detalle: {
+        id_compra: idCompra,
+        folio,
+        id_producto: compra.id_producto,
+        producto: nombreProducto,
+        cantidad: cantidadRedondeada,
+        costo_unitario: costoRedondeado,
+        total,
+        proveedor: proveedor || null,
+        codigo_lote: codigoLote || null,
+        fecha_caducidad: fechaCaducidad || null,
+      },
+    });
+
+    return res.json({
+      mensaje: 'Compra actualizada correctamente.',
+      id_compra: idCompra,
+      folio,
+      id_lote: null,
+      codigo_lote: codigoLote || null,
+      total,
+      ajuste_inventario: 0,
+    });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback:', errorRollback);
+      }
+    }
+    console.error('Error al editar compra:', error);
+    res.status(500).json({ error: 'No se pudo editar la compra: ' + error.message });
+  } finally {
+    if (conexion) conexion.release();
+  }
+});
+
+// Eliminar una compra (solo si su lote no tiene ventas ni movimientos posteriores).
+app.delete('/api/compras/:id', async (req, res) => {
+  const idCompra = aEnteroPositivo(req.params.id);
+  if (idCompra === null) {
+    return res.status(400).json({ error: 'La compra indicada no es válida.' });
+  }
+
+  let conexion;
+  try {
+    conexion = await pool.getConnection();
+    await conexion.beginTransaction();
+
+    const [filasCompra] = await conexion.query(
+      `SELECT
+         c.id, c.id_producto, c.id_lote, c.proveedor, c.cantidad,
+         c.costo_unitario, c.total, p.nombre_completo, p.maneja_stock,
+         (SELECT u.abreviatura FROM unidad u WHERE u.id = p.id_unidad_base) AS unidad
+       FROM compras c
+       INNER JOIN productos p ON p.id = c.id_producto
+       WHERE c.id = ?
+       FOR UPDATE`,
+      [idCompra]
+    );
+    if (filasCompra.length === 0) {
+      await conexion.rollback();
+      return res.status(404).json({ error: 'La compra indicada no existe.' });
+    }
+    const compra = filasCompra[0];
+    const manejaStock = Number(compra.maneja_stock) === 1;
+    const folio = folioCompra(idCompra);
+    const nombreProducto = compra.nombre_completo || `Producto #${compra.id_producto}`;
+    const unidad = compra.unidad || 'Pz';
+    const idLote = compra.id_lote ? Number(compra.id_lote) : null;
+    let lote = null;
+
+    if (idLote) {
+      const [filasLote] = await conexion.query(
+        `SELECT
+           id, codigo_lote, proveedor,
+           DATE_FORMAT(fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
+           costo_unitario, cantidad_inicial, cantidad_disponible, estado
+         FROM lotes
+         WHERE id = ?
+         FOR UPDATE`,
+        [idLote]
+      );
+      lote = filasLote[0] ?? null;
+    }
+
+    if (manejaStock) {
+      if (!idLote || !lote) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'La compra no tiene un lote asociado y no se puede eliminar el inventario.',
+        });
+      }
+
+      const [ventasLote] = await conexion.query(
+        'SELECT id FROM detalle_venta_lotes WHERE id_lote = ? LIMIT 1',
+        [idLote]
+      );
+      if (ventasLote.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error:
+            'No se puede eliminar la compra: el lote ya se utilizó en ventas. Puedes ajustar la cantidad si aún hay existencia.',
+        });
+      }
+
+      const [mermasLote] = await conexion.query(
+        'SELECT id FROM merma_granel_lotes WHERE id_lote = ? LIMIT 1',
+        [idLote]
+      );
+      if (mermasLote.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'No se puede eliminar la compra: el lote ya se utilizó en una merma.',
+        });
+      }
+
+      const [otrasCompras] = await conexion.query(
+        'SELECT id FROM compras WHERE id_lote = ? AND id <> ? LIMIT 1',
+        [idLote, idCompra]
+      );
+      if (otrasCompras.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error: 'No se puede eliminar la compra: el lote está vinculado a otra compra.',
+        });
+      }
+
+      const [otrosMovimientos] = await conexion.query(
+        `SELECT id
+         FROM movimientos_inventario
+         WHERE id_lote = ?
+           AND NOT (referencia_tipo = 'compra' AND referencia_id = ?)
+           AND NOT (referencia_tipo = 'compra_edicion' AND referencia_id = ?)
+         LIMIT 1`,
+        [idLote, idCompra, idCompra]
+      );
+      if (otrosMovimientos.length > 0) {
+        await conexion.rollback();
+        return res.status(409).json({
+          error:
+            'No se puede eliminar la compra: el lote ya tiene movimientos de inventario (ventas, ajustes o devoluciones).',
+        });
+      }
+
+      const inicial = redondear(Number(lote.cantidad_inicial), 3);
+      const disponible = redondear(Number(lote.cantidad_disponible), 3);
+      if (redondear(inicial - disponible, 3) > 0.0005) {
+        const consumido = redondear(inicial - disponible, 3);
+        await conexion.rollback();
+        return res.status(409).json({
+          error: `No se puede eliminar la compra: del lote ya se consumieron ${formatearCantidadAuditoria(
+            consumido
+          )} ${unidad}.`,
+        });
+      }
+
+      await conexion.query(
+        `DELETE FROM movimientos_inventario
+         WHERE id_lote = ?
+           AND (
+             (referencia_tipo = 'compra' AND referencia_id = ?)
+             OR (referencia_tipo = 'compra_edicion' AND referencia_id = ?)
+           )`,
+        [idLote, idCompra, idCompra]
+      );
+      await conexion.query('DELETE FROM compras WHERE id = ?', [idCompra]);
+      await conexion.query('DELETE FROM lotes WHERE id = ?', [idLote]);
+    } else {
+      await conexion.query('DELETE FROM compras WHERE id = ?', [idCompra]);
+
+      const [ultimaCompra] = await conexion.query(
+        `SELECT id, costo_unitario, proveedor
+         FROM compras
+         WHERE id_producto = ?
+         ORDER BY fecha DESC, id DESC
+         LIMIT 1`,
+        [compra.id_producto]
+      );
+      if (ultimaCompra.length > 0) {
+        const [lotesReferencia] = await conexion.query(
+          `SELECT id
+           FROM lotes
+           WHERE id_producto = ? AND cantidad_inicial = 0 AND cantidad_disponible = 0
+           ORDER BY id DESC
+           LIMIT 1
+           FOR UPDATE`,
+          [compra.id_producto]
+        );
+        if (lotesReferencia.length > 0) {
+          await conexion.query(
+            `UPDATE lotes
+             SET costo_unitario = ?, proveedor = ?, estado = 'agotado'
+             WHERE id = ?`,
+            [
+              redondear(Number(ultimaCompra[0].costo_unitario), 4),
+              ultimaCompra[0].proveedor || null,
+              lotesReferencia[0].id,
+            ]
+          );
+        }
+      }
+    }
+
+    await conexion.commit();
+
+    await registrarAuditoria(req, {
+      accion: 'compra_eliminada',
+      entidad: 'compra',
+      idEntidad: idCompra,
+      descripcion: `Eliminó la compra ${folio} de ${nombreProducto}: ${formatearCantidadAuditoria(
+        compra.cantidad
+      )} ${unidad} a ${formatearMontoAuditoria(compra.costo_unitario, {
+        decimales: 4,
+        recortarCeros: true,
+      })} c/u; total ${formatearMontoAuditoria(compra.total)}${
+        lote && lote.codigo_lote ? `; lote: ${lote.codigo_lote}` : ''
+      }.`,
+      detalle: {
+        id_compra: idCompra,
+        folio,
+        id_producto: compra.id_producto,
+        producto: nombreProducto,
+        id_lote: idLote,
+        codigo_lote: lote?.codigo_lote ?? null,
+        cantidad: Number(compra.cantidad),
+        costo_unitario: Number(compra.costo_unitario),
+        total: Number(compra.total),
+        proveedor: compra.proveedor ?? null,
+        fecha_caducidad: lote?.fecha_caducidad ?? null,
+        afecta_inventario: manejaStock,
+      },
+    });
+
+    res.json({
+      mensaje: manejaStock
+        ? 'Compra eliminada correctamente. El lote y su inventario también se eliminaron.'
+        : 'Compra eliminada correctamente.',
+      id_compra: idCompra,
+      folio,
+      id_lote_eliminado: manejaStock ? idLote : null,
+    });
+  } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error('Error al hacer rollback:', errorRollback);
+      }
+    }
+    console.error('Error al eliminar compra:', error);
+    res.status(500).json({ error: 'No se pudo eliminar la compra: ' + error.message });
   } finally {
     if (conexion) conexion.release();
   }
