@@ -1059,7 +1059,6 @@ body.modalAbierto {
     color: #111;
     background: #fff;
     font-family: Arial, Helvetica, sans-serif;
-    font-size: 12pt;
   }
 
   #hojaImpresionLotes .hojaLotes {
@@ -1068,7 +1067,7 @@ body.modalAbierto {
     flex-direction: column;
     width: 11in;
     height: 8.5in;
-    padding: 8mm 10mm;
+    padding: 9mm 11mm;
     overflow: hidden;
     page-break-after: avoid;
     break-inside: avoid;
@@ -1079,20 +1078,22 @@ body.modalAbierto {
     align-items: baseline;
     justify-content: space-between;
     gap: 16pt;
-    margin-bottom: 6pt;
+    margin-bottom: 10pt;
+    padding-bottom: 6pt;
+    border-bottom: 2pt solid #111;
   }
 
   #hojaImpresionLotes h1 {
     margin: 0;
-    font-size: 36pt;
+    font-size: 32pt;
     line-height: 1;
-    letter-spacing: -0.5pt;
+    letter-spacing: -0.3pt;
   }
 
   #hojaImpresionLotes .hojaLotesSub {
     margin: 0;
-    color: #333;
-    font-size: 14pt;
+    color: #444;
+    font-size: 12pt;
     white-space: nowrap;
   }
 
@@ -1100,53 +1101,50 @@ body.modalAbierto {
     display: flex;
     flex: 1;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 1pt;
+    justify-content: space-evenly;
     min-height: 0;
-    padding: 8pt 12pt;
-    border: 3pt solid #111;
-    border-radius: 12pt;
+    padding: 10pt 14pt;
+    border: 2.5pt solid #111;
+    border-radius: 10pt;
     line-height: 1;
   }
 
   #hojaImpresionLotes .hojaLotesLinea {
-    display: flex;
-    align-items: baseline;
-    gap: 8pt;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 14pt;
     min-width: 0;
-    white-space: nowrap;
   }
 
   #hojaImpresionLotes .hojaLotesLineaProducto {
-    align-items: flex-start;
-    white-space: normal;
+    align-items: start;
   }
 
   #hojaImpresionLotes .hojaLotesInfo strong {
-    flex: 0 0 auto;
-    color: #222;
-    font-size: 24pt;
-    line-height: 1;
+    color: #333;
+    font-size: 20pt;
+    font-weight: 700;
+    line-height: 1.15;
   }
 
   #hojaImpresionLotes .hojaLotesLineaProducto strong {
-    padding-top: 8pt;
+    padding-top: 7pt;
   }
 
   #hojaImpresionLotes .hojaLotesValor {
-    flex: 1 1 auto;
     min-width: 0;
-    font-size: 60pt;
+    font-size: 48pt;
     font-weight: 800;
-    line-height: 1;
-    letter-spacing: -1pt;
+    line-height: 1.05;
+    letter-spacing: -0.7pt;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   #hojaImpresionLotes .hojaLotesLineaProducto .hojaLotesValor {
-    line-height: 0.95;
     white-space: normal;
-    overflow-wrap: break-word;
   }
 
   #hojaImpresionLotes table {
