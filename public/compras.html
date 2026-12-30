@@ -20,7 +20,7 @@
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
       <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
-    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+    <link rel="stylesheet" href="css/inventario_reportes.css?v=20261230-sugerencias-toggle" />
     <link rel="stylesheet" href="css/barra-lateral.css?v=20261229-2" />
     <link rel="stylesheet" href="css/notificaciones.css?v=20261229-6" />
 </head>
@@ -123,6 +123,18 @@
             </div>
             <div class="sugerenciasCompraEstado" id="estadoSugerenciasCompra" role="status" aria-live="polite"></div>
             <div class="sugerenciasCompraLista" id="listaSugerenciasCompra"></div>
+            <div class="sugerenciasCompraPie" id="pieSugerenciasCompra" hidden>
+              <button
+                type="button"
+                class="sugerenciasCompraToggle"
+                id="toggleSugerenciasCompra"
+                aria-expanded="false"
+                aria-controls="listaSugerenciasCompra"
+              >
+                <span id="textoToggleSugerencias">Ver todas</span>
+                <span class="sugerenciasCompraToggleIcono" aria-hidden="true">▾</span>
+              </button>
+            </div>
           </section>
 
           <div class="tablaMovimientosContenedor">
@@ -757,7 +769,7 @@
     <script src="js/notificaciones.js?v=20261229-6"></script>
     <script src="js/codigos-barras-utils.js?v=20261230-lotes-barcode"></script>
     <script src="vendor/zxing-browser.min.js?v=20261227-offline-2"></script>
-    <script src="js/compras.js?v=20261230-selector-lotes"></script>
+    <script src="js/compras.js?v=20261230-sugerencias-toggle"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

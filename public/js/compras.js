@@ -23,6 +23,9 @@ const contadorSugerenciasCompra = document.querySelector("#contadorSugerenciasCo
 const subtituloSugerenciasCompra = document.querySelector("#subtituloSugerenciasCompra");
 const estadoSugerenciasCompra = document.querySelector("#estadoSugerenciasCompra");
 const listaSugerenciasCompra = document.querySelector("#listaSugerenciasCompra");
+const pieSugerenciasCompra = document.querySelector("#pieSugerenciasCompra");
+const toggleSugerenciasCompra = document.querySelector("#toggleSugerenciasCompra");
+const textoToggleSugerencias = document.querySelector("#textoToggleSugerencias");
 const recargarSugerenciasCompraBtn = document.querySelector("#recargarSugerenciasCompra");
 const exportarSugerenciasCompraBtn = document.querySelector("#exportarSugerenciasCompra");
 const btnAbrirModal = document.querySelector("#abrirAgregarMovimiento");
@@ -411,6 +414,8 @@ function renderizarResumen(resumen) {
 // SECCIÓN 1B: sugerencias automáticas de compra
 // ------------------------------------------------------------
 let datosSugerenciasCompra = null;
+let sugerenciasCompraExpandidas = false;
+const SUGERENCIAS_COMPRA_VISIBLES = 5;
 
 function prioridadSugerenciaEtiqueta(prioridad) {
   if (prioridad === "agotado") return "Agotado";
@@ -459,6 +464,7 @@ function renderizarSugerenciasCompra() {
   if (exportarSugerenciasCompraBtn) exportarSugerenciasCompraBtn.disabled = sugerencias.length === 0;
   actualizarSubtituloSugerencias(datosSugerenciasCompra?.config ?? {});
   listaSugerenciasCompra.replaceChildren();
+  if (pieSugerenciasCompra) pieSugerenciasCompra.hidden = true;
   if (sugerencias.length === 0) {
     const vacio = document.createElement("p");
     vacio.className = "sugerenciasCompraVacio";
@@ -494,7 +500,12 @@ function renderizarSugerenciasCompra() {
   tabla.appendChild(thead);
 
   const tbody = document.createElement("tbody");
-  sugerencias.forEach((item) => {
+  const hayMasSugerencias = sugerencias.length > SUGERENCIAS_COMPRA_VISIBLES;
+  const sugerenciasVisibles =
+    sugerenciasCompraExpandidas || !hayMasSugerencias
+      ? sugerencias
+      : sugerencias.slice(0, SUGERENCIAS_COMPRA_VISIBLES);
+  sugerenciasVisibles.forEach((item) => {
     const fila = document.createElement("tr");
     const unidad = item.unidad ? ` ${item.unidad}` : "";
     const diasTexto =
@@ -551,6 +562,22 @@ function renderizarSugerenciasCompra() {
   });
   tabla.appendChild(tbody);
   listaSugerenciasCompra.appendChild(tabla);
+
+  if (hayMasSugerencias && pieSugerenciasCompra && toggleSugerenciasCompra) {
+    pieSugerenciasCompra.hidden = false;
+    toggleSugerenciasCompra.setAttribute(
+      "aria-expanded",
+      sugerenciasCompraExpandidas ? "true" : "false"
+    );
+    toggleSugerenciasCompra.title = sugerenciasCompraExpandidas
+      ? `Mostrar solo ${SUGERENCIAS_COMPRA_VISIBLES} sugerencias`
+      : "Ver todas las sugerencias";
+    if (textoToggleSugerencias) {
+      textoToggleSugerencias.textContent = sugerenciasCompraExpandidas
+        ? `Mostrar solo ${SUGERENCIAS_COMPRA_VISIBLES}`
+        : `Ver todas (${sugerencias.length})`;
+    }
+  }
 }
 
 async function cargarSugerenciasCompra({ silencioso = false } = {}) {
@@ -566,12 +593,15 @@ async function cargarSugerenciasCompra({ silencioso = false } = {}) {
       );
     }
     datosSugerenciasCompra = cuerpo;
+    sugerenciasCompraExpandidas = false;
     mostrarEstadoSugerencias("");
     renderizarSugerenciasCompra();
   } catch (error) {
     console.error("Error al cargar sugerencias de compra:", error);
     datosSugerenciasCompra = null;
+    sugerenciasCompraExpandidas = false;
     if (contadorSugerenciasCompra) contadorSugerenciasCompra.textContent = "Sin datos";
+    if (pieSugerenciasCompra) pieSugerenciasCompra.hidden = true;
     listaSugerenciasCompra.replaceChildren();
     mostrarEstadoSugerencias(
       error.message || "No se pudieron calcular las sugerencias de compra.",
@@ -2706,6 +2736,11 @@ function cerrarModalLectorCodigo() {
 btnAbrirModal.addEventListener("click", abrirModal);
 recargarSugerenciasCompraBtn?.addEventListener("click", () => {
   cargarSugerenciasCompra();
+});
+toggleSugerenciasCompra?.addEventListener("click", () => {
+  sugerenciasCompraExpandidas = !sugerenciasCompraExpandidas;
+  renderizarSugerenciasCompra();
+  window.requestAnimationFrame(() => toggleSugerenciasCompra?.focus({ preventScroll: true }));
 });
 btnCerrarModal.addEventListener("click", cerrarModal);
 btnCancelar.addEventListener("click", cerrarModal);

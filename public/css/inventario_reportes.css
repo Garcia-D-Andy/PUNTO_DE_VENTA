@@ -999,3 +999,56 @@ body.reportesPagina .reportesColumnas {
     padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Pestaña para extender o retraer las sugerencias de compra */
+.sugerenciasCompraPie {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.sugerenciasCompraPie[hidden] {
+  display: none !important;
+}
+
+.sugerenciasCompraToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 190px;
+  min-height: 36px;
+  padding: 7px 18px;
+  border: 1px solid var(--lineas);
+  border-radius: 10px;
+  background-color: var(--secundary);
+  color: var(--colorOscuro);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: bold;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sugerenciasCompraToggle:hover {
+  border-color: var(--colorOscuro);
+  background-color: var(--primary);
+}
+
+.sugerenciasCompraToggle:focus-visible {
+  outline: 2px solid var(--lineas);
+  outline-offset: 2px;
+}
+
+.sugerenciasCompraToggleIcono {
+  display: inline-block;
+  font-size: 0.86rem;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.sugerenciasCompraToggle[aria-expanded="true"] .sugerenciasCompraToggleIcono {
+  transform: rotate(180deg);
+}
