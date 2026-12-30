@@ -13190,6 +13190,169 @@ function validarConfigAlertasEntrada(datos = {}) {
 // ============================================================
 // Alertas para la pantalla inicial
 // ============================================================
+function formatearNumeroNotificacion(valor) {
+  return new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 }).format(
+    Number(valor) || 0
+  );
+}
+
+function formatearFechaNotificacion(texto) {
+  if (!texto) return '';
+  const [anio, mes, dia] = String(texto).slice(0, 10).split('-');
+  if (!anio || !mes || !dia) return String(texto);
+  return `${dia}/${mes}/${anio}`;
+}
+
+async function guardarNotificacionSincronizada(notificacion) {
+  await pool.query(
+    `INSERT INTO notificaciones
+      (clave, tipo, id_referencia, titulo, detalle, pie_izquierdo, pie_derecho, urgente)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       tipo = VALUES(tipo),
+       id_referencia = VALUES(id_referencia),
+       titulo = VALUES(titulo),
+       detalle = VALUES(detalle),
+       pie_izquierdo = VALUES(pie_izquierdo),
+       pie_derecho = VALUES(pie_derecho),
+       urgente = VALUES(urgente)`,
+    [
+      notificacion.clave,
+      notificacion.tipo,
+      notificacion.idReferencia ?? null,
+      notificacion.titulo,
+      notificacion.detalle,
+      notificacion.pieIzquierdo ?? null,
+      notificacion.pieDerecho ?? null,
+      notificacion.urgente ? 1 : 0,
+    ]
+  );
+}
+
+// Mantiene la tabla de notificaciones al día con los avisos vigentes:
+// - elimina las que tienen más de 30 días
+// - quita las de stock cuando el producto ya superó su mínimo
+// - quita las de caducidad cuando el lote ya no está vigente
+// - quita las de pago cuando la compra ya se pagó o eliminó
+async function sincronizarNotificaciones({ stockBajo, proximosCaducar, pagos }) {
+  await pool.query(
+    'DELETE FROM notificaciones WHERE creada_en < DATE_SUB(NOW(), INTERVAL 30 DAY)'
+  );
+
+  // Stock bajo
+  const notificacionesStock = (stockBajo ?? []).map((item) => {
+    const unidad = item.unidad || 'Pz';
+    const stock = Number(item.stock_base) || 0;
+    const minimo = Number(item.umbral_aplicado ?? item.stock_minimo) || 0;
+    return {
+      clave: `stock:${item.id_producto}`,
+      tipo: 'stock_bajo',
+      idReferencia: Number(item.id_producto),
+      titulo: item.producto || 'Producto',
+      detalle: `Stock actual: ${formatearNumeroNotificacion(stock)} ${unidad} · Mínimo: ${formatearNumeroNotificacion(minimo)} ${unidad}`,
+      pieIzquierdo: stock <= 0.0005 ? 'Agotado' : 'Stock bajo',
+      pieDerecho: `Mínimo ${formatearNumeroNotificacion(minimo)} ${unidad}`,
+      urgente: stock <= 0.0005,
+    };
+  });
+  const idsStock = notificacionesStock.map((item) => item.idReferencia);
+  if (idsStock.length > 0) {
+    await pool.query(
+      `DELETE FROM notificaciones
+       WHERE tipo = 'stock_bajo'
+         AND (id_referencia IS NULL OR id_referencia NOT IN (?))`,
+      [idsStock]
+    );
+  } else {
+    await pool.query("DELETE FROM notificaciones WHERE tipo = 'stock_bajo'");
+  }
+  for (const notificacion of notificacionesStock) {
+    await guardarNotificacionSincronizada(notificacion);
+  }
+
+  // Próximos a caducar
+  const notificacionesCaducidad = (proximosCaducar ?? []).map((item) => {
+    const dias = Number(item.dias_restantes) || 0;
+    const unidad = item.unidad || 'Pz';
+    const lote = item.codigo_lote ? `Lote ${item.codigo_lote}` : `Lote #${item.id_lote}`;
+    const textoDias =
+      dias <= 0 ? 'Caduca hoy' : dias === 1 ? 'Caduca en 1 día' : `Caduca en ${dias} días`;
+    return {
+      clave: `caducidad:${item.id_lote}`,
+      tipo: 'caducidad',
+      idReferencia: Number(item.id_lote),
+      titulo: item.producto || 'Producto',
+      detalle: `${lote} · ${formatearNumeroNotificacion(item.cantidad_disponible)} ${unidad}`,
+      pieIzquierdo: `Caduca ${formatearFechaNotificacion(item.fecha_caducidad)}`,
+      pieDerecho: textoDias,
+      urgente: dias <= 1,
+    };
+  });
+  const idsCaducidad = notificacionesCaducidad.map((item) => item.idReferencia);
+  if (idsCaducidad.length > 0) {
+    await pool.query(
+      `DELETE FROM notificaciones
+       WHERE tipo = 'caducidad'
+         AND (id_referencia IS NULL OR id_referencia NOT IN (?))`,
+      [idsCaducidad]
+    );
+  } else {
+    await pool.query("DELETE FROM notificaciones WHERE tipo = 'caducidad'");
+  }
+  for (const notificacion of notificacionesCaducidad) {
+    await guardarNotificacionSincronizada(notificacion);
+  }
+
+  // Pagos próximos: un aviso por compra, con etapa según los días restantes.
+  // Al cambiar de etapa (2 días, 1 día, hoy, vencido) se vuelve a avisar.
+  const notificacionesPago = [];
+  for (const item of pagos ?? []) {
+    const dias = Number(item.dias_restantes);
+    if (!Number.isFinite(dias) || dias > 2) continue;
+    const etapa = dias >= 0 ? `d${dias}` : 'vencido';
+    const urgente = dias <= 1;
+    let pieDerecho = 'Vence hoy';
+    if (dias < 0) {
+      const abs = Math.abs(dias);
+      pieDerecho = `Vencido hace ${abs} ${abs === 1 ? 'día' : 'días'}`;
+    } else if (dias === 1) {
+      pieDerecho = 'Falta 1 día';
+    } else if (dias === 2) {
+      pieDerecho = 'Falta 2 días';
+    }
+    notificacionesPago.push({
+      clave: `pago:${item.id_compra}:${item.fecha_pago}:${etapa}`,
+      tipo: 'pago',
+      idReferencia: Number(item.id_compra),
+      titulo: item.producto || 'Compra',
+      detalle: `${item.proveedor || 'Sin proveedor'} · Fecha de pago: ${formatearFechaNotificacion(
+        item.fecha_pago
+      )}`,
+      pieIzquierdo: `${item.folio || ''} · $${(Number(item.total) || 0).toFixed(2)}`,
+      pieDerecho,
+      urgente,
+    });
+  }
+  const idsPago = [...new Set(notificacionesPago.map((item) => item.idReferencia))];
+  if (idsPago.length > 0) {
+    await pool.query(
+      `DELETE FROM notificaciones
+       WHERE tipo = 'pago'
+         AND (id_referencia IS NULL OR id_referencia NOT IN (?))`,
+      [idsPago]
+    );
+  } else {
+    await pool.query("DELETE FROM notificaciones WHERE tipo = 'pago'");
+  }
+  for (const notificacion of notificacionesPago) {
+    await guardarNotificacionSincronizada(notificacion);
+    await pool.query(
+      "DELETE FROM notificaciones WHERE tipo = 'pago' AND id_referencia = ? AND clave <> ?",
+      [notificacion.idReferencia, notificacion.clave]
+    );
+  }
+}
+
 // Devuelve:
 //   - stock_bajo: productos con stock <= stock_minimo (o el minimo global si es mayor)
 //   - por_vencer: lotes que vencen dentro del periodo de aviso y cuyo stock supera
@@ -13338,11 +13501,43 @@ app.get('/api/alertas', async (req, res) => {
       dias_restantes: Number(fila.dias_restantes),
     }));
 
+    await sincronizarNotificaciones({ stockBajo, proximosCaducar, pagos });
+
+    const [filasNotificaciones] = await pool.query(
+      `SELECT
+         id, clave, tipo, id_referencia, titulo, detalle,
+         pie_izquierdo, pie_derecho, urgente, leida,
+         DATE_FORMAT(leida_en, '%Y-%m-%d %H:%i:%s') AS leida_en,
+         DATE_FORMAT(creada_en, '%Y-%m-%d %H:%i:%s') AS creada_en
+       FROM notificaciones
+       ORDER BY leida ASC, urgente DESC,
+                FIELD(tipo, 'pago', 'stock_bajo', 'caducidad') ASC,
+                creada_en DESC, id DESC`
+    );
+    const notificaciones = filasNotificaciones.map((fila) => ({
+      id: Number(fila.id),
+      clave: fila.clave,
+      tipo: fila.tipo,
+      id_referencia:
+        fila.id_referencia === null || fila.id_referencia === undefined
+          ? null
+          : Number(fila.id_referencia),
+      titulo: fila.titulo,
+      detalle: fila.detalle,
+      pie_izquierdo: fila.pie_izquierdo ?? null,
+      pie_derecho: fila.pie_derecho ?? null,
+      urgente: Number(fila.urgente) === 1,
+      leida: Number(fila.leida) === 1,
+      leida_en: fila.leida_en ?? null,
+      creada_en: fila.creada_en ?? null,
+    }));
+
     res.json({
       stock_bajo: stockBajo,
       por_vencer: porVencer,
       proximos_caducar: proximosCaducar,
       pagos,
+      notificaciones,
       config: {
         alertas_stock_activas: config.alertas_stock_activas,
         alertas_caducidad_activas: config.alertas_caducidad_activas,
@@ -13354,6 +13549,45 @@ app.get('/api/alertas', async (req, res) => {
   } catch (error) {
     console.error('Error al consultar alertas:', error);
     res.status(500).json({ error: 'Error al consultar alertas: ' + error.message });
+  }
+});
+
+// Marcar notificaciones como leídas (todas o solo las indicadas en { ids }).
+app.post('/api/alertas/leidas', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids)
+      ? req.body.ids
+          .map((id) => aEnteroPositivo(id))
+          .filter((id) => id !== null)
+      : null;
+
+    let resultado;
+    if (ids !== null) {
+      if (ids.length === 0) {
+        return res.json({
+          mensaje: 'No hay notificaciones por marcar como leídas.',
+          actualizadas: 0,
+        });
+      }
+      [resultado] = await pool.query(
+        'UPDATE notificaciones SET leida = 1, leida_en = NOW() WHERE leida = 0 AND id IN (?)',
+        [ids]
+      );
+    } else {
+      [resultado] = await pool.query(
+        'UPDATE notificaciones SET leida = 1, leida_en = NOW() WHERE leida = 0'
+      );
+    }
+
+    res.json({
+      mensaje: 'Notificaciones marcadas como leídas.',
+      actualizadas: resultado.affectedRows,
+    });
+  } catch (error) {
+    console.error('Error al marcar notificaciones como leídas:', error);
+    res
+      .status(500)
+      .json({ error: 'No se pudieron marcar las notificaciones como leídas: ' + error.message });
   }
 });
 

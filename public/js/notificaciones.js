@@ -18,6 +18,7 @@
   let subtitulo = null;
   let cuerpo = null;
   let cerrarBoton = null;
+  let btnMarcarLeidas = null;
   let temporizador = null;
 
   function formatearCantidad(valor) {
@@ -37,37 +38,35 @@
     return `${dia}/${mes}/${anio}`;
   }
 
-  function textoTiempoPago(dias) {
-    const numero = Number(dias);
-    if (!Number.isFinite(numero)) return { texto: "", urgente: false };
-    if (numero < 0) {
-      const abs = Math.abs(numero);
-      return {
-        texto: `Vencido hace ${abs} ${abs === 1 ? "día" : "días"}`,
-        urgente: true,
-      };
-    }
-    if (numero === 0) return { texto: "Vence hoy", urgente: true };
-    if (numero === 1) return { texto: "Falta 1 día", urgente: true };
-    return { texto: `Falta ${numero} días`, urgente: false };
-  }
-
-  function textoTiempoCaducidad(dias) {
-    const numero = Number(dias);
-    if (!Number.isFinite(numero)) return { texto: "", urgente: false };
-    if (numero <= 0) return { texto: "Caduca hoy", urgente: true };
-    if (numero === 1) return { texto: "Caduca en 1 día", urgente: true };
-    return { texto: `Caduca en ${numero} días`, urgente: numero <= 2 };
-  }
-
-  function crearItem({ clase, titulo, detalle, pieIzquierdo, pieDerecho, urgente }) {
+  function crearItem({
+    clase,
+    titulo,
+    detalle,
+    pieIzquierdo,
+    pieDerecho,
+    urgente,
+    leida = false,
+  }) {
     const item = document.createElement("li");
-    item.className = `notificacionItem ${clase}${urgente ? " notificacionUrgente" : ""}`;
+    item.className = `notificacionItem ${clase}${urgente ? " notificacionUrgente" : ""}${
+      leida ? " notificacionLeida" : ""
+    }`;
+
+    const filaTitulo = document.createElement("span");
+    filaTitulo.className = "notificacionItemTituloFila";
 
     const tituloEl = document.createElement("span");
     tituloEl.className = "notificacionItemTitulo";
     tituloEl.textContent = titulo;
-    item.appendChild(tituloEl);
+    filaTitulo.appendChild(tituloEl);
+
+    if (leida) {
+      const marca = document.createElement("span");
+      marca.className = "notificacionLeidaMarca";
+      marca.textContent = "Leída";
+      filaTitulo.appendChild(marca);
+    }
+    item.appendChild(filaTitulo);
 
     if (detalle) {
       const detalleEl = document.createElement("span");
@@ -146,95 +145,107 @@
   function renderizarNotificaciones() {
     if (!cuerpo) return;
     const datos = datosActuales || {};
-    const pagos = Array.isArray(datos.pagos) ? datos.pagos : [];
-    const stockBajo = Array.isArray(datos.stock_bajo) ? datos.stock_bajo : [];
-    const proximos = Array.isArray(datos.proximos_caducar) ? datos.proximos_caducar : [];
+    const todas = Array.isArray(datos.notificaciones) ? datos.notificaciones : [];
+    const pagos = todas.filter((item) => item.tipo === "pago");
+    const stockBajo = todas.filter((item) => item.tipo === "stock_bajo");
+    const caducidades = todas.filter((item) => item.tipo === "caducidad");
 
     cuerpo.replaceChildren();
 
-    cuerpo.appendChild(
-      crearSeccion("Pagos próximos", pagos, "Sin pagos próximos pendientes.", (item) => {
-        const tiempo = textoTiempoPago(item.dias_restantes);
-        const detalle = [
-          item.proveedor || "Sin proveedor",
-          `Fecha de pago: ${formatearFecha(item.fecha_pago)}`,
-        ].join(" · ");
-        return crearItem({
-          clase: "notificacionItemPago",
-          titulo: item.producto || "Compra",
-          detalle,
-          pieIzquierdo: `${item.folio || ""} · ${formatearMoneda(item.total)}`,
-          pieDerecho: tiempo.texto,
-          urgente: tiempo.urgente,
-        });
-      })
-    );
-
-    cuerpo.appendChild(
-      crearSeccion("Stock bajo", stockBajo, "Sin productos con stock bajo.", (item) => {
-        const unidad = item.unidad || "Pz";
-        const stock = Number(item.stock_base) || 0;
-        const minimo = Number(item.umbral_aplicado ?? item.stock_minimo) || 0;
-        return crearItem({
-          clase: "notificacionItemStock",
-          titulo: item.producto || "Producto",
-          detalle: `Stock actual: ${formatearCantidad(stock)} ${unidad} · Mínimo: ${formatearCantidad(
-            minimo
-          )} ${unidad}`,
-          pieIzquierdo: stock <= 0.0005 ? "Agotado" : "Stock bajo",
-          pieDerecho: `Mínimo ${formatearCantidad(minimo)} ${unidad}`,
-          urgente: stock <= 0.0005,
-        });
-      })
-    );
+    const crearDesdeNotificacion = (clase) => (item) =>
+      crearItem({
+        clase,
+        titulo: item.titulo || "Notificación",
+        detalle: item.detalle || "",
+        pieIzquierdo: item.pie_izquierdo || "",
+        pieDerecho: item.pie_derecho || "",
+        urgente: Boolean(item.urgente),
+        leida: Boolean(item.leida),
+      });
 
     cuerpo.appendChild(
       crearSeccion(
+        "Pagos próximos",
+        pagos,
+        "Sin pagos próximos pendientes.",
+        crearDesdeNotificacion("notificacionItemPago")
+      )
+    );
+    cuerpo.appendChild(
+      crearSeccion(
+        "Stock bajo",
+        stockBajo,
+        "Sin productos con stock bajo.",
+        crearDesdeNotificacion("notificacionItemStock")
+      )
+    );
+    cuerpo.appendChild(
+      crearSeccion(
         "Próximos a caducar",
-        proximos,
+        caducidades,
         "Sin productos próximos a caducar.",
-        (item) => {
-          const unidad = item.unidad || "Pz";
-          const tiempo = textoTiempoCaducidad(item.dias_restantes);
-          const lote = item.codigo_lote ? `Lote ${item.codigo_lote}` : `Lote #${item.id_lote}`;
-          return crearItem({
-            clase: "notificacionItemCaducidad",
-            titulo: item.producto || "Producto",
-            detalle: `${lote} · ${formatearCantidad(item.cantidad_disponible)} ${unidad}`,
-            pieIzquierdo: `Caduca ${formatearFecha(item.fecha_caducidad)}`,
-            pieDerecho: tiempo.texto,
-            urgente: tiempo.urgente,
-          });
-        }
+        crearDesdeNotificacion("notificacionItemCaducidad")
       )
     );
 
-    const total = pagos.length + stockBajo.length + proximos.length;
+    const total = todas.length;
+    const sinLeer = todas.filter((item) => !item.leida).length;
     if (subtitulo) {
       subtitulo.textContent =
         total === 0
-          ? "Sin avisos pendientes"
-          : `${total} ${total === 1 ? "aviso pendiente" : "avisos pendientes"}`;
+          ? "Sin notificaciones"
+          : sinLeer === 0
+            ? `${total} ${total === 1 ? "notificación leída" : "notificaciones leídas"}`
+            : `${sinLeer} sin leer · ${total} en total`;
+    }
+    if (btnMarcarLeidas) {
+      btnMarcarLeidas.disabled = sinLeer === 0;
+      btnMarcarLeidas.textContent = "Marcar como leídas";
     }
   }
 
   function actualizarBadge() {
     if (!boton || !badge) return;
     const datos = datosActuales || {};
-    const total =
-      (Array.isArray(datos.pagos) ? datos.pagos.length : 0) +
-      (Array.isArray(datos.stock_bajo) ? datos.stock_bajo.length : 0) +
-      (Array.isArray(datos.proximos_caducar) ? datos.proximos_caducar.length : 0);
+    const notificaciones = Array.isArray(datos.notificaciones) ? datos.notificaciones : [];
+    const total = notificaciones.filter((item) => !item.leida).length;
     badge.hidden = total === 0;
     badge.textContent = total > 99 ? "99+" : String(total);
     boton.setAttribute(
       "aria-label",
-      total > 0 ? `Notificaciones (${total} avisos)` : "Notificaciones"
+      total > 0 ? `Notificaciones (${total} sin leer)` : "Notificaciones"
     );
-    boton.title = total > 0 ? `Notificaciones (${total} avisos)` : "Notificaciones";
+    boton.title = total > 0 ? `Notificaciones (${total} sin leer)` : "Notificaciones";
     if (badgeMenu) {
       badgeMenu.hidden = total === 0;
       badgeMenu.textContent = total > 99 ? "99+" : String(total);
+    }
+  }
+
+  async function marcarNotificacionesLeidas() {
+    if (!datosActuales) return;
+    const notificaciones = Array.isArray(datosActuales.notificaciones)
+      ? datosActuales.notificaciones
+      : [];
+    if (!notificaciones.some((item) => !item.leida)) return;
+    if (btnMarcarLeidas) {
+      btnMarcarLeidas.disabled = true;
+      btnMarcarLeidas.textContent = "Marcando...";
+    }
+    try {
+      const respuesta = await fetch("/api/alertas/leidas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+      await cargarNotificaciones({ silencioso: true });
+    } catch (error) {
+      console.error("Error al marcar notificaciones como leídas:", error);
+      if (btnMarcarLeidas) {
+        btnMarcarLeidas.disabled = false;
+        btnMarcarLeidas.textContent = "Marcar como leídas";
+      }
     }
   }
 
@@ -366,6 +377,7 @@
       subtitulo = document.querySelector("#notificacionesSubtitulo");
       cuerpo = document.querySelector("#notificacionesCuerpo");
       cerrarBoton = document.querySelector("#cerrarNotificaciones");
+      btnMarcarLeidas = document.querySelector("#marcarNotificacionesLeidas");
       return;
     }
 
@@ -379,6 +391,9 @@
       '<div><h2 id="tituloNotificaciones">Notificaciones</h2><p class="notificacionesSubtitulo" id="notificacionesSubtitulo"></p></div>' +
       '<button type="button" class="notificacionesCerrar" id="cerrarNotificaciones" aria-label="Cerrar notificaciones" title="Cerrar">×</button>' +
       "</div>" +
+      '<div class="notificacionesBarraAcciones">' +
+      '<button type="button" class="notificacionesMarcarLeidas" id="marcarNotificacionesLeidas">Marcar como leídas</button>' +
+      "</div>" +
       '<div class="notificacionesCuerpo" id="notificacionesCuerpo"></div>' +
       "</aside>";
 
@@ -386,8 +401,10 @@
     subtitulo = fondo.querySelector("#notificacionesSubtitulo");
     cuerpo = fondo.querySelector("#notificacionesCuerpo");
     cerrarBoton = fondo.querySelector("#cerrarNotificaciones");
+    btnMarcarLeidas = fondo.querySelector("#marcarNotificacionesLeidas");
 
     cerrarBoton.addEventListener("click", () => cerrarPanel());
+    btnMarcarLeidas.addEventListener("click", marcarNotificacionesLeidas);
     fondo.addEventListener("click", (evento) => {
       if (evento.target === fondo) cerrarPanel();
     });
