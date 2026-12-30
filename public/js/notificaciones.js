@@ -325,9 +325,11 @@
     }
 
     const grupo =
+      sidebar.querySelector(":scope > .downSvgSidebar") ||
       sidebar.querySelector(
         ":scope > div:not(.sidebarLogo):not(.downSvgSidebar):not(.sidebarIdentidad)"
-      ) || sidebar;
+      ) ||
+      sidebar;
     const contenedor = document.createElement("div");
     contenedor.className = "notificacionesNavItem";
 
@@ -353,7 +355,8 @@
     });
 
     contenedor.appendChild(boton);
-    grupo.appendChild(contenedor);
+    if (grupo === sidebar) sidebar.appendChild(contenedor);
+    else grupo.insertBefore(contenedor, grupo.firstChild);
     return true;
   }
 

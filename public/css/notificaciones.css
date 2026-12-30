@@ -6,6 +6,61 @@
   position: relative;
 }
 
+.sidebar .notificacionesNavItem {
+  width: 100%;
+  padding: 4px 0;
+}
+
+.sidebar .notificacionesBoton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px;
+  min-height: 40px !important;
+  padding: 0 !important;
+  margin: 0 auto;
+  border: 2px solid var(--primary);
+  border-radius: 50% !important;
+  background-color: var(--primary) !important;
+  background-image: none !important;
+  color: var(--colorOscuro);
+  box-shadow: 0 2px 8px rgba(var(--sombraRgb), 0.4);
+}
+
+.sidebar .notificacionesBoton:hover {
+  background-color: var(--primary) !important;
+  background-image: none !important;
+  filter: brightness(0.92);
+}
+
+.sidebar .notificacionesBoton .navEtiqueta {
+  display: none !important;
+}
+
+.sidebar .notificacionesBoton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sidebar .notificacionesBoton .notificacionesIcono {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.sidebar .notificacionesBoton .notificacionesBadge {
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  border: 2px solid var(--colorOscuro);
+  box-shadow: 0 1px 4px rgba(var(--sombraRgb), 0.45);
+}
+
 .notificacionesIcono {
   display: block;
 }
