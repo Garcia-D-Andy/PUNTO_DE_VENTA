@@ -845,7 +845,7 @@ function modulosRequeridos(metodo, ruta) {
   if (ruta === '/api/caja' || ruta.startsWith('/api/caja/')) return ['caja'];
   if (ruta === '/api/ventas' || ruta.startsWith('/api/ventas/')) return ['caja'];
   if (ruta === '/api/offline' || ruta.startsWith('/api/offline/')) return ['caja'];
-  if (ruta === '/api/alertas' || ruta === '/api/presentaciones') return ['caja'];
+  if (ruta === '/api/presentaciones') return ['caja'];
   if (
     ruta === '/api/compras-gastos' ||
     ruta === '/api/compras' ||
@@ -7436,6 +7436,8 @@ app.get('/api/compras-gastos', async (req, res) => {
         c.cantidad,
         c.costo_unitario,
         c.total,
+        c.estado_pago,
+        DATE_FORMAT(c.fecha_pago, '%Y-%m-%d') AS fecha_pago,
         DATE_FORMAT(c.fecha, '%Y-%m-%d %H:%i:%s') AS fecha,
         us.nombre AS usuario_nombre,
         DATE_FORMAT(l.fecha_caducidad, '%Y-%m-%d') AS fecha_caducidad,
@@ -7491,8 +7493,10 @@ app.get('/api/compras-gastos', async (req, res) => {
             : Number(c.lote_cantidad_disponible),
         lote_estado: c.lote_estado ?? null,
         total: c.total,
-        estado: 'pagada',
-        deuda: 0,
+        estado_pago: c.estado_pago === 'pendiente' ? 'pendiente' : 'pagada',
+        estado: c.estado_pago === 'pendiente' ? 'pendiente' : 'pagada',
+        fecha_pago: c.fecha_pago ?? null,
+        deuda: c.estado_pago === 'pendiente' ? Number(c.total) : 0,
       })),
       ...gastos.map((g) => ({
         tipo: 'gasto',
@@ -7504,7 +7508,9 @@ app.get('/api/compras-gastos', async (req, res) => {
         categoria_etiqueta: CATEGORIAS_GASTO[g.categoria] ?? g.categoria,
         descripcion: g.descripcion,
         total: g.monto,
+        estado_pago: 'pagada',
         estado: 'pagada',
+        fecha_pago: null,
         deuda: 0,
       })),
     ];
@@ -7592,6 +7598,31 @@ app.post('/api/compras', async (req, res) => {
     return res.status(400).json({ error: 'La fecha de caducidad no puede ser anterior a hoy.' });
   }
 
+  const estadoPagoEntrada =
+    datos.estado_pago === undefined || datos.estado_pago === null || datos.estado_pago === ''
+      ? 'pagada'
+      : limpiarTexto(datos.estado_pago).toLowerCase();
+  if (estadoPagoEntrada !== 'pagada' && estadoPagoEntrada !== 'pendiente') {
+    return res.status(400).json({ error: 'El estado de pago no es válido.' });
+  }
+  const esPagoPendiente = estadoPagoEntrada === 'pendiente';
+  const fechaPago = esPagoPendiente ? limpiarTexto(datos.fecha_pago) : '';
+  if (esPagoPendiente) {
+    if (!fechaPago) {
+      return res
+        .status(400)
+        .json({ error: 'Escribe la fecha de pago de la compra que quedó a deuda.' });
+    }
+    if (!fechaValida(fechaPago)) {
+      return res
+        .status(400)
+        .json({ error: 'La fecha de pago no es válida (usa el formato AAAA-MM-DD).' });
+    }
+    if (fechaPago < hoyISO()) {
+      return res.status(400).json({ error: 'La fecha de pago no puede ser anterior a hoy.' });
+    }
+  }
+
   let idUsuario = null;
   const usuarioVacio =
     datos.id_usuario === undefined || datos.id_usuario === null || datos.id_usuario === '';
@@ -7602,7 +7633,7 @@ app.post('/api/compras', async (req, res) => {
     }
   }
 
-  // Precios nuevos opcionales: [{ id_presentacion, precio_venta }]
+  // Precios nuevos opcionales: [{ id_presentacion, precio_venta, precio_mayorista? }]
   const precios = [];
   if (datos.precios !== undefined && datos.precios !== null) {
     if (!Array.isArray(datos.precios)) {
@@ -7624,7 +7655,33 @@ app.post('/api/compras', async (req, res) => {
           .status(400)
           .json({ error: 'El nuevo precio de venta debe ser un número mayor o igual a 0.' });
       }
-      precios.push({ idPresentacion: idPres, precioVenta: redondear(precio, 2) });
+
+      let precioMayorista = null;
+      let actualizarMayorista = false;
+      if (Object.prototype.hasOwnProperty.call(item ?? {}, 'precio_mayorista')) {
+        actualizarMayorista = true;
+        const valorMayorista = item?.precio_mayorista;
+        if (
+          valorMayorista !== null &&
+          valorMayorista !== undefined &&
+          String(valorMayorista).trim() !== ''
+        ) {
+          const numeroMayorista = Number(valorMayorista);
+          if (!Number.isFinite(numeroMayorista) || numeroMayorista < 0) {
+            return res.status(400).json({
+              error: 'El nuevo precio de mayoreo debe ser un número mayor o igual a 0.',
+            });
+          }
+          precioMayorista = redondear(numeroMayorista, 4);
+        }
+      }
+
+      precios.push({
+        idPresentacion: idPres,
+        precioVenta: redondear(precio, 2),
+        precioMayorista,
+        actualizarMayorista,
+      });
     }
   }
 
@@ -7709,9 +7766,19 @@ app.post('/api/compras', async (req, res) => {
     // 1) Compra (el lote se enlaza enseguida)
     const [resultadoCompra] = await conexion.query(
       `INSERT INTO compras
-        (id_producto, id_lote, id_usuario, proveedor, cantidad, costo_unitario, total)
-       VALUES (?, NULL, ?, ?, ?, ?, ?)`,
-      [idProducto, idUsuario, proveedor, cantidadRedondeada, costoRedondeado, total]
+        (id_producto, id_lote, id_usuario, proveedor, cantidad, costo_unitario, total,
+         estado_pago, fecha_pago)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        idProducto,
+        idUsuario,
+        proveedor,
+        cantidadRedondeada,
+        costoRedondeado,
+        total,
+        esPagoPendiente ? 'pendiente' : 'pagada',
+        esPagoPendiente ? fechaPago : null,
+      ]
     );
     const idCompra = resultadoCompra.insertId;
     let idLote = null;
@@ -7798,12 +7865,21 @@ app.post('/api/compras', async (req, res) => {
       // compras.id_lote queda NULL: esta compra no creó un lote de inventario.
     }
 
-    // 4) Nuevos precios de venta (si se indicaron)
+    // 4) Nuevos precios de venta (menudeo y mayoreo, si se indicaron)
     for (const item of precios) {
-      await conexion.query(
-        'UPDATE presentaciones SET precio_venta = ? WHERE id = ? AND id_producto = ?',
-        [item.precioVenta, item.idPresentacion, idProducto]
-      );
+      if (item.actualizarMayorista) {
+        await conexion.query(
+          `UPDATE presentaciones
+           SET precio_venta = ?, precio_mayorista = ?
+           WHERE id = ? AND id_producto = ?`,
+          [item.precioVenta, item.precioMayorista, item.idPresentacion, idProducto]
+        );
+      } else {
+        await conexion.query(
+          'UPDATE presentaciones SET precio_venta = ? WHERE id = ? AND id_producto = ?',
+          [item.precioVenta, item.idPresentacion, idProducto]
+        );
+      }
     }
 
     await conexion.commit();
@@ -7821,8 +7897,10 @@ app.post('/api/compras', async (req, res) => {
       })} c/u; total ${formatearMontoAuditoria(total)}${
         proveedor ? `; proveedor: ${proveedor}` : ''
       }${codigoLote ? `; lote: ${codigoLote}` : ''}${
-        precios.length > 0 ? `; actualizó ${precios.length} precio(s) de venta` : ''
-      }.`,
+        esPagoPendiente
+          ? `; a deuda, fecha de pago: ${fechaPago}`
+          : '; pagada al momento'
+      }${precios.length > 0 ? `; actualizó ${precios.length} precio(s) de venta` : ''}.`,
       detalle: {
         id_compra: idCompra,
         folio: folioCompraAuditoria,
@@ -7833,11 +7911,14 @@ app.post('/api/compras', async (req, res) => {
         total,
         proveedor: proveedor ?? null,
         codigo_lote: codigoLote || null,
+        estado_pago: esPagoPendiente ? 'pendiente' : 'pagada',
+        fecha_pago: esPagoPendiente ? fechaPago : null,
         id_lote: idLote,
         afecta_inventario: manejaStockProducto,
         precios_actualizados: precios.map((p) => ({
           id_presentacion: p.idPresentacion,
           precio_venta: p.precioVenta,
+          ...(p.actualizarMayorista ? { precio_mayorista: p.precioMayorista } : {}),
         })),
       },
     });
@@ -7849,6 +7930,8 @@ app.post('/api/compras', async (req, res) => {
       folio: folioCompraAuditoria,
       id_lote: idLote,
       codigo_lote: codigoLote || null,
+      estado_pago: esPagoPendiente ? 'pendiente' : 'pagada',
+      fecha_pago: esPagoPendiente ? fechaPago : null,
       afecta_inventario: manejaStockProducto,
       total,
     });
@@ -7912,6 +7995,25 @@ app.put('/api/compras/:id', async (req, res) => {
       .json({ error: 'La fecha de caducidad no es válida (usa el formato AAAA-MM-DD).' });
   }
 
+  let estadoPagoSolicitado = null;
+  if (
+    datos.estado_pago !== undefined &&
+    datos.estado_pago !== null &&
+    datos.estado_pago !== ''
+  ) {
+    const valorEstado = limpiarTexto(datos.estado_pago).toLowerCase();
+    if (valorEstado !== 'pagada' && valorEstado !== 'pendiente') {
+      return res.status(400).json({ error: 'El estado de pago no es válido.' });
+    }
+    estadoPagoSolicitado = valorEstado;
+  }
+  const fechaPagoEntrada = limpiarTexto(datos.fecha_pago);
+  if (fechaPagoEntrada && !fechaValida(fechaPagoEntrada)) {
+    return res
+      .status(400)
+      .json({ error: 'La fecha de pago no es válida (usa el formato AAAA-MM-DD).' });
+  }
+
   let conexion;
   try {
     conexion = await pool.getConnection();
@@ -7920,7 +8022,8 @@ app.put('/api/compras/:id', async (req, res) => {
     const [filasCompra] = await conexion.query(
       `SELECT
          c.id, c.id_producto, c.id_lote, c.proveedor, c.cantidad,
-         c.costo_unitario, c.total,
+         c.costo_unitario, c.total, c.estado_pago,
+         DATE_FORMAT(c.fecha_pago, '%Y-%m-%d') AS fecha_pago,
          p.nombre_completo, p.maneja_stock,
          (SELECT u.abreviatura FROM unidad u WHERE u.id = p.id_unidad_base) AS unidad
        FROM compras c
@@ -7940,6 +8043,33 @@ app.put('/api/compras/:id', async (req, res) => {
     const cantidadAnterior = redondear(Number(compra.cantidad), 3);
     const costoAnterior = redondear(Number(compra.costo_unitario), 4);
     const proveedorAnterior = compra.proveedor || '';
+    const estadoPagoAnterior = compra.estado_pago === 'pendiente' ? 'pendiente' : 'pagada';
+    const fechaPagoAnterior = compra.fecha_pago
+      ? String(compra.fecha_pago).slice(0, 10)
+      : '';
+    const estadoPago = estadoPagoSolicitado ?? estadoPagoAnterior;
+    const esPagoPendiente = estadoPago === 'pendiente';
+    let fechaPago = '';
+    if (esPagoPendiente) {
+      fechaPago =
+        estadoPagoSolicitado === null && !fechaPagoEntrada
+          ? fechaPagoAnterior
+          : fechaPagoEntrada;
+      if (!fechaPago) {
+        await conexion.rollback();
+        return res
+          .status(400)
+          .json({ error: 'Escribe la fecha de pago de la compra que quedó a deuda.' });
+      }
+      const fechaPagoSinCambio =
+        estadoPagoAnterior === 'pendiente' && fechaPago === fechaPagoAnterior;
+      if (!fechaPagoSinCambio && fechaPago < hoy) {
+        await conexion.rollback();
+        return res
+          .status(400)
+          .json({ error: 'La fecha de pago no puede ser anterior a hoy.' });
+      }
+    }
     const folio = folioCompra(idCompra);
     const nombreProducto = compra.nombre_completo || `Producto #${compra.id_producto}`;
     const unidad = compra.unidad || 'Pz';
@@ -8088,9 +8218,18 @@ app.put('/api/compras/:id', async (req, res) => {
 
       await conexion.query(
         `UPDATE compras
-         SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?
+         SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?,
+             estado_pago = ?, fecha_pago = ?
          WHERE id = ?`,
-        [proveedor || null, cantidadRedondeada, costoRedondeado, total, idCompra]
+        [
+          proveedor || null,
+          cantidadRedondeada,
+          costoRedondeado,
+          total,
+          esPagoPendiente ? 'pendiente' : 'pagada',
+          esPagoPendiente ? fechaPago : null,
+          idCompra,
+        ]
       );
 
       await conexion.commit();
@@ -8127,6 +8266,16 @@ app.put('/api/compras/:id', async (req, res) => {
           }`
         );
       }
+      if (
+        estadoPagoAnterior !== estadoPago ||
+        (esPagoPendiente && fechaPagoAnterior !== fechaPago)
+      ) {
+        cambios.push(
+          `pago ${estadoPagoAnterior}${fechaPagoAnterior ? ` (${fechaPagoAnterior})` : ''} → ${estadoPago}${
+            esPagoPendiente ? ` (${fechaPago})` : ''
+          }`
+        );
+      }
 
       await registrarAuditoria(req, {
         accion: 'compra_editada',
@@ -8147,6 +8296,8 @@ app.put('/api/compras/:id', async (req, res) => {
             proveedor: proveedorAnterior || null,
             codigo_lote: codigoLoteAnterior || null,
             fecha_caducidad: fechaCaducidadAnterior || null,
+            estado_pago: estadoPagoAnterior,
+            fecha_pago: fechaPagoAnterior || null,
             costo_lote: costoAnteriorLote,
             proveedor_lote: proveedorLoteAnterior || null,
           },
@@ -8156,6 +8307,8 @@ app.put('/api/compras/:id', async (req, res) => {
             proveedor: proveedor || null,
             codigo_lote: codigoLote || null,
             fecha_caducidad: fechaCaducidad || null,
+            estado_pago: estadoPago,
+            fecha_pago: esPagoPendiente ? fechaPago : null,
           },
           ajuste_inventario: diferenciaInventario,
         },
@@ -8167,6 +8320,8 @@ app.put('/api/compras/:id', async (req, res) => {
         folio,
         id_lote: idLote,
         codigo_lote: codigoLote || null,
+        estado_pago: estadoPago,
+        fecha_pago: esPagoPendiente ? fechaPago : null,
         total,
         ajuste_inventario: diferenciaInventario,
       });
@@ -8227,9 +8382,18 @@ app.put('/api/compras/:id', async (req, res) => {
 
     await conexion.query(
       `UPDATE compras
-       SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?
+       SET proveedor = ?, cantidad = ?, costo_unitario = ?, total = ?,
+           estado_pago = ?, fecha_pago = ?
        WHERE id = ?`,
-      [proveedor || null, cantidadRedondeada, costoRedondeado, total, idCompra]
+      [
+        proveedor || null,
+        cantidadRedondeada,
+        costoRedondeado,
+        total,
+        esPagoPendiente ? 'pendiente' : 'pagada',
+        esPagoPendiente ? fechaPago : null,
+        idCompra,
+      ]
     );
     await conexion.commit();
 
@@ -8249,6 +8413,8 @@ app.put('/api/compras/:id', async (req, res) => {
         proveedor: proveedor || null,
         codigo_lote: codigoLote || null,
         fecha_caducidad: fechaCaducidad || null,
+        estado_pago: estadoPago,
+        fecha_pago: esPagoPendiente ? fechaPago : null,
       },
     });
 
@@ -8258,6 +8424,8 @@ app.put('/api/compras/:id', async (req, res) => {
       folio,
       id_lote: null,
       codigo_lote: codigoLote || null,
+      estado_pago: estadoPago,
+      fecha_pago: esPagoPendiente ? fechaPago : null,
       total,
       ajuste_inventario: 0,
     });
@@ -13145,10 +13313,36 @@ app.get('/api/alertas', async (req, res) => {
       }
     }
 
+    const [pagosPendientes] = await pool.query(
+      `SELECT
+         c.id AS id_compra,
+         p.nombre_completo AS producto,
+         c.proveedor,
+         c.total,
+         DATE_FORMAT(c.fecha_pago, '%Y-%m-%d') AS fecha_pago,
+         DATEDIFF(c.fecha_pago, CURDATE()) AS dias_restantes
+       FROM compras c
+       INNER JOIN productos p ON p.id = c.id_producto
+       WHERE c.estado_pago = 'pendiente'
+         AND c.fecha_pago IS NOT NULL
+         AND c.fecha_pago <= DATE_ADD(CURDATE(), INTERVAL 2 DAY)
+       ORDER BY c.fecha_pago ASC, c.id ASC`
+    );
+    const pagos = pagosPendientes.map((fila) => ({
+      id_compra: fila.id_compra,
+      folio: folioCompra(fila.id_compra),
+      producto: fila.producto,
+      proveedor: fila.proveedor ?? null,
+      total: Number(fila.total) || 0,
+      fecha_pago: fila.fecha_pago,
+      dias_restantes: Number(fila.dias_restantes),
+    }));
+
     res.json({
       stock_bajo: stockBajo,
       por_vencer: porVencer,
       proximos_caducar: proximosCaducar,
+      pagos,
       config: {
         alertas_stock_activas: config.alertas_stock_activas,
         alertas_caducidad_activas: config.alertas_caducidad_activas,

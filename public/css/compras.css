@@ -235,14 +235,23 @@ body.modalAbierto {
   font-size: 0.84rem;
 }
 
-.estadoPagada {
+.estadoPagada,
+.estadoPendiente {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 999px;
-  background-color: var(--exitoFondo);
-  color: var(--exitoTexto);
   font-size: 0.78rem;
   white-space: nowrap;
+}
+
+.estadoPagada {
+  background-color: var(--exitoFondo);
+  color: var(--exitoTexto);
+}
+
+.estadoPendiente {
+  background-color: var(--avisoFondo);
+  color: var(--avisoTexto);
 }
 
 .celdaTotal {
@@ -810,10 +819,13 @@ body.modalAbierto {
 }
 
 .precioFila {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px;
-  align-items: center;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(var(--lineasRgb), 0.4);
+  border-radius: 8px;
+  background-color: var(--secundary);
 }
 
 .precioFilaInfo {
@@ -824,9 +836,28 @@ body.modalAbierto {
   color: var(--colorOscuro);
 }
 
+.precioFilaNombre {
+  font-weight: bold;
+}
+
 .precioFilaActual {
   font-size: 0.74rem;
   opacity: 0.75;
+}
+
+.precioFilaInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.formMovimiento label.precioCampo {
+  gap: 3px;
+  font-size: 0.74rem;
+}
+
+.precioCampo > span {
+  opacity: 0.8;
 }
 
 .formMovimiento .precioFila input {
@@ -959,9 +990,8 @@ body.modalAbierto {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .precioFila {
+  .precioFilaInputs {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
   }
 
   .usuarioRegistra {

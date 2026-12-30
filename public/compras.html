@@ -15,12 +15,13 @@
     <meta name="apple-mobile-web-app-title" content="POS" />
     <title>Compras y gastos | Expendio Popeye</title>
     <link rel="stylesheet" href="css/cajero.css?v=20261224-filtros" />
-    <link rel="stylesheet" href="css/compras.css?v=20261229-editar-compras-lotes" />
+    <link rel="stylesheet" href="css/compras.css?v=20261229-precios-pago" />
     <link rel="stylesheet" href="css/movil.css?v=20261227-solo-caja-offline" />
       <link rel="stylesheet" href="/css/tema-cuphead.css?v=20261224-cuphead-tabs" />
       <link rel="stylesheet" href="/css/tema-vaquero.css?v=20261224-vaquero3" />
       <link rel="stylesheet" href="/css/tema-galaxia.css?v=20261224-movil-fix" />
     <link rel="stylesheet" href="css/inventario_reportes.css?v=20261224-inventario3" />
+    <link rel="stylesheet" href="css/notificaciones.css?v=20261229-1" />
 </head>
   <body class="comprasPagina">
     <div class="upperInterface">
@@ -276,6 +277,20 @@
                 </label>
               </div>
 
+              <div class="filaCampos">
+                <label>
+                  Estado de pago *
+                  <select id="compraEstadoPago" name="estado_pago">
+                    <option value="pagada" selected>Pagada</option>
+                    <option value="pendiente">A deuda</option>
+                  </select>
+                </label>
+                <label id="campoFechaPagoCompra" hidden>
+                  Fecha de pago *
+                  <input type="date" id="compraFechaPago" />
+                </label>
+              </div>
+
               <label class="checkMismo">
                 <input type="checkbox" id="mismoCostoPrecio" checked />
                 <span>
@@ -431,6 +446,20 @@
                 </label>
               </div>
 
+              <div class="filaCampos">
+                <label>
+                  Estado de pago *
+                  <select id="editarCompraEstadoPago" name="estado_pago">
+                    <option value="pagada">Pagada</option>
+                    <option value="pendiente">A deuda</option>
+                  </select>
+                </label>
+                <label id="campoFechaPagoEditarCompra" hidden>
+                  Fecha de pago *
+                  <input type="date" id="editarCompraFechaPago" />
+                </label>
+              </div>
+
               <div class="totalPreview" id="editarCompraTotalPreview">Total de la compra: $0.00</div>
             </section>
 
@@ -488,7 +517,8 @@
 
     <script src="js/retroceso.js"></script>
     <script src="js/sesion.js?v=20261227-solo-caja-offline"></script>
-    <script src="js/compras.js?v=20261229-editar-compras-lotes"></script>
+    <script src="js/notificaciones.js?v=20261229-1"></script>
+    <script src="js/compras.js?v=20261229-precios-pago"></script>
       <script src="/js/pwa.js?v=20261227-version"></script>
   </body>
 </html>

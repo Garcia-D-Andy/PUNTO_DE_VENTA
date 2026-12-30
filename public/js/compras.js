@@ -54,6 +54,9 @@ const inputCosto = document.querySelector("#compraCosto");
 const inputProveedor = document.querySelector("#compraProveedor");
 const inputCodigoLote = document.querySelector("#compraCodigoLote");
 const inputCaducidad = document.querySelector("#compraCaducidad");
+const selectEstadoPago = document.querySelector("#compraEstadoPago");
+const campoFechaPagoCompra = document.querySelector("#campoFechaPagoCompra");
+const inputFechaPago = document.querySelector("#compraFechaPago");
 const checkMismo = document.querySelector("#mismoCostoPrecio");
 const ayudaMismo = document.querySelector("#ayudaMismo");
 const bloquePrecios = document.querySelector("#bloquePrecios");
@@ -92,6 +95,9 @@ const editarCompraCosto = document.querySelector("#editarCompraCosto");
 const editarCompraProveedor = document.querySelector("#editarCompraProveedor");
 const editarCompraCodigoLote = document.querySelector("#editarCompraCodigoLote");
 const editarCompraCaducidad = document.querySelector("#editarCompraCaducidad");
+const editarCompraEstadoPago = document.querySelector("#editarCompraEstadoPago");
+const campoFechaPagoEditarCompra = document.querySelector("#campoFechaPagoEditarCompra");
+const editarCompraFechaPago = document.querySelector("#editarCompraFechaPago");
 const editarCompraTotalPreview = document.querySelector("#editarCompraTotalPreview");
 
 // Eliminar compra
@@ -158,6 +164,28 @@ function fechaHoyLocal() {
   const mes = String(hoy.getMonth() + 1).padStart(2, "0");
   const dia = String(hoy.getDate()).padStart(2, "0");
   return `${anio}-${mes}-${dia}`;
+}
+
+function formatearPrecioVenta(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return "$0.00";
+  const tieneMasDecimales =
+    Math.abs(numero - Math.round((numero + Number.EPSILON) * 100) / 100) > 0.000001;
+  return `$${numero.toFixed(tieneMasDecimales ? 4 : 2)}`;
+}
+
+function actualizarCamposPagoCompra() {
+  const esDeuda = selectEstadoPago.value === "pendiente";
+  campoFechaPagoCompra.hidden = !esDeuda;
+  inputFechaPago.required = esDeuda;
+  if (!esDeuda) inputFechaPago.value = "";
+}
+
+function actualizarCamposPagoEditarCompra() {
+  const esDeuda = editarCompraEstadoPago.value === "pendiente";
+  campoFechaPagoEditarCompra.hidden = !esDeuda;
+  editarCompraFechaPago.required = esDeuda;
+  if (!esDeuda) editarCompraFechaPago.value = "";
 }
 
 function mostrarMensajePagina(texto, tipo = "info") {
@@ -239,6 +267,9 @@ function renderizarTabla() {
       if (registro.fecha_caducidad) {
         textoDetalle += ` · Caduca ${formatearFechaCorta(registro.fecha_caducidad)}`;
       }
+      if (registro.estado === "pendiente" && registro.fecha_pago) {
+        textoDetalle += ` · Pago ${formatearFechaCorta(registro.fecha_pago)}`;
+      }
       detalle.textContent = textoDetalle;
     } else {
       concepto.textContent = registro.categoria_etiqueta || "Gasto";
@@ -251,8 +282,8 @@ function renderizarTabla() {
     // Estado
     const tdEstado = document.createElement("td");
     const estado = document.createElement("span");
-    estado.className = "estadoPagada";
-    estado.textContent = registro.estado === "pagada" ? "Pagada" : registro.estado;
+    estado.className = registro.estado === "pendiente" ? "estadoPendiente" : "estadoPagada";
+    estado.textContent = registro.estado === "pendiente" ? "A deuda" : "Pagada";
     tdEstado.appendChild(estado);
 
     // Total
@@ -891,6 +922,9 @@ function reiniciarFormulario() {
   inputProveedor.value = "";
   inputCodigoLote.value = "";
   inputCaducidad.value = "";
+  selectEstadoPago.value = "pagada";
+  inputFechaPago.value = "";
+  actualizarCamposPagoCompra();
   checkMismo.checked = true;
   preciosLista.replaceChildren();
   bloquePrecios.hidden = true;
@@ -981,29 +1015,66 @@ function renderizarPreciosPresentaciones(producto) {
     info.className = "precioFilaInfo";
 
     const nombre = document.createElement("span");
+    nombre.className = "precioFilaNombre";
     nombre.textContent =
       Number(pr.factor) > 1
         ? `${pr.nombre} (factor ${formatearUnidades(pr.factor)})`
         : pr.nombre;
 
+    const tieneMayorista =
+      pr.precio_mayorista !== null &&
+      pr.precio_mayorista !== undefined &&
+      Number.isFinite(Number(pr.precio_mayorista));
     const actual = document.createElement("span");
     actual.className = "precioFilaActual";
-    actual.textContent = `Precio actual: ${formatearMoneda(pr.precio_venta)}`;
+    actual.textContent = `Menudeo actual: ${formatearPrecioVenta(pr.precio_venta)} · Mayoreo actual: ${
+      tieneMayorista ? formatearPrecioVenta(pr.precio_mayorista) : "sin mayoreo"
+    }`;
 
     info.append(nombre, actual);
 
-    const input = document.createElement("input");
-    input.type = "number";
-    input.className = "precioNuevoInput";
-    input.min = "0";
-    input.step = "0.01";
-    input.inputMode = "decimal";
-    input.value = Number(pr.precio_venta).toFixed(2);
-    input.dataset.idPresentacion = String(pr.id);
-    input.dataset.precioActual = String(Number(pr.precio_venta));
-    input.setAttribute("aria-label", `Nuevo precio de venta de ${pr.nombre}`);
+    const inputs = document.createElement("div");
+    inputs.className = "precioFilaInputs";
 
-    fila.append(info, input);
+    const campoMenudeo = document.createElement("label");
+    campoMenudeo.className = "precioCampo";
+    const etiquetaMenudeo = document.createElement("span");
+    etiquetaMenudeo.textContent = "Menudeo";
+    const inputVenta = document.createElement("input");
+    inputVenta.type = "number";
+    inputVenta.className = "precioNuevoInput";
+    inputVenta.min = "0";
+    inputVenta.step = "0.01";
+    inputVenta.inputMode = "decimal";
+    inputVenta.value = Number(pr.precio_venta).toFixed(2);
+    inputVenta.dataset.idPresentacion = String(pr.id);
+    inputVenta.dataset.tipoPrecio = "venta";
+    inputVenta.dataset.precioActual = String(Number(pr.precio_venta));
+    inputVenta.setAttribute("aria-label", `Precio de menudeo de ${pr.nombre}`);
+    campoMenudeo.append(etiquetaMenudeo, inputVenta);
+
+    const campoMayoreo = document.createElement("label");
+    campoMayoreo.className = "precioCampo";
+    const etiquetaMayoreo = document.createElement("span");
+    etiquetaMayoreo.textContent = "Mayoreo";
+    const inputMayorista = document.createElement("input");
+    inputMayorista.type = "number";
+    inputMayorista.className = "precioNuevoInput";
+    inputMayorista.min = "0";
+    inputMayorista.step = "0.0001";
+    inputMayorista.inputMode = "decimal";
+    inputMayorista.placeholder = "Sin mayoreo";
+    inputMayorista.value = tieneMayorista ? String(Number(pr.precio_mayorista)) : "";
+    inputMayorista.dataset.idPresentacion = String(pr.id);
+    inputMayorista.dataset.tipoPrecio = "mayorista";
+    inputMayorista.dataset.precioActual = tieneMayorista
+      ? String(Number(pr.precio_mayorista))
+      : "";
+    inputMayorista.setAttribute("aria-label", `Precio de mayoreo de ${pr.nombre}`);
+    campoMayoreo.append(etiquetaMayoreo, inputMayorista);
+
+    inputs.append(campoMenudeo, campoMayoreo);
+    fila.append(info, inputs);
     preciosLista.appendChild(fila);
   });
 }
@@ -1121,20 +1192,71 @@ function construirPayloadCompra() {
     }
   }
 
+  const estadoPago = selectEstadoPago.value === "pendiente" ? "pendiente" : "pagada";
+  const fechaPago = estadoPago === "pendiente" ? inputFechaPago.value.trim() : "";
+  if (estadoPago === "pendiente") {
+    if (!fechaPago) {
+      return { error: "Escribe la fecha de pago de la compra que quedó a deuda." };
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaPago)) {
+      return { error: "La fecha de pago no es válida." };
+    }
+    if (fechaPago < fechaHoyLocal()) {
+      return { error: "La fecha de pago no puede ser anterior a hoy." };
+    }
+  }
+
   // Solo se envían precios que realmente cambiaron (si se desmarcó "Mismo precio de venta")
   const precios = [];
   if (!checkMismo.checked) {
-    const inputs = [...preciosLista.querySelectorAll(".precioNuevoInput")];
-    for (const input of inputs) {
-      const texto = input.value.trim();
-      const precio = Number(texto);
-      if (texto === "" || !Number.isFinite(precio) || precio < 0) {
-        return { error: "Escribe un precio de venta válido (mayor o igual a 0)." };
+    const filasPrecio = [...preciosLista.querySelectorAll(".precioFila")];
+    for (const fila of filasPrecio) {
+      const inputVenta = fila.querySelector(
+        '.precioNuevoInput[data-tipo-precio="venta"]'
+      );
+      const inputMayorista = fila.querySelector(
+        '.precioNuevoInput[data-tipo-precio="mayorista"]'
+      );
+      if (!inputVenta) continue;
+
+      const textoVenta = inputVenta.value.trim();
+      const precioVenta = Number(textoVenta);
+      if (textoVenta === "" || !Number.isFinite(precioVenta) || precioVenta < 0) {
+        return { error: "Escribe un precio de menudeo válido (mayor o igual a 0)." };
       }
-      const idPresentacion = Number(input.dataset.idPresentacion);
-      const precioActual = Number(input.dataset.precioActual);
-      if (redondear(precio, 2) !== redondear(precioActual, 2)) {
-        precios.push({ id_presentacion: idPresentacion, precio_venta: redondear(precio, 2) });
+
+      const textoMayorista = inputMayorista ? inputMayorista.value.trim() : "";
+      let precioMayorista = null;
+      if (textoMayorista !== "") {
+        precioMayorista = Number(textoMayorista);
+        if (!Number.isFinite(precioMayorista) || precioMayorista < 0) {
+          return {
+            error:
+              "Escribe un precio de mayoreo válido (mayor o igual a 0) o déjalo vacío.",
+          };
+        }
+      }
+
+      const idPresentacion = Number(inputVenta.dataset.idPresentacion);
+      const precioVentaActual = Number(inputVenta.dataset.precioActual);
+      const mayoristaActualTexto = inputMayorista?.dataset.precioActual ?? "";
+      const precioMayoristaActual =
+        mayoristaActualTexto === "" ? null : Number(mayoristaActualTexto);
+      const cambioVenta =
+        redondear(precioVenta, 2) !== redondear(precioVentaActual, 2);
+      const cambioMayorista =
+        precioMayorista === null
+          ? precioMayoristaActual !== null
+          : precioMayoristaActual === null ||
+            redondear(precioMayorista, 4) !== redondear(precioMayoristaActual, 4);
+
+      if (cambioVenta || cambioMayorista) {
+        precios.push({
+          id_presentacion: idPresentacion,
+          precio_venta: redondear(precioVenta, 2),
+          precio_mayorista:
+            precioMayorista === null ? null : redondear(precioMayorista, 4),
+        });
       }
     }
   }
@@ -1150,6 +1272,8 @@ function construirPayloadCompra() {
       proveedor: inputProveedor.value.trim() || null,
       codigo_lote: inputCodigoLote.value.trim() || null,
       fecha_caducidad: caducidad || null,
+      estado_pago: estadoPago,
+      fecha_pago: estadoPago === "pendiente" ? fechaPago : null,
       id_usuario: usuarioSeleccionado(),
       precios,
     },
@@ -1158,6 +1282,8 @@ function construirPayloadCompra() {
       abreviatura,
       cantidad: cantidadRedondeada,
       codigoLote: inputCodigoLote.value.trim() || null,
+      estadoPago,
+      fechaPago: estadoPago === "pendiente" ? fechaPago : null,
       total: redondear(cantidadRedondeada * redondear(costo, 4), 2),
       preciosCambiados: precios.length,
     },
@@ -1248,6 +1374,9 @@ formMovimiento.addEventListener("submit", async (evento) => {
         cuerpo.total ?? resumen.total
       )}.`;
       if (resumen.codigoLote) texto += ` Lote: ${resumen.codigoLote}.`;
+      if (resumen.estadoPago === "pendiente" && resumen.fechaPago) {
+        texto += ` Compra a deuda, fecha de pago: ${formatearFechaCorta(resumen.fechaPago)}.`;
+      }
       if (resumen.preciosCambiados > 0) {
         texto += ` Se actualizaron ${resumen.preciosCambiados} ${
           resumen.preciosCambiados === 1 ? "precio" : "precios"
@@ -1269,6 +1398,7 @@ formMovimiento.addEventListener("submit", async (evento) => {
     }
 
     await cargarRegistros();
+    window.NotificacionesPOS?.actualizar?.();
   } catch (error) {
     console.error("Error al registrar movimiento:", error);
     mostrarMensajeForm(error.message || "No se pudo registrar. Intenta de nuevo.", "error");
@@ -1369,6 +1499,10 @@ function abrirModalEditarCompra(idCompra) {
   editarCompraCodigoLote.value = registro.codigo_lote || "";
   editarCompraCaducidad.value = registro.fecha_caducidad || "";
   editarCompraCaducidad.disabled = !registro.maneja_stock;
+  editarCompraEstadoPago.value =
+    registro.estado === "pendiente" ? "pendiente" : "pagada";
+  editarCompraFechaPago.value = registro.fecha_pago || "";
+  actualizarCamposPagoEditarCompra();
   labelCantidadEditarCompra.textContent = `Cantidad comprada (${registro.unidad || "Pz"}) *`;
   actualizarTotalPreviewEdicion();
 
@@ -1512,6 +1646,34 @@ formEditarCompra.addEventListener("submit", async (evento) => {
     return;
   }
 
+  const estadoPago =
+    editarCompraEstadoPago.value === "pendiente" ? "pendiente" : "pagada";
+  const fechaPagoOriginal = registro.fecha_pago || "";
+  const fechaPago =
+    estadoPago === "pendiente" ? editarCompraFechaPago.value.trim() : "";
+  if (estadoPago === "pendiente") {
+    if (!fechaPago) {
+      mostrarMensajeEditarCompra(
+        "Escribe la fecha de pago de la compra que quedó a deuda.",
+        "error"
+      );
+      editarCompraFechaPago.focus();
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaPago)) {
+      mostrarMensajeEditarCompra("La fecha de pago no es válida.", "error");
+      editarCompraFechaPago.focus();
+      return;
+    }
+    const fechaPagoSinCambio =
+      registro.estado === "pendiente" && fechaPago === fechaPagoOriginal;
+    if (!fechaPagoSinCambio && fechaPago < fechaHoyLocal()) {
+      mostrarMensajeEditarCompra("La fecha de pago no puede ser anterior a hoy.", "error");
+      editarCompraFechaPago.focus();
+      return;
+    }
+  }
+
   btnGuardarEditarCompra.disabled = true;
   btnGuardarEditarCompra.textContent = "Guardando...";
 
@@ -1525,6 +1687,8 @@ formEditarCompra.addEventListener("submit", async (evento) => {
         proveedor: editarCompraProveedor.value.trim() || null,
         codigo_lote: codigoLote || null,
         fecha_caducidad: fecha || null,
+        estado_pago: estadoPago,
+        fecha_pago: estadoPago === "pendiente" ? fechaPago : null,
       }),
     });
 
@@ -1548,6 +1712,7 @@ formEditarCompra.addEventListener("submit", async (evento) => {
       cargarRegistros(),
       cargarSugerenciasCompra({ silencioso: true }),
     ]);
+    window.NotificacionesPOS?.actualizar?.();
   } catch (error) {
     console.error("Error al editar compra:", error);
     mostrarMensajeEditarCompra(
@@ -1590,6 +1755,7 @@ btnConfirmarEliminarCompra.addEventListener("click", async () => {
       cargarRegistros(),
       cargarSugerenciasCompra({ silencioso: true }),
     ]);
+    window.NotificacionesPOS?.actualizar?.();
   } catch (error) {
     console.error("Error al eliminar compra:", error);
     mostrarMensajeEliminarCompra(
@@ -1730,8 +1896,10 @@ selectProducto.addEventListener("change", () => seleccionarProducto(selectProduc
 checkMismo.addEventListener("change", aplicarModoMismo);
 inputCantidad.addEventListener("input", actualizarTotalPreview);
 inputCosto.addEventListener("input", actualizarTotalPreview);
+selectEstadoPago.addEventListener("change", actualizarCamposPagoCompra);
 editarCompraCantidad.addEventListener("input", actualizarTotalPreviewEdicion);
 editarCompraCosto.addEventListener("input", actualizarTotalPreviewEdicion);
+editarCompraEstadoPago.addEventListener("change", actualizarCamposPagoEditarCompra);
 
 // ------------------------------------------------------------
 // Arranque

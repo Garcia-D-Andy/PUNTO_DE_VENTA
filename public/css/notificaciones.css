@@ -1,0 +1,284 @@
+/* ============================================================
+   Notificaciones del POS (pagos, stock bajo y caducidad)
+   ============================================================ */
+
+.notificacionesBoton {
+  position: relative;
+}
+
+.notificacionesIcono {
+  display: block;
+}
+
+.notificacionesBadge {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 1px solid var(--colorOscuro);
+  border-radius: 999px;
+  background-color: var(--peligro);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: bold;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.notificacionesBadge[hidden] {
+  display: none !important;
+}
+
+.notificacionesFondo {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  justify-content: flex-end;
+  background-color: rgba(var(--sombraRgb), 0.55);
+}
+
+.notificacionesFondo[hidden] {
+  display: none !important;
+}
+
+.notificacionesPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100vw);
+  height: 100%;
+  border-left: 2px solid var(--lineas);
+  background-color: var(--primary);
+  color: var(--colorOscuro);
+  box-shadow: -10px 0 32px rgba(var(--sombraRgb), 0.35);
+}
+
+.notificacionesHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+  border-bottom: 1px solid var(--lineas);
+  background-color: var(--primary);
+}
+
+.notificacionesHeader h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--colorOscuro);
+}
+
+.notificacionesSubtitulo {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.notificacionesCerrar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--lineas);
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--colorOscuro);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notificacionesCerrar:hover {
+  background-color: var(--secundary);
+}
+
+.notificacionesCuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 14px 14px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lineas) var(--primary);
+}
+
+.notificacionesSeccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notificacionesSeccionTitulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--colorOscuro);
+  font-size: 0.78rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.notificacionesSeccionContador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--secundary);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  opacity: 1;
+}
+
+.notificacionesLista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notificacionItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid rgba(var(--lineasRgb), 0.45);
+  border-left: 4px solid var(--lineas);
+  border-radius: 8px;
+  background-color: var(--secundary);
+}
+
+.notificacionItemPago {
+  border-left-color: var(--aviso);
+}
+
+.notificacionItemStock {
+  border-left-color: var(--info);
+}
+
+.notificacionItemCaducidad {
+  border-left-color: var(--aviso);
+}
+
+.notificacionItem.notificacionUrgente {
+  border-left-color: var(--peligro);
+  background-color: var(--peligroFondoSuave);
+}
+
+.notificacionItemTitulo {
+  font-size: 0.88rem;
+  font-weight: bold;
+  line-height: 1.25;
+}
+
+.notificacionItemDetalle {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
+.notificacionItemPie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+
+.notificacionEstado {
+  font-weight: bold;
+}
+
+.notificacionUrgente .notificacionEstado {
+  color: var(--peligroTexto);
+}
+
+.notificacionItemPago:not(.notificacionUrgente) .notificacionEstado {
+  color: var(--avisoTexto);
+}
+
+.notificacionVacio {
+  margin: 0;
+  padding: 4px 2px;
+  font-size: 0.82rem;
+  opacity: 0.7;
+}
+
+.notificacionesCargando,
+.notificacionesError {
+  margin: 24px 0;
+  font-size: 0.9rem;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.notificacionesError {
+  color: var(--peligroTexto);
+}
+
+body.notificacionesAbiertas {
+  overflow: hidden;
+}
+
+/* En celular el botón de avisos queda en la barra inferior, antes de Menú */
+@media (max-width: 640px) {
+  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton {
+    display: flex !important;
+    flex: 0 0 54px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 54px;
+    min-width: 54px;
+    height: 58px;
+    padding: 4px 2px;
+    border: none;
+    background-color: var(--colorOscuro);
+    color: var(--primary);
+  }
+
+  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton:hover {
+    background-color: var(--hoverSidebar);
+  }
+
+  body.appConNavegacion .sidebar button.colorButton.notificacionesBoton .navEtiqueta {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--primary);
+    font-size: 0.6rem;
+    line-height: 1.05;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .notificacionesBadge {
+    top: 2px;
+    right: 5px;
+  }
+}
